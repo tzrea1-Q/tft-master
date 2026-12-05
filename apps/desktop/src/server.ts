@@ -97,7 +97,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       const unsubscribe = opts.session.subscribe((m) => ws.send(JSON.stringify(m)));
       ws.on("message", (data) => {
         const message = parseClientMessage(data.toString());
-        if (message) opts.session.manual(message.action);
+        if (message?.type === "manual") opts.session.manual(message.action);
       });
       ws.on("close", unsubscribe);
     });
