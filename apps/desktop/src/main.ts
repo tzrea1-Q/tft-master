@@ -42,6 +42,7 @@ app.whenReady().then(async () => {
     },
     // Developers may keep the key in the env file instead; packaged builds ask in the UI.
     envFile: app.isPackaged ? null : join(homedir(), ".config", "tft-master", "llm.env"),
+    recordPath: smoke ? null : join(app.getPath("userData"), "records.sqlite"),
   });
   const url = services.server.localUrl;
   const win = createWindow(url);

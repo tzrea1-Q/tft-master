@@ -10,6 +10,8 @@ export type TimelineEvent =
 
 export interface Recording {
   utcOffsetMinutes: number;
+  /** The local player's PUUID (identifies them in raw snapshots; stays on this machine). */
+  selfPuuid: string;
   events: TimelineEvent[];
 }
 
@@ -49,5 +51,5 @@ export function loadRecording(dir: string, opts?: { selfPuuid?: string }): Recor
     events.push({ kind: "board", at, file, snapshot: ownSnapshot(parseEogStats(read(`snapshots/${file}`)), self) });
   }
   events.sort((a, b) => a.at - b.at);
-  return { utcOffsetMinutes: offset, events };
+  return { utcOffsetMinutes: offset, selfPuuid: self, events };
 }
