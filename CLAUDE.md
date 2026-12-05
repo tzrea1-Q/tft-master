@@ -26,4 +26,4 @@ PC 国服云顶之弈的开源对局助手。**做什么**看 [docs/mvp-spec.md]
 
 ## 仓库
 
-GitHub `tzrea1-Q/tft-master`，目前是私有的。是否公开由用户决定（公开前要配置 CLA Assistant，见 issue 14）。在 `main` 之外的分支上开发，完成一个切片就提交。
+GitHub `tzrea1-Q/tft-master`，目前是私有的。计划在 S0 完成后公开，公开前的步骤见 [docs/dev-plan.md](docs/dev-plan.md) 中「S0 完成后公开仓库」一节，最后一步要等用户确认。在 `main` 之外的分支上开发，完成一个切片就提交。
