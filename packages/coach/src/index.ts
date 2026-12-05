@@ -1,4 +1,2 @@
-import { packageName as coreName } from "@tft-master/core";
-
+// LLM coach (S6): retrieval, prompting, streaming. Placeholder until then.
 export const packageName = "@tft-master/coach";
-export const dependsOn = [coreName] as const;
