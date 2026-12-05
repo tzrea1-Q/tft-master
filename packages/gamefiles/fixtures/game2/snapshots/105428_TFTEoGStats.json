@@ -1,0 +1,26 @@
+{
+  "gameMode": "TFT",
+  "isRanked": true,
+  "queueId": 1100,
+  "queueType": "RANKED_TFT",
+  "gameId": 0,
+  "statsBlock": {
+    "customAugmentContainer": "TFT_Portals_Default_NoPortal",
+    "gameLengthSeconds": 103,
+    "setCoreName": "TFTSet19",
+    "players": [
+      {
+        "PUUID": "anonymized-local-player-puuid",
+        "riotIdGameName": "Me",
+        "riotIdTagLine": "0000",
+        "summonerName": "Me",
+        "playerId": 0,
+        "ffaStanding": -1,
+        "health": -1,
+        "isInteractable": true,
+        "partnerGroupId": 0,
+        "boardPieces": []
+      }
+    ]
+  }
+}

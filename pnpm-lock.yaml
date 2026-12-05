@@ -71,6 +71,8 @@ importers:
         specifier: workspace:*
         version: link:../core
 
+  packages/gamefiles: {}
+
   packages/web:
     dependencies:
       '@tft-master/core':

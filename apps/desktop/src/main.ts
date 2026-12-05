@@ -1,6 +1,6 @@
 import { app, BrowserWindow } from "electron";
 import { join } from "node:path";
-import { isSmokeTest, runSmokeTest } from "./smoke";
+import { isSmokeTest, runSmokeTest } from "./smoke.ts";
 
 // Zero-touch boundary: this is an ordinary window. Never set alwaysOnTop or
 // overlay the game; the user switches to it by clicking, a hotkey, or a second screen.

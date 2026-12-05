@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSmokeTest } from "./smoke";
+import { isSmokeTest } from "./smoke.ts";
 
 describe("isSmokeTest", () => {
   it("detects the flag anywhere in argv", () => {

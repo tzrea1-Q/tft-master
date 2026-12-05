@@ -1,0 +1,28 @@
+19:25:35 hp=-1 rank=-1 n=0 | 
+19:25:56 hp=100 rank=2 n=1 | DA_Ziggs191
+19:26:40 hp=100 rank=2 n=2 | DA_Ziggs191 DA_Malzahar191
+19:27:18 hp=100 rank=2 n=3 | DA_Ziggs191 DA_Katarina192 DA_Nasus191
+19:28:27 hp=100 rank=2 n=4 | DA_Katarina192 DA_Neeko192 DA_Briar191 DA_Nasus191[DA_Crownguard]
+19:29:34 hp=100 rank=2 n=4 | DA_Katarina192 DA_Neeko192 DA_Briar191 DA_Nasus191[DA_Crownguard]
+19:30:45 hp=100 rank=2 n=4 | DA_Katarina192 DA_Neeko192 DA_Briar191 DA_Nasus191[DA_Crownguard]
+19:32:38 hp=100 rank=1 n=5 | DA_Katarina192 DA_Neeko192 DA_Briar191 DA_Nasus191[DA_Crownguard] DA_Jax191
+19:33:59 hp=100 rank=1 n=5 | DA_Katarina192 DA_Briar191[DA_Component_SparringGloves] DA_Nasus191[DA_Crownguard] DA_Jax191 DA_Bard191
+19:35:01 hp=100 rank=1 n=5 | DA_Katarina192 DA_Briar191[DA_Component_SparringGloves] DA_Nasus191[DA_Crownguard] DA_Jax191 DA_Bard191[DA_Bard19_UniqueItem]
+19:36:14 hp=100 rank=1 n=6 | DA_Katarina192 DA_Briar191[DA_LastWhisper] DA_Nasus191[DA_Crownguard,DA_Component_NegatronCloak] DA_Jax191 DA_Swain191 DA_Bard191[DA_Bard19_UniqueItem,DA_Component_TearOfTheGoddess]
+19:37:57 hp=92 rank=2 n=6 | DA_Katarina192 DA_Briar191[DA_LastWhisper] DA_Nasus191[DA_Crownguard,DA_Component_NegatronCloak] DA_Jax191 DA_Swain191 DA_Bard191[DA_Component_TearOfTheGoddess]
+19:39:12 hp=92 rank=2 n=6 | DA_Katarina192 DA_Briar191[DA_LastWhisper] DA_Nasus191[DA_Crownguard,DA_Component_NegatronCloak] DA_Jax191 DA_Swain191 DA_Bard191[DA_Component_TearOfTheGoddess]
+19:41:08 hp=92 rank=2 n=7 | DA_Katarina192 DA_Briar191[DA_LastWhisper] DA_Nasus191[DA_Crownguard,DA_Component_NegatronCloak] DA_Jax191 DA_Swain191 DA_Bard191[DA_SpearOfShojin] DA_Illaoi191
+19:42:22 hp=92 rank=1 n=7 | DA_Katarina192 DA_Briar191[DA_LastWhisper] DA_Nasus191[DA_Crownguard,DA_Component_NegatronCloak] DA_Jax191 DA_Swain191 DA_Bard191[DA_SpearOfShojin] DA_Illaoi191
+19:43:23 hp=92 rank=1 n=7 | DA_Katarina192 DA_Briar191[DA_LastWhisper] DA_Nasus191[DA_Crownguard,DA_Component_NegatronCloak] DA_Jax191 DA_Swain191 DA_Bard191[DA_SpearOfShojin] DA_Illaoi191
+19:44:14 hp=92 rank=1 n=7 | DA_Katarina192 DA_Briar191[DA_LastWhisper,DA_InfinityEdge] DA_Nasus191[DA_Crownguard,DA_Component_NegatronCloak] DA_Jax191 DA_Swain191 DA_Bard191[DA_SpearOfShojin] DA_Lucian191
+19:45:42 hp=81 rank=2 n=8 | DA_Katarina192 DA_Briar191[DA_LastWhisper,DA_InfinityEdge,DA_Component_NegatronCloak] DA_Nasus191[DA_Crownguard,DA_Component_NegatronCloak] DA_Jax191 DA_Swain191 DA_Bard191[DA_SpearOfShojin] DA_Illaoi191 DA_Lucian191
+19:46:55 hp=69 rank=2 n=8 | DA_Katarina192 DA_Briar191[DA_LastWhisper,DA_InfinityEdge,DA_Component_NegatronCloak] DA_Nasus191[DA_Crownguard,DA_Component_NegatronCloak] DA_Jax191 DA_Swain191 DA_Bard191[DA_SpearOfShojin] DA_Lucian191 DA_Vladimir191
+19:48:47 hp=55 rank=2 n=8 | DA_Jax191 DA_Swain191 DA_Bard191[DA_SpearOfShojin] DA_Lucian191 DA_Leona191 DA_Vladimir191[DA_Component_TearOfTheGoddess] DA_DrMundo191[DA_Crownguard,DA_GargoyleStoneplate,DA_Component_NegatronCloak] DA_Galio191
+19:49:57 hp=44 rank=3 n=8 | DA_Jax191 DA_Swain191 DA_Bard191[DA_SpearOfShojin] DA_Lucian191[DA_InfinityEdge,DA_LastWhisper] DA_Leona191 DA_DrMundo191[DA_Crownguard,DA_GargoyleStoneplate,DA_Component_NegatronCloak] DA_Galio191 DA_Mel191
+19:51:02 hp=32 rank=4 n=9 | DA_Jax191 DA_Swain191 DA_Bard191[DA_SpearOfShojin] DA_Lucian191[DA_InfinityEdge,DA_LastWhisper] DA_Leona191 DA_DrMundo191[DA_Crownguard,DA_GargoyleStoneplate,DA_Component_NegatronCloak] DA_Galio191 DA_Mel191 DA_Nidalee191
+19:51:57 hp=32 rank=4 n=9 | DA_Jax191 DA_Swain191 DA_Bard191[DA_SpearOfShojin] DA_Lucian191[DA_InfinityEdge,DA_LastWhisper] DA_Leona191 DA_DrMundo191[DA_Crownguard,DA_GargoyleStoneplate,DA_Component_NegatronCloak] DA_Galio191 DA_Mel191 DA_Ezreal191
+19:52:37 hp=17 rank=6 n=9 | DA_Jax191 DA_Swain191 DA_Bard191[DA_SpearOfShojin] DA_Lucian191[DA_InfinityEdge,DA_LastWhisper] DA_Leona191 DA_DrMundo191[DA_Crownguard,DA_GargoyleStoneplate,DA_Component_NegatronCloak] DA_Galio191 DA_Mel191 DA_Ezreal191
+19:53:10 hp=17 rank=6 n=9 | DA_Jax191 DA_Bard192[DA_SpearOfShojin] DA_Leona192 DA_DrMundo191[DA_Crownguard,DA_GargoyleStoneplate,DA_Component_NegatronCloak] DA_Galio191 DA_Mel191 DA_Vi191 DA_Nunu191 DA_Smeech191
+19:54:20 hp=3 rank=7 n=9 | DA_Jax191 DA_Bard192[DA_SpearOfShojin] DA_Leona192 DA_DrMundo191[DA_Crownguard,DA_GargoyleStoneplate,DA_Component_NegatronCloak] DA_Galio191 DA_Vi191 DA_Nunu191 DA_Smeech192 DA_Zeri191
+19:55:07 hp=-8 rank=7 n=9 | DA_Jax191 DA_Bard192[DA_SpearOfShojin] DA_Leona192 DA_DrMundo191[DA_Crownguard,DA_GargoyleStoneplate,DA_Evenshroud] DA_Galio191 DA_Vi191 DA_Nunu191 DA_Smeech192[DA_Quicksilver,DA_InfinityEdge] DA_Zeri191[DA_InfinityEdge,DA_LastWhisper]
+19:55:11 hp=-8 rank=7 n=9 | DA_Jax191 DA_Bard192[DA_SpearOfShojin] DA_Leona192 DA_DrMundo191[DA_Crownguard,DA_GargoyleStoneplate,DA_Evenshroud] DA_Galio191 DA_Vi191 DA_Nunu191 DA_Smeech192[DA_Quicksilver,DA_InfinityEdge] DA_Zeri191[DA_InfinityEdge,DA_LastWhisper]
