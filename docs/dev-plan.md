@@ -7,7 +7,7 @@
 | 线 | 会话 | 内容 | 依赖 |
 |---|---|---|---|
 | **A 开发** | 新的开发会话 | M1 的切片 S0–S7（见第 2 节） | 无，可以立刻开始 |
-| **B 实测** | 新的 Windows 实测会话 | [19 Windows 实机技术验证](../.scratch/tft-agent/issues/19-windows-tech-validation.md)，同时扩充回归评测集 | 用户在 Windows 上打 2–3 局 |
+| **B 实测** | 新的 Windows 实测会话 | [19 Windows 实机技术验证](../.scratch/tft-agent/issues/19-windows-tech-validation.md)，同时扩充回归评测集。第一轮已完成（2026-12-05，1 局，评测集加了 6 个带商店的局面）；热键、失焦、第二屏和 ACE 10 局常驻测试随平时对局补测 | 用户在 Windows 上打 2–3 局 |
 
 B 只卡 M2，不卡 M1。B 采到的新对局可以随时放进 A 的回放 fixture 和评测集。
 
