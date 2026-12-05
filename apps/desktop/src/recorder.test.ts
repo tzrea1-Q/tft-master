@@ -32,7 +32,11 @@ describe("Recorder", () => {
 
     const frames = store.frames(gameId);
     expect(frames.map((f) => f.roundIndex)).toEqual(frames.map((_, i) => i + 1));
-    expect(frames.map((f) => f.label)).toContain("4-7");
+    // Every frame is a planning phase: carousels (x-4) never relabel the x-3 frame.
+    const labels = frames.map((f) => f.label);
+    expect(labels).toContain("4-7");
+    expect(labels.filter((l) => /^\d-4$/.test(l ?? "") && l !== "1-4")).toEqual([]);
+    for (const label of ["1-2", "2-3", "3-3", "4-3", "5-3"]) expect(store.frame(gameId, label)?.label).toBe(label);
 
     const f = store.frame(gameId, "4-7")!;
     expect(f.state.round).toMatchObject({ label: "4-7", phase: expect.any(String) });
@@ -70,6 +74,13 @@ describe("Recorder", () => {
     ]);
     expect(frame.state.bench).toEqual([expect.objectContaining({ unitId: "DA_Bee99", star: 2 })]);
     expect(store.events(gameId).map((e) => e.kind)).toEqual(["phase", "phase", "manual"]);
+
+    // An answer that finishes after the next planning phase began stays with the phase it was asked in.
+    session.setCoach({ ...answer, id: 8, label: "1-2", status: "streaming" });
+    session.apply({ type: "phase", at: 20, phase: "planning" });
+    session.setCoach({ ...answer, id: 8, label: "1-2", status: "done", directive: "升级" });
+    expect(store.frame(gameId, "1-2")!.coach.map((c) => c.id)).toEqual([7, 8]);
+    expect(store.frame(gameId, "1-3")!.coach).toEqual([]);
   });
 
   it("starts a new game at the carousel after the end-of-game stats", () => {

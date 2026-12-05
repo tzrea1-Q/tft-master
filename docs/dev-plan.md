@@ -25,6 +25,7 @@ B 只卡 M2，不卡 M1。B 采到的新对局可以随时放进 A 的回放 fix
 | **S5 UI A** ✅（2026-12-05，`packages/web` + `apps/desktop/src/server.ts`；回放刷新已在 Chrome 里验证；T1/T2 用操作次数代替秒数测试，秒数待真人实测） | 把 [录入原型](../.scratch/tft-agent/prototypes/entry-ux-prototype.html) 的 A 布局移植成正式组件；通过 WebSocket 接收状态；买入提示逐条 ✓/✗；**一键删除已卖出的弈子**；第二屏用同一页面 | 回放第 2 局时，界面随阶段推进刷新；完成 T1 确认买入约 2 秒、T2 补录约 5 秒 |
 | **S6 教练** ✅（2026-12-05，`packages/coach` + `apps/desktop/src/coach.ts`；`pnpm eval` 结果见 [research/22](../.scratch/tft-agent/research/22-llm-eval.md) 的「S6 复测」） | 把 [run_eval.py](../.scratch/tft-agent/prototypes/llm-eval-22/run_eval.py) 的检索切片和系统提示移植到 `packages/coach`；流式输出；BYOK 设置界面，key 用 safeStorage 加密保存（开发时读 `~/.config/tft-master/llm.env`）；LLM 建议先过 S4 的校验器；**`pnpm eval`** 在 10 个局面上复现 22 号票的数字 | `pnpm eval` 报告 deepseek-flash 思考模式的延迟和格式合规，与 [research/22](../.scratch/tft-agent/research/22-llm-eval.md) 同一量级；校验器命中次数会记录下来 |
 | **S7 对局记录** ✅（2026-12-05，`packages/record` + `apps/desktop/src/recorder.ts`；导出用 `pnpm --filter @tft-master/record export-game`） | 用 SQLite 每个备战阶段存一帧（[12](../.scratch/tft-agent/issues/12-review-and-game-record.md)）：合并后的状态、原始快照、助手输出、日志事件；支持匿名化导出 | 回放一局后能按阶段取回任意一帧；导出文件里没有其他玩家的身份信息 |
+| **S8 实时对局文件** ✅（2026-12-05，S0–S7 之外补的切片：`packages/gamefiles/src/live.ts`） | 对局中跟随客户端写的 `TFT.log`（按字节偏移追读，只解码完整的行）和 `TFTEoGStats.json`（变化时重读，读到写了一半就下次再读），快照等到对应的备战阶段日志行之后再交给状态模型；每次读都是打开、读完、关闭。Windows 默认跟随 `%LOCALAPPDATA%\TFT\Saved\Logs`，`--live-dir` 可改；`--coach-auto` 让回放时也自动提问 | 模拟客户端按时间写出第 2 局的文件，实时来源得到的每个回合的场上与回放一致 |
 
 **S0 完成后公开仓库** ✅（2026-12-05 已公开。历史扫描未发现玩家名、PUUID 和 key；提交作者邮箱改写为 GitHub noreply，为清除旧 PR 引用里的邮箱，仓库删除后同名重建；研究笔记按默认保留）：
 
@@ -39,6 +40,9 @@ B 只卡 M2，不卡 M1。B 采到的新对局可以随时放进 A 的回放 fix
   4. 向用户汇报以上结果，**等用户确认后**再执行 `gh repo edit tzrea1-Q/tft-master --visibility public --accept-visibility-change-consequences`。
 
 **M1 演示**：在 Mac 上回放第 2 局。界面逐阶段刷新，教练在约 10 秒内给出方向和理由，可以追问；结束后数据库里有完整的对局记录。到 M1 末，再在 Windows 上实机跑一局（需要 B 线的结论）。
+
+- ✅（2026-12-05，Mac）：`serve --replay game2 --speed 2 --coach-auto`，在 Chrome 里看了 1-1 到 2-4。每个备战阶段自动给出方向，多数在 6–8 秒内出指令（2-2 那次 28 秒，拖进了战斗阶段）；追问「下个阶段该升级还是D牌？」约 5 秒出答案；记录库里每个备战阶段一帧，教练回答都挂在提问的那一帧上。演示中发现并修复：选秀回合（x-4）会把 x-3 那一帧的回合编号改掉。
+- 还没做：Windows 实机跑一局（S8 的实时来源要在真实客户端上验证）。
 
 ## 3. 建议的会话节奏
 
