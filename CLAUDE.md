@@ -8,6 +8,7 @@ pnpm workspace（Node ≥22.12，pnpm 11）：
 
 - `apps/desktop`：Electron 主进程，esbuild 打成 `dist/main.cjs`，窗口加载 `packages/web` 的构建产物；所有 workspace 依赖都是 devDependencies（打包时已经 bundle 进去）。
 - `packages/web`：Web UI（Vite），桌面窗口与第二屏共用。
+- `packages/gamefiles`：对局文件来源。解析 `TFTEoGStats.json`（对外只给自己的 `OwnSnapshot`）和 `TFT.log`，识别本机玩家，回放录制目录，匿名化工具（`pnpm --filter @tft-master/gamefiles anonymize <原始录制> <输出目录>`）。可提交的 fixture 在 `packages/gamefiles/fixtures/`，只能由匿名化工具生成。
 - `packages/core`：状态模型与引擎。`packages/data`：数据库同步。`packages/coach`：LLM 教练。库包直接以 TS 源码导出（`exports: ./src/index.ts`），不单独构建。
 
 命令：`pnpm test`（vitest，测试放在 `src/**/*.test.ts`）、`pnpm lint`、`pnpm typecheck`、`pnpm build`、`pnpm dev`（构建并启动桌面端）、`pnpm --filter @tft-master/desktop smoke`（启动后确认窗口渲染出 UI 即退出）。CI 见 `.github/workflows/ci.yml`：macOS 跑测试，Windows 打 NSIS 安装包、静默安装并做冒烟启动。
