@@ -1,0 +1,27 @@
+{
+  "name": "@tft-master/desktop",
+  "productName": "TFT Master",
+  "version": "0.0.0",
+  "private": true,
+  "description": "TFT Master desktop app (Electron main process).",
+  "author": "tzrea1-Q",
+  "license": "AGPL-3.0-only",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs && electron .",
+    "smoke": "electron . --smoke-test",
+    "package:win": "electron-builder --win nsis --x64 --publish never",
+    "package:mac": "electron-builder --mac dir --publish never",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@tft-master/coach": "workspace:*",
+    "@tft-master/core": "workspace:*",
+    "@tft-master/data": "workspace:*",
+    "@tft-master/web": "workspace:*",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2"
+  }
+}

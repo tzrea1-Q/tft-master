@@ -2,6 +2,16 @@
 
 PC 国服云顶之弈的开源对局助手。**做什么**看 [docs/mvp-spec.md](docs/mvp-spec.md)，**按什么顺序做**看 [docs/dev-plan.md](docs/dev-plan.md)，术语看 [GLOSSARY.md](GLOSSARY.md)。每条决定的依据在 `.scratch/tft-agent/issues/`（规划地图是 `.scratch/tft-agent/map.md`），修改已定的行为之前先读对应的票。
 
+## 代码结构与命令
+
+pnpm workspace（Node ≥22.12，pnpm 11）：
+
+- `apps/desktop`：Electron 主进程，esbuild 打成 `dist/main.cjs`，窗口加载 `packages/web` 的构建产物；所有 workspace 依赖都是 devDependencies（打包时已经 bundle 进去）。
+- `packages/web`：Web UI（Vite），桌面窗口与第二屏共用。
+- `packages/core`：状态模型与引擎。`packages/data`：数据库同步。`packages/coach`：LLM 教练。库包直接以 TS 源码导出（`exports: ./src/index.ts`），不单独构建。
+
+命令：`pnpm test`（vitest，测试放在 `src/**/*.test.ts`）、`pnpm lint`、`pnpm typecheck`、`pnpm build`、`pnpm dev`（构建并启动桌面端）、`pnpm --filter @tft-master/desktop smoke`（启动后确认窗口渲染出 UI 即退出）。CI 见 `.github/workflows/ci.yml`：macOS 跑测试，Windows 打 NSIS 安装包、静默安装并做冒烟启动。
+
 ## 语言
 
 与用户用中文交流；文档用中文；代码、标识符和提交信息用英文。

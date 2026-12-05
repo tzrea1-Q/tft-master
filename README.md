@@ -2,7 +2,7 @@
 
 云顶之弈（PC 国服）的开源对局助手：在对局中持续规划，给出「更像高手」的建议——主动规划、记得这局发生了什么、提醒关键条件、每条建议可核对出处，赛后可复盘。
 
-> **状态**：规划完成（结论：做），MVP 开发尚未开始。MVP 规格见 [docs/mvp-spec.md](docs/mvp-spec.md)；规划文档见 [`.scratch/tft-agent/map.md`](.scratch/tft-agent/map.md)，术语见 [GLOSSARY.md](GLOSSARY.md)。
+> **状态**：M1 开发中（S0 脚手架已完成）。MVP 规格见 [docs/mvp-spec.md](docs/mvp-spec.md)；规划文档见 [`.scratch/tft-agent/map.md`](.scratch/tft-agent/map.md)，术语见 [GLOSSARY.md](GLOSSARY.md)。
 
 ## 免责声明
 

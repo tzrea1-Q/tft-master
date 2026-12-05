@@ -1,0 +1,22 @@
+appId: io.github.tzrea1q.tftmaster
+productName: TFT Master
+# The workspace package name (@tft-master/desktop) would become the install
+# folder name; ship a plain name instead.
+extraMetadata:
+  name: tft-master
+directories:
+  output: release
+# Everything the app needs is bundled into dist/ by scripts/build.mjs,
+# so no node_modules are packaged (all workspace deps are devDependencies).
+files:
+  - dist/**/*
+  - package.json
+asar: true
+win:
+  target: nsis
+  artifactName: TFT-Master-Setup-${version}.${ext}
+nsis:
+  oneClick: true
+  perMachine: false
+mac:
+  target: dir

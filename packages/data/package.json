@@ -1,0 +1,15 @@
+{
+  "name": "@tft-master/data",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Tencent static data sync and normalization.",
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": { "@tft-master/core": "workspace:*" }
+}

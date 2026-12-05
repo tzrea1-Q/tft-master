@@ -17,7 +17,7 @@ B 只卡 M2，不卡 M1。B 采到的新对局可以随时放进 A 的回放 fix
 
 | 切片 | 内容 | 完成标准 |
 |---|---|---|
-| **S0 脚手架** | pnpm workspace：`apps/desktop`（Electron 主进程）、`packages/web`（Web UI，桌面与第二屏共用）、`packages/core`（状态模型、引擎）、`packages/data`（数据库同步）、`packages/coach`（LLM）；TypeScript、vitest、eslint；GitHub Actions 在 macOS 上跑测试，在 Windows 上打安装包 | CI 两个 job 都是绿的；Windows 安装包能装、能启动出一个空窗口 |
+| **S0 脚手架** ✅（2026-12-05） | pnpm workspace：`apps/desktop`（Electron 主进程）、`packages/web`（Web UI，桌面与第二屏共用）、`packages/core`（状态模型、引擎）、`packages/data`（数据库同步）、`packages/coach`（LLM）；TypeScript、vitest、eslint；GitHub Actions 在 macOS 上跑测试，在 Windows 上打安装包 | CI 两个 job 都是绿的；Windows 安装包能装、能启动出一个空窗口 |
 | **S1 对局文件与回放** | 解析 `TFTEoGStats.json`（只取自己的数据）与 `TFT.log`（阶段标记、买入事件，UTC 转本地时间）；**回放适配器**按时间线重放 `data/games/<局>/`；**匿名化工具**负责生成可以提交的 fixture，抹掉其他玩家的名字和 PUUID | 回放第 2 局得到的每个备战阶段的场上弈子，与 `.scratch/tft-agent/tools/analysis/game_timeline.py` 的输出逐帧一致；fixture 里只剩自己的数据 |
 | **S2 数据库同步** | 拉取 `chess/race/job/equip/hex.js`，归一化成弈子、羁绊、装备、海克斯模型，按版本缓存到用户数据目录（不进仓库）；从官方阵容 JSON 抽出**解锁条件**；建立 S19 的商店概率与卡池配置，并**核实数值**，来源写进配置 | 离线时用缓存也能启动；扎克、薇恩、派克的解锁条件可以查到；配置里写明每个数值的来源 |
 | **S3 状态模型** | 三层来源合并（[21](../.scratch/tft-agent/issues/21-game-state-model.md)）：同一阶段内录入优先、跨阶段取较新来源；备战席标「已确认 / 推断 / 去向未知」；过期规则 | 单元测试覆盖 21 号票的全部规则，包括「德莱文 2★ 场上消失 → 去向未知」这个真实案例 |

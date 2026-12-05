@@ -23,3 +23,6 @@ out/
 .scratch/tft-agent/prototypes/agent-advice-07/blind-eval.html
 .scratch/tft-agent/prototypes/entry-ux-prototype.html
 .scratch/tft-agent/prototypes/llm-eval-22/blind-eval-flash.html
+
+# electron-builder output
+release/

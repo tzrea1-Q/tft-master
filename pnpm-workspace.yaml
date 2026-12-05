@@ -1,0 +1,14 @@
+packages:
+  - apps/*
+  - packages/*
+
+# pnpm 11 blocks dependency build scripts unless listed here.
+# Electron downloads its binary lazily on first run, so it needs no entry.
+allowBuilds:
+  esbuild: true
+  electron-winstaller: false
+
+overrides:
+  # app-builder-lib 26.18 uses ElectronDownloadCacheMode, which @electron/get
+  # only exports from 3.1.0, but declares ^3.0.0; the lockfile had picked 3.0.0.
+  "@electron/get@^3": "^3.1.0"

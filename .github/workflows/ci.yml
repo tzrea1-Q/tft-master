@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - name: Smoke test (Electron window opens and renders the UI)
+        run: pnpm --filter @tft-master/desktop smoke
+
+  package-windows:
+    name: Package (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm --filter @tft-master/desktop package:win
+      - name: Install silently and launch the installed app
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem apps/desktop/release -Filter 'TFT-Master-Setup-*.exe' | Select-Object -First 1
+          if (-not $installer) { throw 'installer not found' }
+          Write-Host "Installing $($installer.FullName)"
+          $setup = Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "installer exited with $($setup.ExitCode)" }
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'TFT Master.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'installed app not found' }
+          Write-Host "Launching $($exe.FullName) --smoke-test"
+          $app = Start-Process -FilePath $exe.FullName -ArgumentList '--smoke-test' -Wait -PassThru
+          if ($app.ExitCode -ne 0) { throw "smoke test failed with exit code $($app.ExitCode)" }
+          Write-Host 'Installed app opened a window and rendered the UI'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-installer
+          path: apps/desktop/release/TFT-Master-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 14
