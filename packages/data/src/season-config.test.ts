@@ -76,16 +76,18 @@ describe.runIf(existsSync(cache))("S19 config against the real chess/race/job da
     const text = readFileSync(`${cache}/${f}.js`, "utf8");
     return JSON.parse(text.slice(text.indexOf("{"))) as { data: Record<string, string>[] };
   };
-  const unitIds = new Set(
-    load("chess").data.map((c) => c.hero_EN_name!.replace(/^DA_19_(\w+)$/, "DA_$119")),
-  );
-  const traitIds = new Set([...load("race").data, ...load("job").data].map((t) => t.characterid!));
+  // Lazy: describe bodies run during collection even when skipped.
+  const unitIds = () =>
+    new Set(load("chess").data.map((c) => c.hero_EN_name!.replace(/^DA_19_(\w+)$/, "DA_$119")));
+  const traitIds = () => new Set([...load("race").data, ...load("job").data].map((t) => t.characterid!));
 
   it("refers only to existing units and traits", () => {
+    const units = unitIds();
+    const traits = traitIds();
     for (const u of config.unlocks.units) {
-      expect(unitIds.has(u.unit), u.unit).toBe(true);
+      expect(units.has(u.unit), u.unit).toBe(true);
       for (const id of templateIds(u.condition)) {
-        expect(unitIds.has(id) || traitIds.has(id), `${u.unit}: ${id}`).toBe(true);
+        expect(units.has(id) || traits.has(id), `${u.unit}: ${id}`).toBe(true);
       }
     }
   });
