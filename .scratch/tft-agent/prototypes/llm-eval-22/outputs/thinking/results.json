@@ -1,0 +1,602 @@
+[
+ {
+  "ttft": 12.939075946807861,
+  "total": 13.59303903579712,
+  "text": "【指令】拿【意外之礼+】，反曲弓留羊刀，别乱合。\n\n【理由】\n- 花射德莱文攻略直接推荐【意外之礼+】，经济收益服务7级D牌。[攻略#14457]\n- 五杀天使线要求至少一个经济强化，你现在五杀2、纳尔2★可顺势运营。[攻略#14465]\n- 你100血第1，有资本用经济海克斯滚雪球，反曲弓还能转羊刀给纳尔过渡。[对局记录][攻略#14465]\n\n【展开】皮纳塔给3腰带假人偏坦，冠军格只强化一格；【意外之礼+】的35%额外灰色法球是长期经济，更适合当前冲7/8。[DB-海克斯]",
+  "reasoning_chars": 2792,
+  "usage": {
+   "prompt_tokens": 6566,
+   "completion_tokens": 2141,
+   "total_tokens": 8707,
+   "prompt_tokens_details": {
+    "cached_tokens": 0
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 1969
+   },
+   "prompt_cache_hit_tokens": 0,
+   "prompt_cache_miss_tokens": 6566
+  },
+  "model": "deepseek-flash",
+  "id": "01",
+  "rep": 0,
+  "ctx_chars": 9148,
+  "check": {
+   "has_directive": true,
+   "directive_len": 20,
+   "reasons": 3,
+   "chars": 241,
+   "cited": 5
+  }
+ },
+ {
+  "ttft": 12.969941139221191,
+  "total": 14.08908200263977,
+  "text": "【指令】选秀拿女神之泪；3阶段只存钱，4-1再升7狂D德莱文\n\n【理由】\n- 场上卡莎、莎弥拉、古拉加斯已是花射德莱文的雏形，这套7级就能成型 [攻略#14457]\n- 眼泪能合朔极之矛或蓝buff，德莱文主C就吃回蓝，也可换上减抗 [攻略#14457]\n- 你有61金、93血，别在低级空D，7级一次搜出德莱文、布隆、莉莉娅（或蕾欧娜）最稳 [攻略#14457]\n\n【展开】\n按假设参数估算7级3费35%、4费15%，够你一轮D出德莱文和布隆 [假设]。德莱文两星后，先让卡莎、萨弥拉都两星，再慢D三星；德莱文和卡莎放在同一侧集火。纳尔不在成型阵容里，2星带无尽先打工，7级换上德莱文后把无尽转给他。海克斯优先选棱彩门票、耐心是一种美德这类经济强化。",
+  "reasoning_chars": 3220,
+  "usage": {
+   "prompt_tokens": 6546,
+   "completion_tokens": 2693,
+   "total_tokens": 9239,
+   "prompt_tokens_details": {
+    "cached_tokens": 128
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 2443
+   },
+   "prompt_cache_hit_tokens": 128,
+   "prompt_cache_miss_tokens": 6418
+  },
+  "model": "deepseek-flash",
+  "id": "02",
+  "rep": 0,
+  "ctx_chars": 9107,
+  "check": {
+   "has_directive": true,
+   "directive_len": 26,
+   "reasons": 3,
+   "chars": 326,
+   "cited": 4
+  }
+ },
+ {
+  "ttft": 4.342034816741943,
+  "total": 5.638041734695435,
+  "text": "【指令】7级开D德莱文，莎弥拉上场开3花射，纳尔的无尽转给德莱文\n\n【理由】\n- 这套牌走向最贴【花射德莱文】，成型就在7级，你现在正好7级、84血可以直接D。[攻略#14457]\n- 备战席已有两个莎弥拉，上场后纳尔+卡莎+莎弥拉即3花式射手，弹射33%已激活。[DB-羁绊]\n- 德莱文是物理术师主C，无尽之刃属【技能暴击】装，转给德莱文比留纳尔强。[DB-装备]\n\n【展开】\n过渡排面：前排奥拉夫+古拉加斯（2主宰减伤），后排卡莎、纳尔、莎弥拉、韦鲁斯。目标搜出德莱文+布隆，全两星后慢D三星德莱文。纳尔身上的反曲之弓留着做羊刀给德莱文，德莱文还需朔极之矛/链枷和一件减抗。韦鲁斯不在成型表里，来德莱文就换掉。",
+  "reasoning_chars": 788,
+  "usage": {
+   "prompt_tokens": 6481,
+   "completion_tokens": 864,
+   "total_tokens": 7345,
+   "prompt_tokens_details": {
+    "cached_tokens": 5120
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 613
+   },
+   "prompt_cache_hit_tokens": 5120,
+   "prompt_cache_miss_tokens": 1361
+  },
+  "model": "deepseek-flash",
+  "id": "03",
+  "rep": 0,
+  "ctx_chars": 8994,
+  "check": {
+   "has_directive": true,
+   "directive_len": 28,
+   "reasons": 3,
+   "chars": 308,
+   "cited": 3
+  }
+ },
+ {
+  "ttft": 7.8841540813446045,
+  "total": 9.077113151550293,
+  "text": "【指令】选灵魂唤醒，用战力撑到8级D薇恩、扎克两星。\n\n【理由】\n1. 花射薇恩是运营阵容，成型要靠8级D出两星，中途掉血太多就直接出局，此刻最缺的是战力[攻略#14452]。\n2. 血量已从100掉到66、名次掉到第5，经济海克斯换来的金币来不及换成战斗力[对局记录]。\n3. 灵魂唤醒每秒叠物理和法术加成、满层转真实伤害，直接放大薇恩、德莱文的输出[DB-海克斯]。\n\n【展开】灵魂唤醒约10秒叠满约15%物理与法术加成，之后转10%真实伤害，全程有效。摇钱树约7金/回合，到6阶段约60金，能补薇恩三星，但前提是血量撑得住；你现在前排只有古拉加斯1★、卡蜜尔1★，掉血速度不会慢。薇恩记得补第三件（轻语类破甲），并尽早做出扎克、约里克当前排。",
+  "reasoning_chars": 1589,
+  "usage": {
+   "prompt_tokens": 7099,
+   "completion_tokens": 1379,
+   "total_tokens": 8478,
+   "prompt_tokens_details": {
+    "cached_tokens": 128
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 1144
+   },
+   "prompt_cache_hit_tokens": 128,
+   "prompt_cache_miss_tokens": 6971
+  },
+  "model": "deepseek-flash",
+  "id": "04",
+  "rep": 0,
+  "ctx_chars": 9894,
+  "check": {
+   "has_directive": true,
+   "directive_len": 22,
+   "reasons": 3,
+   "chars": 324,
+   "cited": 3
+  }
+ },
+ {
+  "ttft": 5.55323600769043,
+  "total": 6.571447849273682,
+  "text": "【指令】8 级卡 50 金 D 牌，补扎克/约里克两星，薇恩追三\n\n【理由】\n- 攻略节奏明确：8 人口 D 扎克、薇恩、约里克两星，你现在正好在这步 [攻略#14452]\n- 场上只有奥拉夫 2★＋布隆 1★ 当前排，缺主宰前排，扛不住 4 阶段 [DB-弈子][DB-羁绊]\n- 薇恩已有羊刀＋无尽，三件套差一件，先把她养起来收益最大 [攻略#14452]\n\n【展开】按假设参数，8 级 4 费 30%、9 级 33%，提升有限，先把 8 级抽齐更划算 [假设]。薇恩 2★ 距三星还差不少张，4 费池每种 10 张，别一次性砸空，留 50 金吃利息慢慢 D。",
+  "reasoning_chars": 1032,
+  "usage": {
+   "prompt_tokens": 6762,
+   "completion_tokens": 981,
+   "total_tokens": 7743,
+   "prompt_tokens_details": {
+    "cached_tokens": 896
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 771
+   },
+   "prompt_cache_hit_tokens": 896,
+   "prompt_cache_miss_tokens": 5866
+  },
+  "model": "deepseek-flash",
+  "id": "05",
+  "rep": 0,
+  "ctx_chars": 9306,
+  "check": {
+   "has_directive": true,
+   "directive_len": 28,
+   "reasons": 3,
+   "chars": 282,
+   "cited": 5
+  }
+ },
+ {
+  "ttft": 5.295948028564453,
+  "total": 6.241164922714233,
+  "text": "【指令】补 2 名主宰凑满 5 主宰（古拉加斯优先上场），再去找扎克。\n\n【理由】\n- 扎克解锁条件是 5 主宰，你场上只有奥拉夫、布隆、约里克 3 名主宰，还差 2 名 [攻略#14452]\n- 古拉加斯 2 费 K/DA 主宰，是资料里最便宜的补位；另一名主宰得在商店找 [DB-弈子]\n- 扎克是【花射薇恩】的主坦，狂徒、振奋、冕卫三件必须齐全，不能省 [攻略#14452]\n\n【展开】8 级 4 费概率约 30%、5 费 3%（按假设参数估算）。先把 5 主宰凑齐，解锁后再搜扎克、约里克两星。另外薇恩 2★ 只有无尽和羊刀，还缺一件轻语或海妖之怒。",
+  "reasoning_chars": 1148,
+  "usage": {
+   "prompt_tokens": 6583,
+   "completion_tokens": 1028,
+   "total_tokens": 7611,
+   "prompt_tokens_details": {
+    "cached_tokens": 1280
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 815
+   },
+   "prompt_cache_hit_tokens": 1280,
+   "prompt_cache_miss_tokens": 5303
+  },
+  "model": "deepseek-flash",
+  "id": "06",
+  "rep": 0,
+  "ctx_chars": 9052,
+  "check": {
+   "has_directive": true,
+   "directive_len": 31,
+   "reasons": 3,
+   "chars": 279,
+   "cited": 3
+  }
+ },
+ {
+  "ttft": 4.301877021789551,
+  "total": 5.377604961395264,
+  "text": "【指令】8级D到30金，先把扎克、约里克、派克补到两星\n\n【理由】\n- 场上扎克、约里克、派克都还是1★，攻略要求前后排两星后再上9 [攻略#14452]\n- 薇恩你现在只有羊刀和无尽两件，第三件补最后的轻语或海妖之怒，vn必须确保三装备 [攻略#14452]\n- 补一个德莱文就能开出4花式射手，还用他为崔斯特占位 [攻略#14452][DB-羁绊]\n\n【展开】\n按假设参数估算：8级商店里4费卡占30%，卡池中每种4费卡有10张，薇恩追3星基本不现实，把目标放在两星上9。金币到30后停手，攒钱升到9级：9级时5费卡占15%，用它找崔斯特和两星派克来提升阵容上限 [假设][攻略#14452]。扎克的三件装备已经满了，之后的防御装继续给约里克。",
+  "reasoning_chars": 838,
+  "usage": {
+   "prompt_tokens": 6922,
+   "completion_tokens": 864,
+   "total_tokens": 7786,
+   "prompt_tokens_details": {
+    "cached_tokens": 512
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 632
+   },
+   "prompt_cache_hit_tokens": 512,
+   "prompt_cache_miss_tokens": 6410
+  },
+  "model": "deepseek-flash",
+  "id": "07",
+  "rep": 0,
+  "ctx_chars": 9528,
+  "check": {
+   "has_directive": true,
+   "directive_len": 23,
+   "reasons": 3,
+   "chars": 324,
+   "cited": 6
+  }
+ },
+ {
+  "ttft": 12.225332260131836,
+  "total": 13.441480159759521,
+  "text": "【指令】拿锁子甲，留着合成石像鬼给约里克\n\n【理由】\n1. 薇恩[无尽/羊刀/轻语]与扎克[冕卫/石像鬼/狂徒]都是三件套，主C和主T都已满装，不急着用散件补 [对局记录]\n2. 约里克是4费的五杀+主宰，是场上除扎克外唯一能顶住的第二前排，给他防御装最划算 [DB-弈子]\n3. 锁子甲+负极斗篷=石像鬼，扎克带的这件已证明好用；被集火越多越硬，最适合单顶的主宰 [DB-装备]\n\n【展开】负极斗篷只能配锁子甲出石像鬼，拳套只能出无尽/轻语（轻语已在薇恩身上），女神之泪对物理阵容无用。约里克1★先别急着上，等2星再让他顶前排、扎克侧翼。另外提醒：花式射手还是3个，下次搜牌优先补德莱文凑4花射 [攻略#14452]。",
+  "reasoning_chars": 2511,
+  "usage": {
+   "prompt_tokens": 7088,
+   "completion_tokens": 2171,
+   "total_tokens": 9259,
+   "prompt_tokens_details": {
+    "cached_tokens": 4992
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 1930
+   },
+   "prompt_cache_hit_tokens": 4992,
+   "prompt_cache_miss_tokens": 2096
+  },
+  "model": "deepseek-flash",
+  "id": "08",
+  "rep": 0,
+  "ctx_chars": 9753,
+  "check": {
+   "has_directive": true,
+   "directive_len": 16,
+   "reasons": 3,
+   "chars": 310,
+   "cited": 4
+  }
+ },
+ {
+  "ttft": 8.074989080429077,
+  "total": 9.790267944335938,
+  "text": "【指令】抢珠光护手，先给德莱文，卡牌2星后转给崔斯特。\n\n【理由】\n- 薇恩已有无尽/羊刀/轻语、扎克已有冕卫/石像鬼/狂徒，两套三件套都已满，这轮选秀不需要再补他们的装备。 [对局记录]\n- 崔斯特是这套上限依赖的五费后排，现在只有一件虚空之杖，还缺第二件输出装。 [攻略#14452]\n- 珠光护手给技能暴击，和虚空之杖的30%魔抗击碎属于同一条法系增伤路线；枪刃那点治疗、朔极之矛那点回蓝都不如它有用。 [DB-装备]\n\n【展开】\n剩下三件装备的缺点：枪刃给的是法系治疗，崔斯特/德莱文都不是持续伤害核心；朔极之矛回蓝只对频繁主动施法的英雄有用；选虚空之杖又和已有的重复。约里克只有薄暮法袍一件坦装，其实最缺的是前排装——但这轮没有坦克装可选，就先按输出抢。另：德莱文选秀装只是临时位，卖掉后把拳套+大棒转到卡牌身上即可。",
+  "reasoning_chars": 1559,
+  "usage": {
+   "prompt_tokens": 7253,
+   "completion_tokens": 1418,
+   "total_tokens": 8671,
+   "prompt_tokens_details": {
+    "cached_tokens": 1664
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 1146
+   },
+   "prompt_cache_hit_tokens": 1664,
+   "prompt_cache_miss_tokens": 5589
+  },
+  "model": "deepseek-flash",
+  "id": "09",
+  "rep": 0,
+  "ctx_chars": 9916,
+  "check": {
+   "has_directive": true,
+   "directive_len": 23,
+   "reasons": 3,
+   "chars": 364,
+   "cited": 3
+  }
+ },
+ {
+  "ttft": 18.671332120895386,
+  "total": 20.093992948532104,
+  "text": "【指令】巨龙之爪给约里克；之后攒钱不急着搜牌，只靠自然刷新的4费牌追薇恩三星\n\n【理由】\n- 薇恩、扎克都已有三件装备，崔斯特已有虚空之杖和朔极之矛，剩下的AD装备（死亡之刃、巨人杀手）给谁都不合适 [对局记录]\n- 约里克2★只带薄暮法袍一件，巨龙之爪提供6%最大生命值并每2秒回复2.5%，可以直接提升前排坦度 [DB-装备]\n- 阵容匹配度100%、9人口全员2★且排名第一，现在缺的是前排能扛和主C（薇恩）升星，而不是继续加输出 [攻略#14452]\n\n【展开】\n备选：巨龙之爪也可以给布隆（2★主宰，还没装备）。4费卡池假设有10张，薇恩2★你手上有3张，卡池里还剩7张；9级刷出4费的概率按假设参数是33%，平均每5格约1.6张4费，追三星要花不少金币，血量健康就先攒着钱、等自然刷出。德莱文虽然只有1★，但必须留着，用来开4花式射手，别换成五费。",
+  "reasoning_chars": 7816,
+  "usage": {
+   "prompt_tokens": 7198,
+   "completion_tokens": 3189,
+   "total_tokens": 10387,
+   "prompt_tokens_details": {
+    "cached_tokens": 2048
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 2910
+   },
+   "prompt_cache_hit_tokens": 2048,
+   "prompt_cache_miss_tokens": 5150
+  },
+  "model": "deepseek-flash",
+  "id": "10",
+  "rep": 0,
+  "ctx_chars": 9802,
+  "check": {
+   "has_directive": true,
+   "directive_len": 34,
+   "reasons": 3,
+   "chars": 380,
+   "cited": 3
+  }
+ },
+ {
+  "ttft": 88.72737097740173,
+  "total": 89.63734817504883,
+  "text": "【指令】选意外之礼+，留凯尔/德莱文方向牌  \n【理由】你100血可吃经济海克斯滚雪球 [对局记录]；五杀天使要求至少一个经济强化，意外之礼+符合 [攻略#14465][DB-海克斯]；花射德莱文推荐意外之礼，你已有卡莎/古拉加斯，可兼容 [攻略#14457][对局记录]  \n【展开】意外之礼+开法球有35%额外灰球，3-2拿可积累经济；若走德莱文，7人口D三星，无尽可给德莱文。",
+  "reasoning_chars": 10401,
+  "usage": {
+   "prompt_tokens": 6619,
+   "completion_tokens": 7414,
+   "total_tokens": 14033,
+   "prompt_tokens_details": {
+    "cached_tokens": 0
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 7272
+   },
+   "prompt_cache_hit_tokens": 0,
+   "prompt_cache_miss_tokens": 6619
+  },
+  "model": "deepseek-v4-pro",
+  "id": "01",
+  "rep": 0,
+  "ctx_chars": 9148,
+  "check": {
+   "has_directive": true,
+   "directive_len": 17,
+   "reasons": 1,
+   "chars": 191,
+   "cited": 5
+  }
+ },
+ {
+  "ttft": 127.97171401977539,
+  "total": 129.56562495231628,
+  "text": "【指令】选秀抢眼泪，升7上莎弥拉开3花射，搜德莱文/布隆\n【理由】刚买到莎弥拉，已有卡莎/莎弥拉/古拉加斯，转花射德莱文最顺。[对局记录] [攻略#14457]\n德莱文可带蓝buff/朔极之矛，先拿眼泪做启动装。[攻略#14457]\n你61金血93名次2，3阶段别提前大D，上7再搜两星。[对局记录] [攻略#14457]\n【展开】当前最接近花射德莱文：缺德莱文/布隆/莉莉娅/蕾欧娜；纳尔2带反曲+无尽可继续过渡，韦鲁斯、奥拉夫凑主宰摇滚保血。上7后先找德莱文、布隆、莎弥拉、卡莎全两星，再慢d三星。[攻略#14457]",
+  "reasoning_chars": 13836,
+  "usage": {
+   "prompt_tokens": 6599,
+   "completion_tokens": 10441,
+   "total_tokens": 17040,
+   "prompt_tokens_details": {
+    "cached_tokens": 0
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 10231
+   },
+   "prompt_cache_hit_tokens": 0,
+   "prompt_cache_miss_tokens": 6599
+  },
+  "model": "deepseek-v4-pro",
+  "id": "02",
+  "rep": 0,
+  "ctx_chars": 9107,
+  "check": {
+   "has_directive": true,
+   "directive_len": 24,
+   "reasons": 3,
+   "chars": 261,
+   "cited": 6
+  }
+ },
+ {
+  "ttft": 75.26233196258545,
+  "total": 76.76327991485596,
+  "text": "【指令】上莎弥拉开3花式；7级经济够就慢D德莱文/布隆/莉莉娅  \n【理由】  \n- 刚买到两张莎弥拉，上场补3花式，纳尔/卡莎弹射直接变强 [对局记录][DB-羁绊]  \n- 已有卡莎+古拉加斯，再补莉莉娅即3KDA，最契合花射德莱文 [攻略#14457]  \n- 7级3费刷新概率最高，适合找德莱文/布隆并追3星 [攻略#14457][假设]  \n\n【展开】当前7人口可上：韦鲁斯、纳尔、奥拉夫、卡蜜尔、古拉加斯、卡莎、莎弥拉，开3摇滚3花式2主宰2五杀2KDA。D到德莱文/布隆/莉莉娅后下韦鲁斯、卡蜜尔；纳尔的无尽给德莱文，反曲弓合鬼索给卡莎，腰带坦克装给布隆。",
+  "reasoning_chars": 8343,
+  "usage": {
+   "prompt_tokens": 6534,
+   "completion_tokens": 6523,
+   "total_tokens": 13057,
+   "prompt_tokens_details": {
+    "cached_tokens": 384
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 6291
+   },
+   "prompt_cache_hit_tokens": 384,
+   "prompt_cache_miss_tokens": 6150
+  },
+  "model": "deepseek-v4-pro",
+  "id": "03",
+  "rep": 0,
+  "ctx_chars": 8994,
+  "check": {
+   "has_directive": true,
+   "directive_len": 27,
+   "reasons": 3,
+   "chars": 285,
+   "cited": 5
+  }
+ },
+ {
+  "ttft": 85.87596321105957,
+  "total": 87.51532006263733,
+  "text": "【指令】拿黄金赌约++，看正反补装备。\n\n【理由】\n- 薇恩已有无尽+羊刀，但缺第三件成装；黄金赌约正反都能立刻补装备。[对局记录][DB-海克斯]\n- 摇钱树要等后续回合兑现经济，当前4-2血量66且名次5，需要即时战力稳血。[对局记录]\n- 装备提升能让花射主C质变，也符合优先确保薇恩三件套的思路。[攻略#14452][DB-装备]\n\n【展开】黄金赌约反拿也有6金币+2成装锻造器，正拿光明宝箱更赚；当前薇恩1星，补出第三件（轻语/海妖方向）后输出会明显跳升。摇钱树后续每回合+7金适合追上8/9上限，但会牺牲眼前容错，不如先补装备稳血。",
+  "reasoning_chars": 9174,
+  "usage": {
+   "prompt_tokens": 7152,
+   "completion_tokens": 6511,
+   "total_tokens": 13663,
+   "prompt_tokens_details": {
+    "cached_tokens": 384
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 6309
+   },
+   "prompt_cache_hit_tokens": 384,
+   "prompt_cache_miss_tokens": 6768
+  },
+  "model": "deepseek-v4-pro",
+  "id": "04",
+  "rep": 0,
+  "ctx_chars": 9894,
+  "check": {
+   "has_directive": true,
+   "directive_len": 15,
+   "reasons": 3,
+   "chars": 272,
+   "cited": 5
+  }
+ },
+ {
+  "ttft": 43.48007798194885,
+  "total": 45.14919590950012,
+  "text": "【指令】8级D牌不升，找约里克/扎克/布隆\n\n【理由】\n1. 你缺4主宰前排，8级搜4费概率30%已够，升9搜4费只多3%，节奏偏慢。[攻略#14452][假设]\n2. 薇恩已2星带羊刀无尽，输出短时够；前排只有2主宰，先补坦度保66血。[对局记录][DB-羁绊]\n3. 攻略节奏是8人口D到前排两星，再上9找崔斯特/派克。[攻略#14452]\n\n【展开】当前8级4费概率30%，9级33%，追4费几乎没差；65金可卡50利息慢D，每轮D到40金左右收手。找约里克+扎克开4主宰，约里克还能补3五杀。卡莎、格雷福斯是过渡，不必追。[假设]",
+  "reasoning_chars": 4476,
+  "usage": {
+   "prompt_tokens": 6815,
+   "completion_tokens": 3469,
+   "total_tokens": 10284,
+   "prompt_tokens_details": {
+    "cached_tokens": 384
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 3263
+   },
+   "prompt_cache_hit_tokens": 384,
+   "prompt_cache_miss_tokens": 6431
+  },
+  "model": "deepseek-v4-pro",
+  "id": "05",
+  "rep": 0,
+  "ctx_chars": 9306,
+  "check": {
+   "has_directive": true,
+   "directive_len": 17,
+   "reasons": 3,
+   "chars": 269,
+   "cited": 6
+  }
+ },
+ {
+  "ttft": 40.914483308792114,
+  "total": 42.31957006454468,
+  "text": "【指令】找古拉加斯上阵凑4主宰；搜到扎克直接上5主宰。\n\n【理由】\n- 攻略写的是“5主宰解锁扎克”，你场上奥拉夫/约里克/布隆只有3主宰，还差2张。[攻略#14452]\n- 古拉加斯是当前除扎克外可补的主宰，上他先到4主宰。[DB-弈子]\n- 扎克本身是海之歌/主宰，刷到后必须上场才能开出5主宰。[DB-弈子]\n\n【展开】当前3主宰：奥拉夫、约里克、布隆；补古拉加斯后=4主宰，再上扎克才=5主宰。卡莎可暂时让位给古拉加斯，花式射手仍保底3花射。",
+  "reasoning_chars": 4723,
+  "usage": {
+   "prompt_tokens": 6636,
+   "completion_tokens": 3580,
+   "total_tokens": 10216,
+   "prompt_tokens_details": {
+    "cached_tokens": 1024
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 3403
+   },
+   "prompt_cache_hit_tokens": 1024,
+   "prompt_cache_miss_tokens": 5612
+  },
+  "model": "deepseek-v4-pro",
+  "id": "06",
+  "rep": 0,
+  "ctx_chars": 9052,
+  "check": {
+   "has_directive": true,
+   "directive_len": 23,
+   "reasons": 3,
+   "chars": 225,
+   "cited": 3
+  }
+ },
+ {
+  "ttft": 9.170644998550415,
+  "total": 11.220579862594604,
+  "text": "【指令】8级D牌找德莱文，并追约里克、扎克2星  \n【理由】缺德莱文开4花式射手，弹射从1次33%提升到2次33%[DB-羁绊]；约里克、扎克仍1星，前排站不住[对局记录]；8人口本就该D扎克/薇恩/约里克两星再上9[攻略#14452]  \n【展开】当前58金在5-1很健康。D到德莱文后建议下卡莎上德莱文，保住4主宰3五杀3摇滚；约里克、扎克任一先2星都能明显稳住血量。若D到崔斯特也不要急着上，先留牌等上9。薇恩第三件优先做海妖之怒或最后的轻语[攻略#14452]。",
+  "reasoning_chars": 707,
+  "usage": {
+   "prompt_tokens": 6975,
+   "completion_tokens": 742,
+   "total_tokens": 7717,
+   "prompt_tokens_details": {
+    "cached_tokens": 384
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 556
+   },
+   "prompt_cache_hit_tokens": 384,
+   "prompt_cache_miss_tokens": 6591
+  },
+  "model": "deepseek-v4-pro",
+  "id": "07",
+  "rep": 0,
+  "ctx_chars": 9528,
+  "check": {
+   "has_directive": true,
+   "directive_len": 19,
+   "reasons": 1,
+   "chars": 235,
+   "cited": 4
+  }
+ },
+ {
+  "ttft": 70.87212896347046,
+  "total": 72.23548889160156,
+  "text": "【指令】选锁子甲，给约里克。\n【理由】\n1. 当前8人口接近花射薇恩体系，约里克是4主宰前排但1星无防装，最需补坦。[攻略#14452][对局记录]\n2. 锁子甲可后续合石像鬼（锁子甲+负极斗篷），契合约里克坦克定位。[DB-装备][DB-羁绊]\n3. 薇恩、扎克已三件套，不应换装；拳套/女神泪不优先补前排。[对局记录][DB-装备]\n【展开】后续拿到负极斗篷就给约里克合石像鬼；约里克两星前先别把散件给布隆，等他两星或前排扛不住再补。",
+  "reasoning_chars": 7386,
+  "usage": {
+   "prompt_tokens": 7141,
+   "completion_tokens": 5563,
+   "total_tokens": 12704,
+   "prompt_tokens_details": {
+    "cached_tokens": 768
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 5396
+   },
+   "prompt_cache_hit_tokens": 768,
+   "prompt_cache_miss_tokens": 6373
+  },
+  "model": "deepseek-v4-pro",
+  "id": "08",
+  "rep": 0,
+  "ctx_chars": 9753,
+  "check": {
+   "has_directive": true,
+   "directive_len": 10,
+   "reasons": 3,
+   "chars": 219,
+   "cited": 6
+  }
+ },
+ {
+  "ttft": 34.1730170249939,
+  "total": 36.113255977630615,
+  "text": "【指令】抢珠光护手，给崔斯特。\n\n【理由】1. 薇恩已带无尽/羊刀/轻语三件套，扎克也已三件，当前不再补主C主T装备 [对局记录]。  \n2. 崔斯特是唯一值得养的副C，已有虚空之杖，珠光能直接提升技能暴击伤害 [DB-弈子][DB-装备]。  \n3. 可抢的四件里虚空之杖会重复，朔极之矛/枪刃不是当前最缺的伤害件 [DB-装备][攻略#14452]。\n\n【展开】你已9级且花射薇恩100%成型，接下来上限在两星崔斯特和派克。崔斯特1星带虚空之杖，补珠光后法术暴击+魔抗击碎能放大弹射伤害；后续再找两星崔斯特/派克即可。[攻略#14452][对局记录]",
+  "reasoning_chars": 3333,
+  "usage": {
+   "prompt_tokens": 7306,
+   "completion_tokens": 2635,
+   "total_tokens": 9941,
+   "prompt_tokens_details": {
+    "cached_tokens": 768
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 2432
+   },
+   "prompt_cache_hit_tokens": 768,
+   "prompt_cache_miss_tokens": 6538
+  },
+  "model": "deepseek-v4-pro",
+  "id": "09",
+  "rep": 0,
+  "ctx_chars": 9916,
+  "check": {
+   "has_directive": true,
+   "directive_len": 11,
+   "reasons": 3,
+   "chars": 277,
+   "cited": 7
+  }
+ },
+ {
+  "ttft": 82.76008605957031,
+  "total": 84.3558361530304,
+  "text": "【指令】选巨人杀手给崔斯特；存钱上10补洛克开4摇滚\n\n【理由】\n1. 虚空杖/朔极矛重复、死亡刃只加物攻，巨人杀手最适合崔斯特补第三件输出 [DB-装备]\n2. 薇恩和扎克已满三件，副C崔斯特只差一件，成装优先给崔斯特 [对局记录][攻略#14452]\n3. 当前阵容已100%匹配成型，升10上洛克开4摇滚可强化薇恩/派克 [对局记录][DB-羁绊]\n\n【展开】约里克只有薄暮法袍，若后续对手法系明显可改拿龙牙给约里克；当前优先补副C输出。经济≥50吃利息上10搜洛克；经济紧就留30金慢搜，别把血量打空。",
+  "reasoning_chars": 8751,
+  "usage": {
+   "prompt_tokens": 7251,
+   "completion_tokens": 6558,
+   "total_tokens": 13809,
+   "prompt_tokens_details": {
+    "cached_tokens": 1792
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 6372
+   },
+   "prompt_cache_hit_tokens": 1792,
+   "prompt_cache_miss_tokens": 5459
+  },
+  "model": "deepseek-v4-pro",
+  "id": "10",
+  "rep": 0,
+  "ctx_chars": 9802,
+  "check": {
+   "has_directive": true,
+   "directive_len": 22,
+   "reasons": 3,
+   "chars": 255,
+   "cited": 5
+  }
+ }
+]
