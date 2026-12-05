@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>建议盲评</title>
+<style>
+:root{--bg:#f6f6f8;--card:#fff;--ink:#1d1d22;--mute:#6b6b76;--line:#e2e2e8;--acc:#4b5bd6;--accbg:#eef0ff;--ok:#1f8a4c;--warn:#b5651d}
+@media (prefers-color-scheme:dark){:root{--bg:#141418;--card:#1e1e24;--ink:#ececf1;--mute:#9a9aa6;--line:#33333d;--acc:#8d98ff;--accbg:#262a4a;--ok:#4cc27f;--warn:#e0a060}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:8px 0}
+.note{color:var(--mute);font-size:13px}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bar button,.pick button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+.bar button.on,.pick button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--line);margin-left:4px}
+.dot.done{background:var(--ok)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
+.ctx{display:grid;grid-template-columns:110px 1fr;gap:4px 12px;font-size:14px}
+.ctx b{color:var(--mute);font-weight:500}
+.ask{background:var(--accbg);border-radius:8px;padding:8px 12px;margin:12px 0;font-weight:600}
+.ans{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:760px){.ans{grid-template-columns:1fr}.ctx{grid-template-columns:1fr}}
+.side{border:1px solid var(--line);border-radius:10px;padding:12px}
+.side h3{margin:0 0 6px;font-size:15px}
+.concl{font-weight:600;margin-bottom:6px}
+.side ul{margin:0;padding-left:18px}
+.side li{margin:4px 0}
+.rub{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 14px}
+.pick{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+textarea{width:100%;margin-top:8px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;padding:6px}
+.who{display:none;font-size:12px;color:var(--warn);margin-left:6px}
+.revealed .who{display:inline}
+pre{white-space:pre-wrap;word-break:break-all;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>对局建议盲评（07 · 原型，一次性）</h1>
+<p class="note">10 个局面都来自你 12-05 那一局。每个局面有两条建议，分别来自掌小盟和我们的原型，左右顺序随机。两边都统一成「结论 + 理由」的格式，但我们的原型会带出处标注（如 [攻略#id]），这本身就是差异点之一。所以这不是严格的盲评，请尽量只按内容判断。<br>每个局面：给两边分别勾选四项标准，再选你更认同哪一边。进度保存在本浏览器里。全部做完后点「揭晓」，再点「复制结果」，把结果发给我。</p>
+<div class="bar" id="bar"></div>
+<div id="list"></div>
+<div class="card" id="end"></div>
+</div>
+<script>
+const ITEMS=/*ITEMS*/[];
+const KEY=/*KEY*/"";
+const RUB=[['ok','没有事实错误'],['act','能直接执行'],['key','点出了关键点'],['src','能核对（有依据）']];
+let S={};
+try{S=JSON.parse(localStorage.getItem('p07-eval')||'{}')}catch(e){S={}}
+function save(){try{localStorage.setItem('p07-eval',JSON.stringify(S))}catch(e){}}
+function st(id){return S[id]||(S[id]={A:{},B:{},pref:'',note:''})}
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function side(it,lab,ans){
+  const s=st(it.id)[lab];
+  return `<div class="side"><h3>建议 ${lab}<span class="who" data-who="${it.id}-${lab}"></span></h3><div class="concl">结论：${esc(ans.c)}</div><ul>${ans.r.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+  <div class="rub">${RUB.map(([k,t])=>`<label><input type="checkbox" data-id="${it.id}" data-side="${lab}" data-k="${k}" ${s[k]?'checked':''}> ${t}</label>`).join('')}</div></div>`;
+}
+function render(){
+  document.getElementById('list').innerHTML=ITEMS.map(it=>{
+    const s=st(it.id);
+    const info=Object.entries(it.info||{}).map(([k,v])=>`${k} ${v}`).join('；')||'金币、等级未知';
+    const opts=it.opts?`<b>可选项</b><span>${esc(it.opts[1].join('、'))}</span>`:'';
+    return `<div class="card" id="c${it.id}"><div class="ctx"><b>局面</b><span>${it.id} · ${it.round} 回合</span><b>场上弈子</b><span>${esc(it.board)}</span><b>血量</b><span>${it.hp}</span><b>已知</b><span>${esc(info)}；备战席未知</span>${opts}</div>
+    <div class="ask">问题：${esc(it.ask)}</div>
+    <div class="ans">${side(it,'A',it.a)}${side(it,'B',it.b)}</div>
+    <div class="pick">更认同：${['A','B','差不多'].map(p=>`<button data-pref="${p}" data-id="${it.id}" class="${s.pref===p?'on':''}">${p==='差不多'?p:'建议 '+p}</button>`).join('')}</div>
+    <textarea data-note="${it.id}" placeholder="（可选）一句话说明理由，比如哪里错了、哪里有用">${esc(s.note)}</textarea></div>`}).join('');
+  bar();
+}
+function bar(){
+  const done=ITEMS.filter(it=>st(it.id).pref).length;
+  document.getElementById('bar').innerHTML=`<span>进度 ${done}/${ITEMS.length}</span>${ITEMS.map(it=>`<a href="#c${it.id}" title="${it.round}"><span class="dot ${st(it.id).pref?'done':''}"></span></a>`).join('')}
+  <button id="reveal">揭晓</button><button id="copy">复制结果</button><button id="reset">清空</button>`;
+}
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.k){st(t.dataset.id)[t.dataset.side][t.dataset.k]=t.checked;save()}});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.note){st(t.dataset.note).note=t.value;save()}});
+document.addEventListener('click',e=>{const t=e.target;
+  if(t.dataset.pref){st(t.dataset.id).pref=t.dataset.pref;save();t.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===t));bar()}
+  if(t.id==='reveal')reveal();
+  if(t.id==='copy')copy();
+  if(t.id==='reset'&&confirm('清空全部评分？')){S={};save();render();document.getElementById('end').innerHTML=''}
+});
+function keyMap(){try{return JSON.parse(atob(KEY))}catch(e){return {}}}
+function results(){
+  const k=keyMap();let ours=0,zm=0,tie=0;const per=[];
+  ITEMS.forEach(it=>{const s=st(it.id);const o=k[it.id],z=o==='A'?'B':'A';
+    const w=s.pref==='差不多'?'tie':(s.pref===o?'ours':(s.pref?'zhang':''));
+    if(w==='ours')ours++;else if(w==='zhang')zm++;else if(w==='tie')tie++;
+    per.push({id:it.id,round:it.round,winner:w,ours:s[o],zhang:s[z],note:s.note})});
+  return {ours,zhang:zm,tie,per};
+}
+function reveal(){
+  const k=keyMap();document.body.classList.add('revealed');
+  document.querySelectorAll('[data-who]').forEach(el=>{const [id,lab]=el.dataset.who.split('-');el.textContent=k[id]===lab?'（我们的原型）':'（掌小盟）'});
+  const r=results();const cnt=side=>RUB.map(([key,t])=>`${t} ${r.per.filter(p=>p[side]&&p[side][key]).length}/10`).join('，');
+  document.getElementById('end').innerHTML=`<h3>结果</h3><p>更认同我们的原型：<b>${r.ours}</b>，更认同掌小盟：<b>${r.zhang}</b>，差不多：<b>${r.tie}</b>（通过线：≥6/10 更认同我们的原型）</p><p class="note">我们的原型：${cnt('ours')}<br>掌小盟：${cnt('zhang')}</p>`;
+}
+function copy(){const t=JSON.stringify(results(),null,1);
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>alert('已复制'),()=>{document.getElementById('end').innerHTML+=`<pre>${esc(t)}</pre>`})}
+render();
+</script>
+</body>
+</html>

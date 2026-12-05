@@ -1,0 +1,24 @@
+# deps / build
+node_modules/
+dist/
+out/
+.DS_Store
+
+# secrets: never commit (LLM keys live in ~/.config/tft-master/llm.env)
+.env
+.env.*
+*.local
+
+# local game data, game records and caches (stay on the user's machine)
+/data/
+/cache/
+*.sqlite
+*.sqlite-*
+*.db
+
+# Tencent data/art and third-party content stay local only (see issue 14)
+.scratch/tft-agent/research/assets/
+.scratch/tft-agent/prototypes/agent-advice-07/packs/
+.scratch/tft-agent/prototypes/agent-advice-07/zhang.json
+.scratch/tft-agent/prototypes/agent-advice-07/blind-eval.html
+.scratch/tft-agent/prototypes/entry-ux-prototype.html
