@@ -8,6 +8,8 @@ export interface Unit {
   id: string;
   chessId: string;
   name: string;
+  /** Portrait file name under game.gtimg.cn/images/lol/act/img/tft/champions/; "" if absent. */
+  image: string;
   cost: number;
   inShop: boolean;
   traitIds: string[];
