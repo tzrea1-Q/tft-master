@@ -74,6 +74,9 @@ importers:
       '@tft-master/core':
         specifier: workspace:*
         version: link:../core
+      '@tft-master/data':
+        specifier: workspace:*
+        version: link:../data
 
   packages/core:
     devDependencies:

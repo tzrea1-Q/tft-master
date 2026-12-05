@@ -92,3 +92,13 @@ footer:empty { display: none; }
 .search input { min-width: 0; flex: 1; background: #0f1116; padding: 6px 8px; font-size: 16px; }
 .tabs { margin: 8px 0; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; max-height: 230px; overflow: auto; padding: 7px 5px 2px; }
+
+.coach, .coach-expand { margin: 6px 0; overflow-wrap: anywhere; }
+.coach-expand { white-space: pre-wrap; }
+.coach-status { display: flex; align-items: center; gap: 8px; }
+.coach-tag { display: inline-block; padding: 2px 6px; border-radius: 6px; background: var(--panel2); font-size: 12px; }
+.coach-problems { color: var(--warn); list-style: none; padding: 0; margin: 4px 0; }
+.coach-error { color: var(--bad); }
+.llm-settings { display: grid; gap: 8px; }
+.llm-settings input:not([type="checkbox"]) { display: block; width: 100%; background: var(--bg); padding: 6px 8px; }
+.llm-settings button { justify-self: start; }

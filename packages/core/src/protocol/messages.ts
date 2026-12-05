@@ -45,9 +45,62 @@ export type ServerMessage =
       /** URL a phone on the same network can open; null when the second screen is off. */
       secondScreenUrl: string | null;
     }
-  | { type: "state"; view: StateView; advice: Advice };
+  | { type: "state"; view: StateView; advice: Advice }
+  | { type: "coach"; coach: CoachView | null }
+  | { type: "settings"; llm: LlmSettingsView };
 
-export type ClientMessage = { type: "manual"; action: ManualAction };
+/** The LLM coach's answer for the current planning phase or the last follow-up question. */
+export interface CoachView {
+  /** Increases with every new question. */
+  id: number;
+  /** Round label the question was asked in. */
+  label: string | null;
+  question: string;
+  /** "thinking": waiting for the first answer token (thinking mode takes ~8 s). */
+  status: "thinking" | "streaming" | "rewriting" | "done" | "error";
+  /** Raw answer text so far (the rewrite's, once it replaces the first answer). */
+  text: string;
+  directive: string | null;
+  reasons: string[];
+  expand: string | null;
+  /** Engine objections to the answer shown; empty when it passed. */
+  problems: { code: string; message: string }[];
+  /** The shown answer is a rewrite after the engine objected to the first one. */
+  rewritten: boolean;
+  error: string | null;
+  /** Seconds from the question to the first answer token, and to the end. */
+  firstTokenSeconds: number | null;
+  totalSeconds: number | null;
+}
+
+/** BYOK settings as the page may see them: never the key itself. */
+export interface LlmSettingsView {
+  configured: boolean;
+  baseUrl: string;
+  model: string;
+  thinking: boolean;
+  /** Where the key comes from: saved (encrypted) in the app, the developer env file, or none. */
+  keySource: "stored" | "env" | null;
+  /** Only the desktop window (a loopback connection) may change settings or see this form. */
+  editable: boolean;
+  /** Turn the automatic question at each planning phase on or off. */
+  autoAsk: boolean;
+}
+
+export type ClientMessage =
+  | { type: "manual"; action: ManualAction }
+  | { type: "ask"; question: string }
+  | {
+      type: "setLlm";
+      baseUrl: string;
+      model: string;
+      thinking: boolean;
+      autoAsk: boolean;
+      /** A new key; omitted keeps the saved one. */
+      apiKey?: string;
+    };
+
+export const MAX_QUESTION_CHARS = 200;
 
 const MAX_BOARD = 20;
 const isId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_]{1,64}$/.test(v);
@@ -103,7 +156,44 @@ export function parseClientMessage(text: string): ClientMessage | null {
   } catch {
     return null;
   }
-  if (!data || typeof data !== "object" || (data as { type?: unknown }).type !== "manual") return null;
-  const action = parseAction((data as { action?: unknown }).action);
-  return action && { type: "manual", action };
+  if (!data || typeof data !== "object") return null;
+  const m = data as Record<string, unknown>;
+  switch (m.type) {
+    case "manual": {
+      const action = parseAction(m.action);
+      return action && { type: "manual", action };
+    }
+    case "ask": {
+      if (typeof m.question !== "string") return null;
+      const question = m.question.trim();
+      return question && [...question].length <= MAX_QUESTION_CHARS ? { type: "ask", question } : null;
+    }
+    case "setLlm": {
+      const text = (v: unknown, max: number) => typeof v === "string" && v.trim().length > 0 && v.length <= max;
+      if (!text(m.baseUrl, 300) || !text(m.model, 100) || typeof m.thinking !== "boolean" || typeof m.autoAsk !== "boolean") {
+        return null;
+      }
+      let url: URL;
+      try {
+        url = new URL((m.baseUrl as string).trim());
+      } catch {
+        return null;
+      }
+      if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+      const settings: ClientMessage = {
+        type: "setLlm",
+        baseUrl: url.href.replace(/\/+$/, ""),
+        model: (m.model as string).trim(),
+        thinking: m.thinking,
+        autoAsk: m.autoAsk,
+      };
+      if (m.apiKey !== undefined) {
+        if (!text(m.apiKey, 500) || /\s/.test((m.apiKey as string).trim())) return null;
+        settings.apiKey = (m.apiKey as string).trim();
+      }
+      return settings;
+    }
+    default:
+      return null;
+  }
 }
