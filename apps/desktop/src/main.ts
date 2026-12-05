@@ -43,6 +43,12 @@ app.whenReady().then(async () => {
     // Developers may keep the key in the env file instead; packaged builds ask in the UI.
     envFile: app.isPackaged ? null : join(homedir(), ".config", "tft-master", "llm.env"),
     recordPath: smoke ? null : join(app.getPath("userData"), "records.sqlite"),
+    // The client writes its game files under %LOCALAPPDATA%\TFT\Saved\Logs (issue 15).
+    liveDir:
+      args.liveDir ??
+      (process.platform === "win32" && process.env.LOCALAPPDATA && !smoke
+        ? join(process.env.LOCALAPPDATA, "TFT", "Saved", "Logs")
+        : null),
   });
   const url = services.server.localUrl;
   const win = createWindow(url);

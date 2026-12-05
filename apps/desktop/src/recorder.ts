@@ -106,6 +106,10 @@ export class Recorder {
       const { type, at, ...data } = event;
       store.addEvent({ gameId, at, roundIndex, kind: type, data });
     }
+    if (event.type === "fileBoard" && this.ended) {
+      // The client's final write after the end carries the final placement.
+      store.updateGame(gameId, { placement: event.standing });
+    }
     if (event.type === "gameEnd") {
       this.ended = true;
       store.updateGame(gameId, {

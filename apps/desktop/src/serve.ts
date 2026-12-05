@@ -1,6 +1,7 @@
 // Dev server without Electron: serves the built web UI and the session to a
 // browser, e.g. on a Mac with no game.
-//   node apps/desktop/src/serve.ts --replay packages/gamefiles/fixtures/game2 --speed 20 [--lan] [--port 8787]
+//   node apps/desktop/src/serve.ts --replay packages/gamefiles/fixtures/game2 --speed 20 [--coach-auto] [--lan] [--port 8787]
+//   node apps/desktop/src/serve.ts --live-dir <client log directory>
 
 import { homedir } from "node:os";
 import { join } from "node:path";
