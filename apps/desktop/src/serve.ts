@@ -13,6 +13,9 @@ const services = await startServices({
   ...args,
   staticDir: fileURLToPath(new URL("../../../packages/web/dist", import.meta.url)),
   cacheDir: join(homedir(), ".cache", "tft-master", "data-cache"),
+  settingsDir: join(homedir(), ".cache", "tft-master"),
+  cipher: null,
+  envFile: join(homedir(), ".config", "tft-master", "llm.env"),
 });
 console.info(`Open ${services.server.localUrl}`);
 process.on("SIGINT", () => void services.stop().then(() => process.exit(0)));
