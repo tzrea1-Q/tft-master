@@ -9,7 +9,7 @@ export {
 } from "./eog.ts";
 export {
   lineTime,
-  logOpenedLocalDate,
+  logOpenedLocal,
   parseLog,
   parseLogLine,
   selfPuuidHints,
@@ -18,3 +18,6 @@ export {
   type Phase,
 } from "./log.ts";
 export { identifySelf, SelfNotFoundError } from "./self.ts";
+export { loadRecording, type Recording, type TimelineEvent } from "./recording.ts";
+export { replay, type ReplayOptions } from "./replay.ts";
+export { formatBoard, parseChessNames } from "./format.ts";

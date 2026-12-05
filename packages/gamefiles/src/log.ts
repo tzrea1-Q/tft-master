@@ -72,10 +72,10 @@ export function parseLog(text: string): LogEvent[] {
  */
 export function utcOffsetMinutes(text: string): number | null {
   const lines = text.split(/\r?\n/, 2000);
-  const h = HEADER.exec(lines[0] ?? "");
-  if (!h) return null;
-  const [, mo, d, yy, hh, mi, ss] = h;
-  const localAsUtc = Date.UTC(2000 + +yy!, +mo! - 1, +d!, +hh!, +mi!, +ss!);
+  const opened = logOpenedLocal(lines[0] ?? "");
+  if (!opened) return null;
+  const { year, month, day, hour, minute, second } = opened;
+  const localAsUtc = Date.UTC(year, month - 1, day, hour, minute, second);
   for (const line of lines) {
     const t = lineTime(line);
     if (t !== null) {
@@ -86,11 +86,12 @@ export function utcOffsetMinutes(text: string): number | null {
   return null;
 }
 
-/** The local date the log was opened, `{ year, month, day }` (month 1–12). */
-export function logOpenedLocalDate(text: string): { year: number; month: number; day: number } | null {
+/** Local wall-clock date and time when the log opened (month 1–12). */
+export function logOpenedLocal(text: string) {
   const h = HEADER.exec(text.slice(0, 200));
   if (!h) return null;
-  return { year: 2000 + +h[3]!, month: +h[1]!, day: +h[2]! };
+  const [, month, day, year, hour, minute, second] = h;
+  return { year: 2000 + +year!, month: +month!, day: +day!, hour: +hour!, minute: +minute!, second: +second! };
 }
 
 /** PUUIDs the client sent in its own API queries (`...?puuid=<id>`): only the local player's. */

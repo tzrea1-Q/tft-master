@@ -10,6 +10,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p .",
-    "anonymize": "node src/cli/anonymize.ts"
+    "anonymize": "node src/cli/anonymize.ts",
+    "timeline": "node src/cli/timeline.ts"
   }
 }
