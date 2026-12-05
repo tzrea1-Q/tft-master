@@ -1,0 +1,182 @@
+[
+ {
+  "ttft": 6.769098997116089,
+  "total": 8.160561800003052,
+  "text": "【指令】商店全不买、不刷新，攒钱到30+，3-1前升5人口。\n\n【理由】\n- 这5张（奇亚娜/伊莉丝/芸阿娜/凯隐）都不在三套成型阵容里，买了只会白白消耗经济[对局记录]。\n- 场上五杀3+花式射手2已激活，2★纳尔是最好的过渡核心，先垫连胜、别卖[攻略#14452]。\n- 92血很健康，此刻存钱到30+（吃满利息）比抢一张无关牌更有价值[假设]。\n\n【展开】\n缺4点经验到5级，下一回合补两张五杀/花射牌（卡尔萨斯、奥拉夫、纳尔）即可。之后主线走【五杀天使】：8人口搜凯尔2★+约里克，五杀开5档；备选花射薇恩，7人口解锁薇恩、扎克、派克。装备优先做羊刀（反曲弓+大棒）给纳尔/未来主C，德莱文的无尽先留着当过渡输出。",
+  "reasoning_chars": 1222,
+  "usage": {
+   "prompt_tokens": 7298,
+   "completion_tokens": 1155,
+   "total_tokens": 8453,
+   "prompt_tokens_details": {
+    "cached_tokens": 512
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 914
+   },
+   "prompt_cache_hit_tokens": 512,
+   "prompt_cache_miss_tokens": 6786
+  },
+  "model": "deepseek-flash",
+  "id": "11",
+  "rep": 0,
+  "ctx_chars": 10300,
+  "check": {
+   "has_directive": true,
+   "directive_len": 26,
+   "reasons": 3,
+   "chars": 311,
+   "cited": 3
+  }
+ },
+ {
+  "ttft": 12.632640838623047,
+  "total": 13.383908748626709,
+  "text": "【指令】商店全不买，存钱；3-2升6，4-1上7找凯尔。\n\n【理由】\n- 这5张商店牌都不在你的三套成型阵容里，买了纯亏经济[对局记录]。\n- 场上五杀3已激活，羊刀纳尔就是五杀天使的前期打工核心[攻略#14465]。\n- 3-1该攒经济，5级抽1费概率低，40金别乱D[假设]。\n\n【展开】40金每回合利息+4；升6约需18经验（按4金4经验）[假设]。五杀天使7人口挂五杀+鼓手解锁凯尔，8人口搜两星凯尔/约里克[攻略#14465]。只有海克斯是「狂斧渐强音」才考虑转奥拉夫赌狗线，否则别碰商店。",
+  "reasoning_chars": 2662,
+  "usage": {
+   "prompt_tokens": 7732,
+   "completion_tokens": 2202,
+   "total_tokens": 9934,
+   "prompt_tokens_details": {
+    "cached_tokens": 128
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 2010
+   },
+   "prompt_cache_hit_tokens": 128,
+   "prompt_cache_miss_tokens": 7604
+  },
+  "model": "deepseek-flash",
+  "id": "12",
+  "rep": 0,
+  "ctx_chars": 10948,
+  "check": {
+   "has_directive": true,
+   "directive_len": 24,
+   "reasons": 3,
+   "chars": 250,
+   "cited": 5
+  }
+ },
+ {
+  "ttft": 18.46392798423767,
+  "total": 19.85937786102295,
+  "text": "【指令】拿「大而有力」，商店 5 张全不买，保住 50 金吃满利息。\n\n【理由】\n1. 血量 79、名次第 5，现在最缺的是即时战力；225 生命加 10% 最大生命能全队生效，还能放大主宰的减伤 [DB-海克斯][DB-羁绊]。\n2. 场上五杀 3 + 花式射手 2，可往 #14465 或 #14452 走，这两套都不缺红霸符、蓝霸符；商店 5 张都不在成型里 [攻略#14465][攻略#14452]。\n3. 「坚守防线」要前排够多才划算，现在前排只有奥拉夫、安妮 2 个，收益打折；复制器对已成 2 星的一费纳尔也溢出 [DB-海克斯]。\n\n【展开】\n塔里克只属 #14467，但没拿到「狂斧渐强音」就别转。3-2 升 6 要 16 金（50→34，利息 5→3），场上是 5 级满员，升 6 可多挂一张主宰或五杀来锁血；想冲五杀天使就 4-1 升 7、4-2 升 8 搜凯尔、约里克。羊刀从 1 星德莱文挪到 2 星纳尔身上（攻略明确羊刀纳尔过渡）[攻略#14465]。",
+  "reasoning_chars": 4041,
+  "usage": {
+   "prompt_tokens": 7839,
+   "completion_tokens": 3311,
+   "total_tokens": 11150,
+   "prompt_tokens_details": {
+    "cached_tokens": 1408
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 2979
+   },
+   "prompt_cache_hit_tokens": 1408,
+   "prompt_cache_miss_tokens": 6431
+  },
+  "model": "deepseek-flash",
+  "id": "13",
+  "rep": 0,
+  "ctx_chars": 11072,
+  "check": {
+   "has_directive": true,
+   "directive_len": 30,
+   "reasons": 3,
+   "chars": 440,
+   "cited": 6
+  }
+ },
+ {
+  "ttft": 25.225619316101074,
+  "total": 26.1142840385437,
+  "text": "【指令】拿手气不错+，升8后D两星凯尔+约里克铁男\n\n【理由】\n- 你场上已是5五杀+凯尔三件，主线就是五杀天使，只差8人口补约里克/铁男 [攻略#14465][对局记录]\n- 手气不错+给18金且可能再6金，正好支撑升8和后续上9，攻略也要求至少一个经济强化 [DB-海克斯][攻略#14465]\n- 46血第5，先升8搜两星凯尔稳战力，别在7人口把金币D空 [对局记录][攻略#14465]\n\n【展开】\n按假设参数[假设]，7级4费15%、8级30%，升8再D更稳。升8后D到凯尔2、约里克1、铁男1即停；血线继续掉再补D，否则存钱上9找两星铁男。商店薇恩/辛德拉不拿，别转花射。凯尔已有羊刀+珠光，无尽可留，后续优先虚空之杖/离子火花补减抗。",
+  "reasoning_chars": 11696,
+  "usage": {
+   "prompt_tokens": 7161,
+   "completion_tokens": 4872,
+   "total_tokens": 12033,
+   "prompt_tokens_details": {
+    "cached_tokens": 512
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 4624
+   },
+   "prompt_cache_hit_tokens": 512,
+   "prompt_cache_miss_tokens": 6649
+  },
+  "model": "deepseek-flash",
+  "id": "14",
+  "rep": 0,
+  "ctx_chars": 9894,
+  "check": {
+   "has_directive": true,
+   "directive_len": 21,
+   "reasons": 3,
+   "chars": 324,
+   "cited": 7
+  }
+ },
+ {
+  "ttft": 6.065821886062622,
+  "total": 7.334036827087402,
+  "text": "【指令】不D，花约12金买经验上8级；商店不买，8级再搜。\n\n【理由】\n- 7级到8级只需补10点经验（约12金），51金完全够，还留30+继续搜 [对局记录][假设]\n- 凯尔1★、约里克、莫德凯撒都在8级搜更划算；你现在五杀5已激活，只差前排和两星天使 [攻略#14465]\n- 商店5张都不在目标阵容的成型名单里，买了只会让经济变差 [攻略#14465][DB-弈子]\n\n【展开】按假设参数，4费概率7级15%→8级30%，翻一倍；8级再D凯尔/约里克效率更高。安妮虽2★但五杀天使不需要她三星，2费卡池25张，凑三星成本高，可不买。上8后先搜约里克当前排坦，凯尔补羊刀（已有）+珠光，还需要一个减抗来源（离子火花/虚空之杖）。",
+  "reasoning_chars": 1214,
+  "usage": {
+   "prompt_tokens": 7678,
+   "completion_tokens": 1078,
+   "total_tokens": 8756,
+   "prompt_tokens_details": {
+    "cached_tokens": 1792
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 846
+   },
+   "prompt_cache_hit_tokens": 1792,
+   "prompt_cache_miss_tokens": 5886
+  },
+  "model": "deepseek-flash",
+  "id": "15",
+  "rep": 0,
+  "ctx_chars": 10687,
+  "check": {
+   "has_directive": true,
+   "directive_len": 25,
+   "reasons": 3,
+   "chars": 317,
+   "cited": 5
+  }
+ },
+ {
+  "ttft": 5.010810852050781,
+  "total": 6.15136981010437,
+  "text": "【指令】商店全不买，金币全D：找莫德凯撒，凯尔冲2★，凑7五杀。\n\n【理由】\n- 20血第7，只有凯尔2★+7五杀才有后期战力，现在不D就没机会了 [攻略#14465]\n- 商店5张牌都不在成型阵容内，买了等于白花金币 [对局记录]\n- 现在五杀6人已激活5档，补上莫德凯撒就能开7档，这是阵容质变点 [DB-羁绊]\n\n【展开】\n按假设参数，8级4费概率30%，42金约21次刷新，找莫德凯撒+凯尔2★够用。搜到凯尔2★、约里克2★就停手，至少留10金吃利息、保住上9的节奏。凯尔第三件装备最好换成虚空之杖（减抗），现在带无尽不太划算；约里克给狂徒、振奋、石像鬼。站位让约里克对准对方主C。",
+  "reasoning_chars": 888,
+  "usage": {
+   "prompt_tokens": 8285,
+   "completion_tokens": 902,
+   "total_tokens": 9187,
+   "prompt_tokens_details": {
+    "cached_tokens": 1408
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 678
+   },
+   "prompt_cache_hit_tokens": 1408,
+   "prompt_cache_miss_tokens": 6877
+  },
+  "model": "deepseek-flash",
+  "id": "16",
+  "rep": 0,
+  "ctx_chars": 11568,
+  "check": {
+   "has_directive": true,
+   "directive_len": 28,
+   "reasons": 3,
+   "chars": 295,
+   "cited": 3
+  }
+ }
+]

@@ -33,7 +33,7 @@ pnpm workspace（Node ≥22.12，pnpm 11）：
 
 ## 质量门
 
-回归评测集是 07 的 10 个真实局面（`.scratch/tft-agent/prototypes/agent-advice-07/packs/`，仅本地）。改动教练、检索或提示词后，重跑评测，与 [research/22](.scratch/tft-agent/research/22-llm-eval.md) 的基线比较。默认模型是 deepseek-flash 思考模式；用户已决定不用 v4-pro。
+回归评测集在 `.scratch/tft-agent/prototypes/agent-advice-07/packs/`（仅本地），包括 07 的 10 个真实局面，以及 19 号票采集的 6 个带商店的局面（11–16，由 `build_shop_situations.py` 生成）。改动教练、检索或提示词后，重跑评测，与 [research/22](.scratch/tft-agent/research/22-llm-eval.md) 的基线比较。默认模型是 deepseek-flash 思考模式；用户已决定不用 v4-pro。
 
 ## 仓库
 
