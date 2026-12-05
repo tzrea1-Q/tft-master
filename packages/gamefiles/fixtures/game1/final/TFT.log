@@ -85,6 +85,7 @@ Log file open, 12/04/26 19:18:22
 [2026.12.04-11.52.58:788][652]TFT: [Client] TFTAudioEventSubsystem: Trigger[Audio.Event.VO.Unit.StarUp.2Star] Actor[TFTCharacter_2147417044 {DA_Bard19}] Plays Event[A_VO_Bard19_StarUp_Cue] with Interrupt Channel [AC_VO_Action_Power]
 [2026.12.04-11.52.59:193][674]TFT: [Client] TFTAudioEventSubsystem: Actor[TFTCharacter_2147269219 {DA_Leona19}] and Event[Audio.Event.VO.Unit.Purchase] was blocked by InterruptChannel[AC_VO_Action_Shop]
 [2026.12.04-11.52.59:227][676]TFT: [Client] TFTAudioEventSubsystem: Actor[TFTCharacter_2147330696 {DA_Leona19}] and Event[Audio.Event.VO.Unit.StarUp.2Star] was blocked by InterruptChannel[AC_VO_Action_Power]
+[2026.12.04-11.52.59:660][702]TFT: [Client] TFTAudioEventSubsystem: Actor[BP_Yorick_Skin21_C_2147269106 {DA_Yorick19}] and Event[Audio.Event.VO.Unit.Purchase] was blocked by InterruptChannel[AC_VO_Action_Shop]
 [2026.12.04-11.53.05:444][ 49]TFT: [Client] TFTAudioEventSubsystem: Trigger[Audio.Event.VO.Unit.Purchase] Actor[TFTCharacter_2147268932 {DA_Smeech19}] Plays Event[A_VO_Smeech19_Purchase_Cue] with Interrupt Channel [AC_VO_Action_Shop]
 [2026.12.04-11.53.08:497][232]TFT: [Client] TFTPerformanceSubsystem_2147482150: Scheduled phase garbage collection - time since last GC start: [32.0] / Phase[ETFTPhaseType::PlanningDeparture]
 [2026.12.04-11.53.31:304][582]TFT: [Client] TFTAudioEventSubsystem: Trigger[Audio.Event.VO.Unit.Purchase] Actor[TFTCharacter_2147258047 {DA_Vi19}] Plays Event[A_VO_Vi19_Purchase_Cue] with Interrupt Channel [AC_VO_Action_Shop]

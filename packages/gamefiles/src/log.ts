@@ -15,7 +15,8 @@ export type LogEvent =
 
 const LINE = /^\[(\d{4})\.(\d{2})\.(\d{2})-(\d{2})\.(\d{2})\.(\d{2}):(\d{3})\]\[\s*\d+\](.*)$/;
 const PHASE = /Phase\[ETFTPhaseType::(PlanningDeparture|CombatDeparture|DraftDeparture)\]/;
-const ACTOR = /Actor\[TFTCharacter_(\d+) \{([A-Za-z0-9_]+)\}\]/;
+// The actor class varies with skins, e.g. `TFTCharacter_2147457464` or `BP_Yorick_Skin21_C_2147310162`.
+const ACTOR = /Actor\[\w*?(\d+) \{([A-Za-z0-9_]+)\}\]/;
 const STAR_UP = /Audio\.Event\.VO\.Unit\.StarUp\.(\d)Star/;
 const HEADER = /^\uFEFF?Log file open, (\d{2})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2}):(\d{2})/;
 

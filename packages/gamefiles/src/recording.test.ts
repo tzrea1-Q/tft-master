@@ -57,10 +57,29 @@ test("parses fixture log events and the recording offset", () => {
   for (const [phase, count] of [["planning", 31], ["combat", 31], ["draft", 6]] as const) {
     expect(events.filter((event) => event.kind === "phase" && event.phase === phase)).toHaveLength(count);
   }
-  expect(events.filter((event) => event.kind === "purchase")).toHaveLength(54);
+  expect(events.filter((event) => event.kind === "purchase")).toHaveLength(61);
   expect(events.filter((event) => event.kind === "gameEnd")).toHaveLength(2);
   expect(utcOffsetMinutes(log)).toBe(480);
   expect(parseLogLine(phaseLine)).toMatchObject({ kind: "phase", phase: "planning" });
+});
+
+test("parses purchases and star-ups for skinned actors and blocked voice lines", () => {
+  const prefix = "[2026.12.05-02.55.21:550][ 78]TFT: [Client] TFTAudioEventSubsystem: ";
+  expect(
+    parseLogLine(
+      `${prefix}Trigger[Audio.Event.VO.Unit.Purchase] Actor[BP_Yorick_Skin21_C_2147310162 {DA_Yorick19}] Plays Event[A_VO_Yorick19_Purchase_Cue]`,
+    ),
+  ).toMatchObject({ kind: "purchase", unitId: "DA_Yorick19", actorId: "2147310162" });
+  expect(
+    parseLogLine(
+      `${prefix}Actor[TFTCharacter_2147457382 {DA_Varus19}] and Event[Audio.Event.VO.Unit.Purchase] was blocked by InterruptChannel[AC_VO_Action_Shop]`,
+    ),
+  ).toMatchObject({ kind: "purchase", unitId: "DA_Varus19", actorId: "2147457382" });
+  expect(
+    parseLogLine(
+      `${prefix}Trigger[Audio.Event.VO.Unit.StarUp.2Star] Actor[TFTCharacter_2147462191 {DA_Varus19}] Plays Event[A_VO_Varus19_StarUp_Cue]`,
+    ),
+  ).toMatchObject({ kind: "starUp", unitId: "DA_Varus19", star: 2 });
 });
 
 test("parses fixture EoG stats and rejects missing fields and unknown players", () => {
@@ -139,4 +158,16 @@ test("replay scales waits and aborts a pending sleep", async () => {
   const pending = stream.next();
   controller.abort();
   expect((await pending).done).toBe(true);
+});
+
+// S1 acceptance: replaying a recording yields, per planning phase, exactly the
+// board that the planning-era oracle (.scratch/tft-agent/tools/analysis/game_timeline.py)
+// prints. expected-timeline.txt was produced by that script on the fixture.
+test.each(["game1", "game2"])("replayed %s matches the game_timeline.py oracle", (game) => {
+  const dir = fileURLToPath(new URL(`../fixtures/${game}`, import.meta.url));
+  const expected = readFileSync(join(dir, "expected-timeline.txt"), "utf8").trimEnd().split("\n");
+  const lines = loadRecording(dir)
+    .events.filter((event) => event.kind === "board")
+    .map((event) => formatBoard(event));
+  expect(lines).toEqual(expected);
 });
