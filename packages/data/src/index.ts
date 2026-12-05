@@ -13,3 +13,4 @@ export {
 export { DataUnavailableError, loadCachedDatabase, syncDatabase } from "./sync.ts";
 export { DataFormatError, normalize, parseLenientJson, parseTencentJs } from "./tencent.ts";
 export { extractUnlocks, parseLineupDetail, type UnitName, type UnlockMention } from "./unlocks.ts";
+export { parseLineups, parseLineupsWithReport, type Lineup, type LineupUnit } from "./lineups.ts";
