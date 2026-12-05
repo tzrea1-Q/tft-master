@@ -1,0 +1,440 @@
+{
+  "season": "2026.S19",
+  "patch": "19.1",
+  "verifiedOn": "2026-12-05",
+  "note": "Values carry a status: official = Riot or Tencent patch notes; third-party = community tables (two Set 19 sources agree unless noted); assumed = long-standing mechanic not found in any 19.1 source. Re-check in game (the level tooltip shows shop odds) and on every patch. {ID} placeholders are unit or trait ids resolved to names at runtime.",
+  "sources": {
+    "riot-19.1": {
+      "title": "Teamfight Tactics patch 19.1 notes (Riot)",
+      "url": "https://teamfighttactics.leagueoflegends.com/en-us/news/game-updates/teamfight-tactics-patch-19-1/"
+    },
+    "tencent-19.1": {
+      "title": "19.1云顶之弈版本更新公告（腾讯）",
+      "url": "https://lol.qq.com/news/detail.shtml?docid=6323774165689066645"
+    },
+    "tftflow-tables": {
+      "title": "Shop Odds, Pool Size, & XP Table [Set 19] (tftflow, 'Last Updated: Patch 19.1')",
+      "url": "https://tftflow.com/tables/set19/shop-odds-pool-size-xp-table"
+    },
+    "esportstales": {
+      "title": "TFT Set 19 champion pool size, roll odds, and draw chances (esportstales, 2026-12-02)",
+      "url": "https://www.esportstales.com/teamfight-tactics/champion-pool-size-and-draw-chances"
+    },
+    "tftanalytics": {
+      "title": "TFT Roll Odds by Level (tftanalytics; footer says patch 18.6 game data)",
+      "url": "https://tftanalytics.com/en/tools/roll-odds"
+    },
+    "tftflow-unlocks": {
+      "title": "How to unlock every champion, Set 19 (tftflow, generated from game data, 'Patch 19.1b')",
+      "url": "https://tftflow.com/how-to-unlock-every-champion-set19"
+    },
+    "chess-js": {
+      "title": "Tencent chess.js 16.23 / 2026.S19 (unit list; fetched at runtime, not stored here)",
+      "url": "https://game.gtimg.cn/images/lol/act/img/tft/js/chess.js"
+    },
+    "lineup-notes": {
+      "title": "Official lineup recommendations, hero_task_info (fetched at runtime)",
+      "url": "https://game.gtimg.cn/images/lol/act/tftzlkauto/json/lineupJson/s19/6/lineup_detail_total.json"
+    },
+    "zhangmeng": {
+      "title": "掌盟「掌小盟」对局中对扎克解锁条件的解释（research/16，2026-12-05 实机观察）",
+      "url": "https://github.com/tzrea1-Q/tft-master/blob/main/.scratch/tft-agent/research/16-zhangmeng-observation.md"
+    }
+  },
+  "shopOdds": {
+    "status": "third-party",
+    "sources": [
+      "tftflow-tables",
+      "esportstales"
+    ],
+    "note": "Percent chance that one shop slot rolls each cost, columns = cost 1..5. Neither Riot nor Tencent 19.1 notes contain a table. Level 7 is disputed: tftanalytics lists 19/30/40/10/1, but that matches Sets 16-17 and its data is from 18.6.",
+    "byLevel": {
+      "1": [
+        100,
+        0,
+        0,
+        0,
+        0
+      ],
+      "2": [
+        100,
+        0,
+        0,
+        0,
+        0
+      ],
+      "3": [
+        75,
+        25,
+        0,
+        0,
+        0
+      ],
+      "4": [
+        55,
+        30,
+        15,
+        0,
+        0
+      ],
+      "5": [
+        45,
+        33,
+        20,
+        2,
+        0
+      ],
+      "6": [
+        30,
+        40,
+        25,
+        5,
+        0
+      ],
+      "7": [
+        16,
+        30,
+        43,
+        10,
+        1
+      ],
+      "8": [
+        15,
+        20,
+        32,
+        30,
+        3
+      ],
+      "9": [
+        10,
+        17,
+        25,
+        33,
+        15
+      ],
+      "10": [
+        5,
+        10,
+        20,
+        40,
+        25
+      ],
+      "11": [
+        1,
+        2,
+        12,
+        50,
+        35
+      ]
+    },
+    "disputed": {
+      "7": {
+        "alternative": [
+          19,
+          30,
+          40,
+          10,
+          1
+        ],
+        "source": "tftanalytics"
+      }
+    }
+  },
+  "poolCopies": {
+    "note": "Copies of each unit in the shared pool. Unlocked units have as many copies as other units of their cost; units above 5 gold count as legendary.",
+    "byCost": {
+      "1": {
+        "copies": 30,
+        "status": "third-party",
+        "sources": [
+          "tftflow-tables",
+          "esportstales"
+        ]
+      },
+      "2": {
+        "copies": 25,
+        "status": "third-party",
+        "sources": [
+          "tftflow-tables",
+          "esportstales"
+        ]
+      },
+      "3": {
+        "copies": 18,
+        "status": "third-party",
+        "sources": [
+          "tftflow-tables",
+          "esportstales"
+        ]
+      },
+      "4": {
+        "copies": 10,
+        "status": "third-party",
+        "sources": [
+          "tftflow-tables",
+          "esportstales"
+        ]
+      },
+      "5": {
+        "copies": 9,
+        "status": "official",
+        "sources": [
+          "riot-19.1",
+          "tencent-19.1"
+        ]
+      },
+      "7": {
+        "copies": 9,
+        "status": "official",
+        "sources": [
+          "riot-19.1",
+          "tencent-19.1"
+        ]
+      }
+    }
+  },
+  "distinctUnits": {
+    "status": "official",
+    "sources": [
+      "chess-js"
+    ],
+    "note": "Units per cost in chess.js 16.23, including unlockables; tftflow-tables agrees. The engine should count from the synced database, not from here.",
+    "byCost": {
+      "1": 15,
+      "2": 18,
+      "3": 16,
+      "4": 22,
+      "5": 19,
+      "7": 4
+    }
+  },
+  "xpToNextLevel": {
+    "status": "third-party",
+    "sources": [
+      "tftflow-tables"
+    ],
+    "note": "7->8 is official (riot-19.1, tencent-19.1: 56 -> 60). 10->11 not listed by any source.",
+    "byLevel": {
+      "1": 2,
+      "2": 2,
+      "3": 6,
+      "4": 10,
+      "5": 20,
+      "6": 36,
+      "7": 60,
+      "8": 68,
+      "9": 68
+    }
+  },
+  "economy": {
+    "status": "assumed",
+    "sources": [],
+    "note": "Standard rules not restated in any 19.1 source; confirm in game.",
+    "rerollCost": 2,
+    "shopSlots": 5,
+    "xpPerPurchase": {
+      "gold": 4,
+      "xp": 4
+    },
+    "interest": {
+      "perGold": 10,
+      "max": 5
+    }
+  },
+  "unlockables": {
+    "status": "official",
+    "sources": [
+      "riot-19.1",
+      "tencent-19.1"
+    ],
+    "rules": [
+      "解锁后，下一次刷新时出现在商店最右侧的格子。",
+      "解锁后的弈子与同费弈子卡池张数相同；5 费以上视为传说级，张数 9。",
+      "多名玩家解锁同一弈子时共用一个卡池；出售后回到该池。",
+      "已解锁但从未购买、场上和备战席也没有时，出现几率逐步降低，最低到正常几率的 20%；购买后恢复正常。",
+      "4、5 费可解锁弈子：只有少数玩家解锁时，你持有 3 张后出现几率降低；4 名玩家都解锁时恢复正常。"
+    ]
+  },
+  "unlocks": {
+    "status": "third-party",
+    "sources": [
+      "tftflow-unlocks"
+    ],
+    "note": "Conditions paraphrased in our own words. level = minimum player level (null = none). corroboratedBy lists independent sources that say the same; confirm the rest against the in-game task panel.",
+    "units": [
+      {
+        "unit": "DA_Kobuko19",
+        "level": null,
+        "condition": "2 星 {DA_Ziggs19} 携带 1 件装备"
+      },
+      {
+        "unit": "DA_Ashe19",
+        "level": null,
+        "condition": "一个 {DA_OceanSong19} 弈子携带 2 件装备"
+      },
+      {
+        "unit": "DA_Lulu19",
+        "level": null,
+        "condition": "{DA_GlitterBomb19} 羁绊激活时，{DA_GlitterBomb19} 弈子累计施放技能 10 次"
+      },
+      {
+        "unit": "DA_Samira19",
+        "level": null,
+        "condition": "一个 {DA_Virtuosos19}、{DA_Renegade19} 或 {DA_Trickshot19} 弈子携带 2 件装备"
+      },
+      {
+        "unit": "DA_Seraphine19_Indie",
+        "level": null,
+        "condition": "第 2 阶段选秀前刷新商店 4 次"
+      },
+      {
+        "unit": "DA_Tristana19",
+        "level": null,
+        "condition": "{DA_GlitterBomb19} 激活时累计击杀 5 次"
+      },
+      {
+        "unit": "DA_Evelynn19",
+        "level": null,
+        "condition": "上场 3 个不同的 {DA_KDA19} 或 {DA_Renegade19} 弈子"
+      },
+      {
+        "unit": "DA_Tibbers19",
+        "level": null,
+        "condition": "2 星 {DA_Annie19} 携带 1 件装备"
+      },
+      {
+        "unit": "DA_Alistar19",
+        "level": 7,
+        "condition": "给一个法系或射手弈子装备锁子甲",
+        "corroboratedBy": [
+          "lineup-notes"
+        ]
+      },
+      {
+        "unit": "DA_Alune19",
+        "level": 7,
+        "condition": "上场 4 个不同的 {DA_Heartsteel19} 或 {DA_Prodigy19} 弈子"
+      },
+      {
+        "unit": "DA_Jinx19",
+        "level": 7,
+        "condition": "一个 {DA_IonicSpark19} 或 {DA_Hitmaker19} 弈子携带 3 件装备"
+      },
+      {
+        "unit": "DA_Kayle19",
+        "level": 7,
+        "condition": "上场 4 个不同的 {DA_Pentakill19} 或 {DA_Swiftstriker19} 弈子"
+      },
+      {
+        "unit": "DA_Thresh19",
+        "level": null,
+        "condition": "{DA_Virtuosos19} 累计使敌人处于迷醉状态 275 秒"
+      },
+      {
+        "unit": "DA_Vayne19",
+        "level": 7,
+        "condition": "{DA_DemonVision19} 或 {DA_Trickshot19} 的不同弈子星级合计达到 5",
+        "corroboratedBy": [
+          "lineup-notes"
+        ]
+      },
+      {
+        "unit": "DA_Wukong19",
+        "level": null,
+        "condition": "{DA_Xayah19} 在场时友军累计造成 25000 伤害"
+      },
+      {
+        "unit": "DA_Yasuo19",
+        "level": 7,
+        "condition": "{DA_TrueDamage19} 或 Slayer 的不同弈子星级合计达到 6（Slayer 对应的国服羁绊未核对）"
+      },
+      {
+        "unit": "DA_Zac19",
+        "level": 7,
+        "condition": "上场 5 个不同的 {DA_OceanSong19} 或 {DA_Juggernaut19} 弈子",
+        "corroboratedBy": [
+          "lineup-notes",
+          "zhangmeng"
+        ]
+      },
+      {
+        "unit": "DA_AkaliKDA19",
+        "level": null,
+        "condition": "在未解锁真实伤害阿卡丽的前提下，{DA_KDA19} 的不同弈子星级合计达到 12"
+      },
+      {
+        "unit": "DA_Akali_TrueDamage19",
+        "level": null,
+        "condition": "在未解锁 K/DA 阿卡丽的前提下，累计获得 320 {DA_TrueDamage19} 资源（Bling）"
+      },
+      {
+        "unit": "DA_Aphelios19",
+        "level": null,
+        "condition": "2 星 {DA_Alune19} 或 {DA_Yone19}"
+      },
+      {
+        "unit": "DA_Gwen19",
+        "level": null,
+        "condition": "{DA_IonicSpark19} 粉丝累计欢呼 250 次"
+      },
+      {
+        "unit": "DA_Janna19",
+        "level": null,
+        "condition": "{DA_Xayah19} 在场时累计获得 25 利息"
+      },
+      {
+        "unit": "DA_LeeSin19",
+        "level": null,
+        "condition": "{DA_Xayah19} 在场时累计造成 40 点玩家伤害"
+      },
+      {
+        "unit": "DA_Mordekaiser19",
+        "level": null,
+        "condition": "{DA_Pentakill19} 的不同弈子星级合计达到 9"
+      },
+      {
+        "unit": "DA_Pyke19",
+        "level": 7,
+        "condition": "战斗结束时持有 85 金币或以上",
+        "corroboratedBy": [
+          "lineup-notes"
+        ]
+      },
+      {
+        "unit": "DA_Taliyah19",
+        "level": null,
+        "condition": "每种费用各有一个弈子在 {DA_OceanSong19} 格子上开战"
+      },
+      {
+        "unit": "DA_Teemo19",
+        "level": null,
+        "condition": "累计收集 900 {DA_GlitterBomb19} 热度（Hype）"
+      },
+      {
+        "unit": "DA_Vladimir19",
+        "level": 8,
+        "condition": "前两排只有 1 个弈子"
+      },
+      {
+        "unit": "DA_BaronNashor19",
+        "level": null,
+        "condition": "同时满足：集齐纳什男爵乐团的 5 名成员；最强的 {DA_Malzahar19} 累计造成 60000 伤害"
+      },
+      {
+        "unit": "DA_Rakan19",
+        "level": null,
+        "condition": "同时满足：8 级及以上连胜 4 场；8 级及以上连败 3 场"
+      },
+      {
+        "unit": "DA_Smeech19",
+        "level": 9,
+        "condition": "激活 9 个或以上非独有羁绊（来源页面的进度计数显示 0/4，与条件不一致，待核对）"
+      },
+      {
+        "unit": "DA_Sona19",
+        "level": 10,
+        "condition": "玩家对战中 {DA_Collab19} 弈子累计被激励 20 次"
+      }
+    ]
+  }
+}
