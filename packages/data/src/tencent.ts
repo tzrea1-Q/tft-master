@@ -109,6 +109,7 @@ export function normalize(raw: RawDatabase): GameDatabase {
       id: normalizeUnitId(str(row, "hero_EN_name")),
       chessId: str(row, "chessId"),
       name: str(row, "displayName"),
+      image: typeof row.name === "string" ? row.name : "",
       cost,
       inShop: Number.isInteger(cost) && cost >= 1 && cost <= 5,
       traitIds: unitTraits,
