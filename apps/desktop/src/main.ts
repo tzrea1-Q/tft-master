@@ -1,4 +1,5 @@
-import { app, BrowserWindow } from "electron";
+import { app, BrowserWindow, safeStorage } from "electron";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "./replay.ts";
 import { startServices, type Services } from "./services.ts";
@@ -33,6 +34,14 @@ app.whenReady().then(async () => {
     ...args,
     staticDir: join(__dirname, "renderer"),
     cacheDir: smoke ? null : join(app.getPath("userData"), "data-cache"),
+    settingsDir: app.getPath("userData"),
+    cipher: {
+      available: () => safeStorage.isEncryptionAvailable(),
+      encrypt: (plain) => safeStorage.encryptString(plain),
+      decrypt: (data) => safeStorage.decryptString(data),
+    },
+    // Developers may keep the key in the env file instead; packaged builds ask in the UI.
+    envFile: app.isPackaged ? null : join(homedir(), ".config", "tft-master", "llm.env"),
   });
   const url = services.server.localUrl;
   const win = createWindow(url);

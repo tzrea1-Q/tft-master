@@ -2,7 +2,7 @@
 // the same page from here and get state over /ws. It listens on 127.0.0.1 unless
 // the second screen is turned on; every socket must present the session token.
 
-import { parseClientMessage } from "@tft-master/core";
+import { parseClientMessage, type ClientMessage } from "@tft-master/core";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -21,6 +21,8 @@ export interface ServerOptions {
   /** 0 picks a free port. */
   port?: number;
   token?: string;
+  /** Messages other than manual entry (questions, settings). `local`: from this machine. */
+  onClient?: (message: Exclude<ClientMessage, { type: "manual" }>, ctx: { local: boolean }) => void;
 }
 
 export interface RunningServer {
@@ -48,6 +50,11 @@ export function lanAddress(): string | null {
     for (const a of list ?? []) if (a.family === "IPv4" && !a.internal) return a.address;
   }
   return null;
+}
+
+/** The desktop window connects over loopback; a phone on the LAN does not. */
+export function isLoopback(address: string | undefined): boolean {
+  return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
 }
 
 function sameToken(given: string | null, token: string): boolean {
@@ -93,11 +100,14 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
       return;
     }
+    const local = isLoopback(req.socket.remoteAddress);
     wss.handleUpgrade(req, socket, head, (ws) => {
-      const unsubscribe = opts.session.subscribe((m) => ws.send(JSON.stringify(m)));
+      const unsubscribe = opts.session.subscribe((m) => ws.send(JSON.stringify(m)), { local });
       ws.on("message", (data) => {
         const message = parseClientMessage(data.toString());
-        if (message?.type === "manual") opts.session.manual(message.action);
+        if (!message) return;
+        if (message.type === "manual") opts.session.manual(message.action);
+        else opts.onClient?.(message, { local });
       });
       ws.on("close", unsubscribe);
     });
