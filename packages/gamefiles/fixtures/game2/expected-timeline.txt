@@ -1,0 +1,39 @@
+10:54:28 hp=-1 rank=-1 n=0 | 
+10:54:49 hp=100 rank=2 n=1 | DA_Varus191
+10:55:31 hp=100 rank=2 n=2 | DA_Gnar191 DA_Olaf191
+10:56:20 hp=100 rank=2 n=3 | DA_Varus192 DA_Gnar191 DA_Olaf192
+10:57:32 hp=100 rank=2 n=4 | DA_Varus192 DA_Gnar192[DA_Component_RecurveBow] DA_Olaf192[DA_Component_GiantsBelt] DA_Kennen191
+10:58:37 hp=100 rank=2 n=4 | DA_Varus192 DA_Gnar192[DA_Component_RecurveBow] DA_Olaf192[DA_Component_GiantsBelt] DA_Kennen191
+10:59:48 hp=100 rank=1 n=4 | DA_Varus192 DA_Gnar192[DA_Component_RecurveBow] DA_Olaf192[DA_Component_GiantsBelt] DA_Camille191
+11:01:35 hp=100 rank=1 n=5 | DA_Varus192 DA_Gnar192[DA_Component_RecurveBow] DA_Olaf192[DA_Component_GiantsBelt] DA_Camille191 DA_Briar191
+11:02:44 hp=100 rank=1 n=5 | DA_Varus192 DA_Gnar192[DA_Component_RecurveBow] DA_Olaf192[DA_Component_GiantsBelt] DA_Camille191 DA_Briar191
+11:03:45 hp=100 rank=1 n=5 | DA_Varus192 DA_Gnar192[DA_Component_RecurveBow] DA_Olaf192[DA_Component_GiantsBelt] DA_Camille191 DA_Briar191
+11:04:45 hp=100 rank=1 n=5 | DA_Varus192 DA_Gnar192[DA_Component_RecurveBow,DA_InfinityEdge] DA_Olaf192[DA_Component_GiantsBelt] DA_Camille191 DA_Kaisa191
+11:06:14 hp=93 rank=2 n=6 | DA_Varus192 DA_Gnar192[DA_Component_RecurveBow,DA_InfinityEdge] DA_Olaf192[DA_Component_GiantsBelt] DA_Camille191 DA_Gragas191 DA_Kaisa191
+11:07:25 hp=84 rank=4 n=6 | DA_Varus192 DA_Gnar192[DA_Component_RecurveBow,DA_InfinityEdge] DA_Olaf192[DA_Component_GiantsBelt] DA_Camille191 DA_Gragas191 DA_Kaisa191
+11:09:14 hp=73 rank=5 n=7 | DA_Varus192 DA_Gnar192[DA_InfinityEdge,DA_GuinsoosRageblade] DA_Olaf192[DA_Component_GiantsBelt] DA_Camille191 DA_Gragas191 DA_Kaisa191 DA_Draven191
+11:10:33 hp=66 rank=5 n=7 | DA_Gnar192 DA_Olaf192[DA_Component_GiantsBelt] DA_Camille191 DA_Gragas191 DA_Kaisa191 DA_Draven191 DA_Vayne191[DA_InfinityEdge,DA_GuinsoosRageblade]
+11:11:28 hp=66 rank=5 n=7 | DA_Gnar192 DA_Olaf192[DA_Component_GiantsBelt] DA_Camille191 DA_Gragas191 DA_Kaisa191 DA_Draven192 DA_Vayne191[DA_InfinityEdge,DA_GuinsoosRageblade]
+11:12:19 hp=66 rank=5 n=7 | DA_Gnar192 DA_Olaf192[DA_Component_GiantsBelt,DA_Crownguard] DA_Camille191 DA_Gragas191 DA_Kaisa191 DA_Draven192 DA_Vayne191[DA_InfinityEdge,DA_GuinsoosRageblade]
+11:13:49 hp=66 rank=4 n=8 | DA_Gnar192 DA_Olaf192[DA_Component_GiantsBelt,DA_Crownguard,DA_GargoyleStoneplate] DA_Kaisa191 DA_Draven192 DA_Vayne191[DA_InfinityEdge,DA_GuinsoosRageblade] DA_Pyke191 DA_Braum191 DA_Graves191
+11:15:02 hp=66 rank=3 n=8 | DA_Gnar192 DA_Olaf192[DA_Component_GiantsBelt,DA_Crownguard,DA_GargoyleStoneplate] DA_Kaisa191 DA_Draven192 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade] DA_Pyke191 DA_Braum191 DA_Graves191
+11:16:50 hp=66 rank=2 n=8 | DA_Gnar192 DA_Olaf192[DA_Component_GiantsBelt,DA_Crownguard,DA_GargoyleStoneplate] DA_Kaisa191 DA_Draven192 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade] DA_Pyke191 DA_Braum191 DA_Yorick191
+11:17:52 hp=66 rank=2 n=8 | DA_Gnar192 DA_Olaf192[DA_Crownguard,DA_GargoyleStoneplate,DA_WarmogsArmor] DA_Kaisa191 DA_Draven192 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade] DA_Pyke191 DA_Braum191 DA_Yorick191
+11:18:49 hp=66 rank=2 n=8 | DA_Olaf192[DA_Crownguard,DA_GargoyleStoneplate,DA_WarmogsArmor] DA_Kaisa191 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade] DA_Pyke191 DA_Braum191 DA_Yorick191 DA_Ekko191 DA_Syndra191
+11:19:42 hp=66 rank=2 n=8 | DA_Gnar192 DA_Olaf192 DA_Kaisa191 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade] DA_Pyke191 DA_Braum191 DA_Yorick191 DA_Zac191[DA_Crownguard,DA_GargoyleStoneplate,DA_WarmogsArmor]
+11:20:24 hp=66 rank=1 n=8 | DA_Gnar192 DA_Olaf192 DA_Kaisa191 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade,DA_LastWhisper] DA_Pyke191 DA_Braum191 DA_Yorick191 DA_Zac191[DA_Crownguard,DA_GargoyleStoneplate,DA_WarmogsArmor]
+11:20:56 hp=66 rank=1 n=8 | DA_Gnar192 DA_Olaf192 DA_Kaisa191 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade,DA_LastWhisper] DA_Pyke191 DA_Braum191 DA_Yorick191 DA_Zac191[DA_Crownguard,DA_GargoyleStoneplate,DA_WarmogsArmor]
+11:21:39 hp=66 rank=1 n=8 | DA_Gnar192 DA_Olaf192 DA_Kaisa191 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade,DA_LastWhisper] DA_Pyke191 DA_Braum191 DA_Yorick191 DA_Zac191[DA_Crownguard,DA_GargoyleStoneplate,DA_WarmogsArmor]
+11:22:13 hp=66 rank=1 n=8 | DA_Gnar192 DA_Olaf192 DA_Kaisa191 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade,DA_LastWhisper] DA_Pyke191 DA_Braum191 DA_Yorick191 DA_Zac191[DA_Crownguard,DA_GargoyleStoneplate,DA_WarmogsArmor]
+11:22:50 hp=53 rank=2 n=8 | DA_Gnar192 DA_Olaf192 DA_Kaisa191 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade,DA_LastWhisper] DA_Pyke191 DA_Braum191 DA_Yorick191 DA_Zac191[DA_Crownguard,DA_GargoyleStoneplate,DA_WarmogsArmor]
+11:23:50 hp=53 rank=2 n=9 | DA_Gnar192 DA_Olaf192 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade,DA_LastWhisper] DA_Pyke191 DA_Braum192 DA_Yorick192 DA_Zac191[DA_Crownguard,DA_GargoyleStoneplate,DA_WarmogsArmor] DA_TwistedFate191 DA_Draven191
+11:24:57 hp=36 rank=2 n=9 | DA_Gnar192 DA_Olaf192 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade,DA_LastWhisper] DA_Pyke192 DA_Braum192 DA_Yorick192[DA_Evenshroud] DA_Zac192[DA_Crownguard,DA_GargoyleStoneplate,DA_WarmogsArmor] DA_TwistedFate191[DA_VoidStaff] DA_Draven191
+11:25:50 hp=36 rank=1 n=9 | DA_Gnar192 DA_Olaf192 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade,DA_LastWhisper] DA_Pyke192 DA_Braum192 DA_Yorick192[DA_Evenshroud] DA_Zac192[DA_Crownguard,DA_GargoyleStoneplate,DA_WarmogsArmor] DA_TwistedFate191[DA_VoidStaff] DA_Draven191
+11:26:38 hp=36 rank=1 n=9 | DA_Gnar192 DA_Olaf192 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade,DA_LastWhisper] DA_Pyke192 DA_Braum192 DA_Yorick192[DA_Evenshroud] DA_Zac192[DA_Crownguard,DA_GargoyleStoneplate,DA_WarmogsArmor] DA_TwistedFate192[DA_VoidStaff,DA_SpearOfShojin] DA_Draven191
+11:27:41 hp=36 rank=1 n=9 | DA_Gnar192 DA_Olaf192 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade,DA_LastWhisper] DA_Pyke192 DA_Braum192 DA_Yorick192[DA_Evenshroud] DA_Zac192[DA_Crownguard,DA_GargoyleStoneplate,DA_WarmogsArmor] DA_TwistedFate192[DA_VoidStaff,DA_SpearOfShojin] DA_Draven191
+11:28:11 hp=16 rank=2 n=9 | DA_Gnar192 DA_Olaf192 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade,DA_LastWhisper] DA_Pyke192 DA_Braum192 DA_Yorick192[DA_Evenshroud] DA_Zac192[DA_Crownguard,DA_GargoyleStoneplate,DA_WarmogsArmor] DA_TwistedFate192[DA_VoidStaff,DA_SpearOfShojin] DA_Draven191
+11:28:42 hp=16 rank=2 n=9 | DA_Gnar192 DA_Olaf192 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade,DA_LastWhisper] DA_Pyke192 DA_Braum192 DA_Yorick192[DA_Evenshroud] DA_Zac192[DA_Crownguard,DA_GargoyleStoneplate,DA_WarmogsArmor] DA_TwistedFate192[DA_VoidStaff,DA_SpearOfShojin] DA_Draven192
+11:29:12 hp=16 rank=2 n=9 | DA_Gnar192 DA_Olaf192 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade,DA_LastWhisper] DA_Pyke192 DA_Braum192 DA_Yorick192[DA_Evenshroud] DA_Zac192[DA_Crownguard,DA_GargoyleStoneplate,DA_WarmogsArmor] DA_TwistedFate192[DA_VoidStaff,DA_SpearOfShojin] DA_Draven192
+11:30:03 hp=16 rank=2 n=9 | DA_Gnar192 DA_Olaf192 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade,DA_LastWhisper] DA_Pyke192 DA_Braum192 DA_Yorick192[DA_Evenshroud] DA_Zac192[DA_Crownguard,DA_GargoyleStoneplate,DA_WarmogsArmor] DA_TwistedFate192[DA_VoidStaff,DA_SpearOfShojin] DA_Draven192
+11:30:29 hp=-2 rank=2 n=9 | DA_Gnar192 DA_Olaf192 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade,DA_LastWhisper] DA_Pyke192 DA_Braum192 DA_Yorick192[DA_Evenshroud] DA_Zac192[DA_Crownguard,DA_GargoyleStoneplate,DA_WarmogsArmor] DA_TwistedFate192[DA_VoidStaff,DA_SpearOfShojin,DA_GuinsoosRageblade] DA_Draven192
+11:30:31 hp=-2 rank=2 n=9 | DA_Gnar192 DA_Olaf192 DA_Vayne192[DA_InfinityEdge,DA_GuinsoosRageblade,DA_LastWhisper] DA_Pyke192 DA_Braum192 DA_Yorick192[DA_Evenshroud] DA_Zac192[DA_Crownguard,DA_GargoyleStoneplate,DA_WarmogsArmor] DA_TwistedFate192[DA_VoidStaff,DA_SpearOfShojin,DA_GuinsoosRageblade] DA_Draven192

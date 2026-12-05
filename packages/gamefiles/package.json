@@ -1,0 +1,16 @@
+{
+  "name": "@tft-master/gamefiles",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Game-file source: parse TFTEoGStats.json and TFT.log, replay recordings, anonymize fixtures.",
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "anonymize": "node src/cli/anonymize.ts",
+    "timeline": "node src/cli/timeline.ts"
+  }
+}

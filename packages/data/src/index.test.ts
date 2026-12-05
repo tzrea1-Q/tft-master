@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dependsOn, packageName } from "./index";
+import { dependsOn, packageName } from "./index.ts";
 
 describe("@tft-master/data", () => {
   it("resolves its workspace dependency on core", () => {
