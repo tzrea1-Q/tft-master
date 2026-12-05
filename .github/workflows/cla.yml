@@ -31,4 +31,5 @@ jobs:
           path-to-document: https://github.com/${{ github.repository }}/blob/main/CLA.md
           # Signatures live on their own unprotected branch so main can be protected.
           branch: cla-signatures
-          allowlist: tzrea1-Q,dependabot[bot],renovate[bot],github-actions[bot]
+          # `claude` is the AI co-author on maintainer commits (Co-Authored-By trailer).
+          allowlist: tzrea1-Q,claude,dependabot[bot],renovate[bot],github-actions[bot]
