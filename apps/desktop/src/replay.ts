@@ -31,10 +31,17 @@ export async function replayInto(session: Session, dir: string, opts: ReplayDriv
   }
 }
 
-/** Reads `--replay <dir>`, `--speed <n>`, `--lan` and `--port <n>` from argv. */
+/**
+ * Reads `--replay <dir>`, `--speed <n>`, `--coach-auto`, `--live-dir <dir>`,
+ * `--lan` and `--port <n>` from argv.
+ */
 export function parseArgs(argv: readonly string[]): {
   replay: string | null;
   speed: number;
+  /** Let the coach ask automatically during a replay too (paid calls). */
+  coachAuto: boolean;
+  /** Client log directory to follow instead of the platform default. */
+  liveDir: string | null;
   lan: boolean;
   port: number;
 } {
@@ -47,6 +54,8 @@ export function parseArgs(argv: readonly string[]): {
   return {
     replay: value("--replay"),
     speed: speed > 0 ? speed : 1,
+    coachAuto: argv.includes("--coach-auto"),
+    liveDir: value("--live-dir"),
     lan: argv.includes("--lan"),
     port: Number.isInteger(port) && port >= 0 && port < 65536 ? port : 0,
   };
