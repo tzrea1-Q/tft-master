@@ -24,3 +24,7 @@ Parent: [map](../map.md)
    - 原则：局内永远免费，只对便利和局外的深度增值收费。
    - 收费的前置条件不进本轮规格，到时另开票：经营主体、ICP、生成式 AI 备案、美术素材授权。
 8. **仓库第一天就公开**：README 第一屏放免责声明（非官方、与腾讯无关、风险自负），并写明零接触的合规边界：不注入、不读内存、不模拟输入、不覆盖游戏画面。
+
+## Comments
+
+- （2026-12-05）CLA 落地方式：用 CLA Assistant 的 GitHub Action 版（`contributor-assistant/github-action`，即 CLA Assistant Lite），没用托管的 cla-assistant.io。理由是它的配置和 CLA 文本都在仓库里（`.github/workflows/cla.yml`、`CLA.md`），不需要在网页上做 OAuth 授权，签署记录也留在本仓库的 `cla-signatures` 分支。CLA 文本以 Apache ICLA v2.2 为蓝本，第 2 节加了再许可条款。贡献说明见 `CONTRIBUTING.md`。

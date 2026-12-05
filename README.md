@@ -18,4 +18,4 @@
 
 ## 许可证
 
-[AGPL-3.0](LICENSE)。外部贡献需签署 CLA（建立远程仓库时配置）。
+[AGPL-3.0](LICENSE)。外部贡献需签署 [CLA](CLA.md)，流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
