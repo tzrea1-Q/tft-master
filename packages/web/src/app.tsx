@@ -181,11 +181,12 @@ export function App({ hello, state, connected, send }: AppProps) {
         </div>
         <div class="tabs">
           <span class="muted">放到 {drawer === "board" ? "场上" : "备战席"}，星级</span>
-          {stars.map((rating) => <button key={rating} aria-pressed={star === rating} onClick={() => setStar(rating)}>{rating}★</button>)}
+          {stars.map((rating) => <button key={rating} aria-pressed={star === rating}
+            onClick={() => { setStar(rating); input.current?.focus(); }}>{rating}★</button>)}
         </div>
         <div class="tabs">
           {[0, 1, 2, 3, 4, 5].map((cost) => <button key={cost} aria-pressed={tab === cost && !query.trim()}
-            onClick={() => { setTab(cost); setQuery(""); }}>{cost ? `${cost}费` : "🎯目标"}</button>)}
+            onClick={() => { setTab(cost); setQuery(""); input.current?.focus(); }}>{cost ? `${cost}费` : "🎯目标"}</button>)}
         </div>
         <div class="grid">{results.length ? results.map((unit) =>
           <Chip key={unit.id} id={unit.id} unit={unit} target={targets.has(unit.id)} onClick={() => add(unit)} />,

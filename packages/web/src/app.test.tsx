@@ -63,7 +63,10 @@ test("adds a two-star bench unit with two clicks, typing and Enter and retains i
   click("＋ 录入备战席");
   const input = screen.getByRole<HTMLInputElement>("textbox");
   expect(document.activeElement).toBe(input);
+  // A real click moves focus to the button; the search box must get it back.
+  screen.getByText("2★").focus();
   click("2★");
+  expect(document.activeElement).toBe(input);
   fireEvent.input(input, { target: { value: "al" } });
   expect(send).not.toHaveBeenCalled();
   fireEvent.keyDown(input, { key: "Enter" });
