@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
@@ -20,6 +20,7 @@ const chess = file([{
   raceIds: "DA_TestOrigin", jobIds: "DA_TestClass", chessRole: "test",
   life: "100", armor: "10", spellBlock: "15", attack: "20", attackSpeed: "0.7", attackRange: "3",
   magic: "40", startMagic: "10", skillName: "Test skill", skillIntroduce: "Test description",
+  name: "da_19_testsprite.png",
 }]);
 const race = file([trait("DA_TestOrigin")]);
 const job = file([trait("DA_TestClass")]);
@@ -80,6 +81,18 @@ it("writes raw files and a latest pointer, then starts offline with the same dat
   const cached = await syncDatabase({ cacheDir, fetch: offline });
   expect(cached).toEqual({ ...online, source: "cache" });
   expect(await loadCachedDatabase(cacheDir)).toEqual(cached);
+});
+
+it("rebuilds a cached database written before units carried portraits", async () => {
+  const cacheDir = await cacheDirectory();
+  const online = await syncDatabase({ cacheDir, fetch: network() });
+  const path = join(online.cachePath, "database.json");
+  const old = JSON.parse(await readFile(path, "utf8")) as { units: Record<string, unknown>[] };
+  for (const unit of old.units) delete unit.image;
+  await writeFile(path, JSON.stringify(old));
+  const again = await syncDatabase({ cacheDir, fetch: network() });
+  expect(unitById(again.db, "DA_TestSprite19")?.image).toBe("da_19_testsprite.png");
+  expect(await loadCachedDatabase(cacheDir)).toEqual({ ...again, source: "cache" });
 });
 
 it("falls back to the previous database on malformed Tencent data", async () => {

@@ -69,6 +69,18 @@ describe("bench: manual entry", () => {
     ]);
     expect(view(state, 1500).bench).toEqual([]);
   });
+
+  it("corrects the star of a bench unit in place and marks it confirmed", () => {
+    const state = run([
+      { type: "purchase", at: 1000, unitId: "DA_Varus19" },
+      { type: "purchase", at: 1100, unitId: "DA_Gnar19" },
+      { type: "manual", at: 2000, action: { kind: "setStar", key: "b1", star: 2 } },
+    ]);
+    expect(view(state, 2000).bench).toEqual([
+      { key: "b1", unitId: "DA_Varus19", star: 2, status: "confirmed" },
+      { key: "b2", unitId: "DA_Gnar19", star: 1, status: "inferred" },
+    ]);
+  });
 });
 
 describe("board from the game file", () => {

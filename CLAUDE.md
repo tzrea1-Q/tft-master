@@ -6,12 +6,12 @@ PC 国服云顶之弈的开源对局助手。**做什么**看 [docs/mvp-spec.md]
 
 pnpm workspace（Node ≥22.12，pnpm 11）：
 
-- `apps/desktop`：Electron 主进程，esbuild 打成 `dist/main.cjs`，窗口加载 `packages/web` 的构建产物；所有 workspace 依赖都是 devDependencies（打包时已经 bundle 进去）。
-- `packages/web`：Web UI（Vite），桌面窗口与第二屏共用。
+- `apps/desktop`：Electron 主进程，esbuild 打成 `dist/main.cjs`；所有 workspace 依赖都是 devDependencies（打包时已经 bundle 进去）。主进程持有一局的 `Session`（状态模型 + 引擎建议），起一个本地 HTTP + WebSocket 服务（`server.ts`，默认只听 127.0.0.1，`--lan` 打开第二屏；每次启动生成 token，页面 URL 带 `?t=`），窗口和第二屏都加载这个服务上的 `packages/web` 构建产物。`--replay <录制目录> --speed N` 回放一局录制。
+- `packages/web`：Web UI（Vite + Preact），桌面窗口与第二屏共用。页面只渲染服务端推来的状态、只发 `ManualAction`，自己不改状态。消息格式在 `packages/core/src/protocol`。
 - `packages/gamefiles`：对局文件来源。解析 `TFTEoGStats.json`（对外只给自己的 `OwnSnapshot`）和 `TFT.log`，识别本机玩家，回放录制目录，匿名化工具（`pnpm --filter @tft-master/gamefiles anonymize <原始录制> <输出目录>`）。可提交的 fixture 在 `packages/gamefiles/fixtures/`，只能由匿名化工具生成。
 - `packages/core`：状态模型（`src/state`：`reduce(state, event)` 折叠各来源事件，`view(state, now)` 按 21 号票的优先级和过期规则给出当前状态；`fromGameFiles` 把对局文件事件转成状态事件）与引擎（`src/engine`：`countTraits`、`matchLineups`、`itemPlan`、`validate`；引擎只依赖结构化的 `EngineDb`，不依赖 `packages/data`。`regression.test.ts` 在本地对照 07 上下文包的「引擎输出」，CI 里自动跳过）。`packages/data`：数据库同步（腾讯静态数据按版本缓存到用户数据目录，离线回退到缓存）与每赛季人工配置（`config/s19.json`：商店概率、卡池、经验、解锁条件，每个数值带来源和状态）。`packages/coach`：LLM 教练。库包直接以 TS 源码导出（`exports: ./src/index.ts`），不单独构建。
 
-命令：`pnpm test`（vitest，测试放在 `src/**/*.test.ts`）、`pnpm lint`、`pnpm typecheck`、`pnpm build`、`pnpm dev`（构建并启动桌面端）、`pnpm --filter @tft-master/desktop smoke`（启动后确认窗口渲染出 UI 即退出）。CI 见 `.github/workflows/ci.yml`：macOS 跑测试，Windows 打 NSIS 安装包、静默安装并做冒烟启动。
+命令：`pnpm test`（vitest，测试放在 `src/**/*.test.{ts,tsx}`，组件测试文件头加 `// @vitest-environment happy-dom`）、`pnpm lint`、`pnpm typecheck`、`pnpm build`、`pnpm dev`（构建并启动桌面端）、`pnpm --filter @tft-master/desktop smoke`（启动后确认窗口渲染出 UI 即退出）、`pnpm --filter @tft-master/desktop serve -- --replay ../../packages/gamefiles/fixtures/game2 --speed 20`（不启动 Electron，在浏览器里看回放；先 `pnpm --filter @tft-master/web build`）。CI 见 `.github/workflows/ci.yml`：macOS 跑测试，Windows 打 NSIS 安装包、静默安装并做冒烟启动。
 
 ## 语言
 

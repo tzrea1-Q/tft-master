@@ -125,7 +125,10 @@ export async function syncDatabase(opts: {
       : await loadCachedDatabase(cacheDir).catch(() => undefined);
     const lineupsRaw = downloadedLineups ?? sameVersionLineups
       ?? (previous?.db.version.season === season ? previous.lineupsRaw : undefined);
-    const cached = await readDatabase(cachePath, season, version).catch(() => undefined);
+    // Databases cached before a model field existed are rebuilt from the fresh files.
+    const cached = await readDatabase(cachePath, season, version)
+      .then((d) => (d.units.every((u) => typeof u.image === "string") ? d : undefined))
+      .catch(() => undefined);
     if (cached) {
       db = cached;
       if (lineupsRaw !== undefined && sameVersionLineups === undefined) {

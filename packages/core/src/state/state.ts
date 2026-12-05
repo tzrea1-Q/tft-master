@@ -18,7 +18,8 @@ export type ManualAction =
   | { kind: "setBoard"; units: Piece[] }
   | { kind: "setGold"; value: number }
   | { kind: "setLevel"; value: number }
-  | { kind: "remove"; key: string };
+  | { kind: "remove"; key: string }
+  | { kind: "setStar"; key: string; star: number };
 
 export interface Piece {
   unitId: string;
@@ -221,6 +222,13 @@ function manual(state: GameState, action: ManualAction): GameState {
       return addBench(state, action.unitId, action.star, "confirmed");
     case "remove":
       return { ...state, bench: state.bench.filter((u) => u.key !== action.key) };
+    case "setStar":
+      return {
+        ...state,
+        bench: state.bench.map((u) =>
+          u.key === action.key ? { ...u, star: action.star, status: "confirmed" } : u,
+        ),
+      };
     case "setBoard":
       return {
         ...reconcile(state, action.units),
