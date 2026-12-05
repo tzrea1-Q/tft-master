@@ -26,6 +26,8 @@ B 只卡 M2，不卡 M1。B 采到的新对局可以随时放进 A 的回放 fix
 | **S6 教练** | 把 [run_eval.py](../.scratch/tft-agent/prototypes/llm-eval-22/run_eval.py) 的检索切片和系统提示移植到 `packages/coach`；流式输出；BYOK 设置界面，key 用 safeStorage 加密保存（开发时读 `~/.config/tft-master/llm.env`）；LLM 建议先过 S4 的校验器；**`pnpm eval`** 在 10 个局面上复现 22 号票的数字 | `pnpm eval` 报告 deepseek-flash 思考模式的延迟和格式合规，与 [research/22](../.scratch/tft-agent/research/22-llm-eval.md) 同一量级；校验器命中次数会记录下来 |
 | **S7 对局记录** | 用 SQLite 每个备战阶段存一帧（[12](../.scratch/tft-agent/issues/12-review-and-game-record.md)）：合并后的状态、原始快照、助手输出、日志事件；支持匿名化导出 | 回放一局后能按阶段取回任意一帧；导出文件里没有其他玩家的身份信息 |
 
+**S0 完成后公开仓库**（用户确认后再执行）：先配置 CLA Assistant，并加上 `CONTRIBUTING.md`（说明需要签 CLA，以及 `data/` 和腾讯素材不进仓库）；再扫描一遍全部提交历史，确认没有玩家名和 key；然后执行 `gh repo edit tzrea1-Q/tft-master --visibility public --accept-visibility-change-consequences`。
+
 **M1 演示**：在 Mac 上回放第 2 局。界面逐阶段刷新，教练在约 10 秒内给出方向和理由，可以追问；结束后数据库里有完整的对局记录。到 M1 末，再在 Windows 上实机跑一局（需要 B 线的结论）。
 
 ## 3. 建议的会话节奏
