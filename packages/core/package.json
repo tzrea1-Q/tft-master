@@ -11,5 +11,8 @@
   "scripts": {
     "typecheck": "tsc -p ."
   },
-  "dependencies": {}
+  "dependencies": {},
+  "devDependencies": {
+    "@tft-master/gamefiles": "workspace:*"
+  }
 }
