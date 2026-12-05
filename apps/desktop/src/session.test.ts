@@ -82,9 +82,10 @@ describe("Session", () => {
 describe("parseArgs", () => {
   it("reads the replay, speed, LAN and port flags", () => {
     expect(parseArgs(["electron", ".", "--replay", "dir", "--speed", "20", "--lan", "--port", "8787"])).toEqual({
-      replay: "dir", speed: 20, lan: true, port: 8787,
+      replay: "dir", speed: 20, coachAuto: false, liveDir: null, lan: true, port: 8787,
     });
-    expect(parseArgs([])).toEqual({ replay: null, speed: 1, lan: false, port: 0 });
+    expect(parseArgs([])).toEqual({ replay: null, speed: 1, coachAuto: false, liveDir: null, lan: false, port: 0 });
+    expect(parseArgs(["--coach-auto", "--live-dir", "C:/logs"])).toMatchObject({ coachAuto: true, liveDir: "C:/logs" });
     expect(parseArgs(["--speed", "-3", "--port", "99999"])).toMatchObject({ speed: 1, port: 0 });
   });
 });

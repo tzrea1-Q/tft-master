@@ -38,6 +38,9 @@ export class Recorder {
   /** Raw snapshot waiting for the game file's board event it belongs to. */
   private pendingRaw: string | null = null;
   private frameAt = new Map<number, number>();
+  /** Label of the planning phase that opened each frame. A carousel (x-4) does
+   * not open a planning phase, so it must not relabel the x-3 frame it falls in. */
+  private frameLabel = new Map<number, string | null>();
   private coach = new Map<number, Map<number, CoachEntry>>();
   private readonly opts: RecorderOptions;
   private readonly unsubscribe: (() => void)[] = [];
@@ -95,6 +98,7 @@ export class Recorder {
       });
       this.ended = false;
       this.frameAt.clear();
+      this.frameLabel.clear();
       this.coach.clear();
     }
     const gameId = this.gameId;
@@ -106,6 +110,10 @@ export class Recorder {
       const { type, at, ...data } = event;
       store.addEvent({ gameId, at, roundIndex, kind: type, data });
     }
+    if (event.type === "fileBoard" && this.ended) {
+      // The client's final write after the end carries the final placement.
+      store.updateGame(gameId, { placement: event.standing });
+    }
     if (event.type === "gameEnd") {
       this.ended = true;
       store.updateGame(gameId, {
@@ -116,13 +124,16 @@ export class Recorder {
     }
 
     if (!round || roundIndex < 1) return;
-    if (!this.frameAt.has(roundIndex)) this.frameAt.set(roundIndex, event.at);
+    if (!this.frameAt.has(roundIndex)) {
+      this.frameAt.set(roundIndex, event.at);
+      this.frameLabel.set(roundIndex, round.label);
+    }
     const raw = event.type === "fileBoard" ? this.pendingRaw : null;
     if (event.type === "fileBoard") this.pendingRaw = null;
     store.saveFrame({
       gameId,
       roundIndex,
-      label: round.label,
+      label: this.frameLabel.get(roundIndex) ?? round.label,
       at: this.frameAt.get(roundIndex)!,
       state: record.view,
       advice: record.advice,
@@ -137,14 +148,22 @@ export class Recorder {
     const record = this.opts.session.record();
     const round = record.view.round;
     if (!round || round.index < 1) return;
-    const answers = this.coach.get(round.index) ?? new Map<number, CoachEntry>();
+    // File the answer under the phase it was asked in, even if it finished later.
+    const asked = [...this.frameLabel].findLast(([, label]) => label === c.label)?.[0];
+    const index = asked ?? round.index;
+    const answers = this.coach.get(index) ?? new Map<number, CoachEntry>();
     answers.set(c.id, entry(c));
-    this.coach.set(round.index, answers);
+    this.coach.set(index, answers);
+    if (index !== round.index) {
+      const frame = this.opts.store.frame(this.gameId, index);
+      if (frame) this.opts.store.saveFrame({ ...frame, raw: null, coach: [...answers.values()] });
+      return;
+    }
     this.opts.store.saveFrame({
       gameId: this.gameId,
-      roundIndex: round.index,
-      label: round.label,
-      at: this.frameAt.get(round.index) ?? Date.now(),
+      roundIndex: index,
+      label: this.frameLabel.get(index) ?? round.label,
+      at: this.frameAt.get(index) ?? Date.now(),
       state: record.view,
       advice: record.advice,
       raw: null,

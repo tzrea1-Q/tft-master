@@ -119,20 +119,21 @@ test("loads and formats the fixture board timeline in chronological order", () =
   expect(events.map(({ at }) => at)).toEqual(events.map(({ at }) => at).sort((a, b) => a - b));
   const boards = events.filter((event) => event.kind === "board");
   expect(boards).toHaveLength(39);
-  expect(boards[0]).toMatchObject({ file: firstFile, at: Date.UTC(2026, 11, 5, 2, 54, 28) });
+  // Snapshots are dated at the end of the second their file name gives.
+  expect(boards[0]).toMatchObject({ file: firstFile, at: Date.UTC(2026, 11, 5, 2, 54, 28, 999) });
   const lines = boards.map((event) => formatBoard(event));
   expect(lines).toHaveLength(39);
   expect(lines[0]).toMatch(/^10:54:28 hp=/);
 });
 
-test("orders snapshots across midnight, with log events first on ties", () => {
+test("orders snapshots across midnight, after log lines of the same second", () => {
   const dir = syntheticRecording();
   rmSync(join(dir, "final/TFTEoGStats.json"));
   const { events } = loadRecording(dir);
   expect(events.map(({ kind, at }) => [kind, at])).toEqual([
     ["phase", Date.UTC(2026, 11, 5, 23, 59)],
-    ["board", Date.UTC(2026, 11, 5, 23, 59)],
-    ["board", Date.UTC(2026, 11, 6, 0, 0, 1)],
+    ["board", Date.UTC(2026, 11, 5, 23, 59, 0, 999)],
+    ["board", Date.UTC(2026, 11, 6, 0, 0, 1, 999)],
   ]);
   const board = events.find((event) => event.kind === "board")!;
   expect(formatBoard(board)).toBe("23:59:00 hp=100 rank=1 n=0 | ");

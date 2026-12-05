@@ -28,7 +28,10 @@ export function loadRecording(dir: string, opts?: { selfPuuid?: string }): Recor
     .filter((file) => /^\d{6}_TFTEoGStats\.json$/.test(file))
     .map((file) => {
       const at = Date.UTC(year, month - 1, day, +file.slice(0, 2), +file.slice(2, 4), +file.slice(4, 6));
-      return { file, at: at + (at < localOpen ? 86_400_000 : 0) - offset * 60_000 };
+      // File names keep whole seconds while log lines have milliseconds. The client
+      // writes the snapshot just after the planning-phase line, often in the same
+      // second, so date it at the end of its second to keep it after that line.
+      return { file, at: at + 999 + (at < localOpen ? 86_400_000 : 0) - offset * 60_000 };
     })
     .sort((a, b) => a.at - b.at);
 
