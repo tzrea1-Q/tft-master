@@ -30,8 +30,11 @@
     powershell -ExecutionPolicy Bypass -File .\tft-validate.ps1
     powershell -ExecutionPolicy Bypass -File .\tft-validate.ps1 -Lan     (also test the phone page)
   A small window "TFT Validate" opens; minimize it. Play the match normally.
-  Stop with Ctrl+C in the console (or close the small window) ~30s after the match ends.
-  Output: a folder and .zip on your Desktop named tft-validate-<timestamp>.
+  It may stay running across several matches. Stop with Ctrl+C in the console (or close the small window)
+  ~30s after the last match ends.
+  Output: a folder and .zip on your Desktop named tft-validate-<timestamp>. Matches are NOT split here:
+  every snapshot carries its gameId and the client rotates TFT.log to TFT-backup-<time>.log, so all
+  logs written during the run are copied into final/ and the Mac side splits the run per match.
 #>
 param(
   [string]$OutDir = (Join-Path ([Environment]::GetFolderPath('Desktop')) ("tft-validate-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))),
@@ -234,7 +237,7 @@ $f = @{
 'time,kind,ms,mean,std,black,diffPct,gameForeground,w,h' | Out-File $f.samples -Encoding utf8
 'time,gameWasForeground,helperBroughtToFront,capture' | Out-File $f.hotkey -Encoding utf8
 'time,change,name,oldName' | Out-File $f.fsw -Encoding utf8
-'time,bytes,attempts,ioErrors,parseOk,file' | Out-File $f.eog -Encoding utf8
+'time,bytes,attempts,ioErrors,parseOk,file,gameId' | Out-File $f.eog -Encoding utf8
 'time,line' | Out-File $f.phases -Encoding utf8
 
 function Now { Get-Date -Format 'HH:mm:ss.fff' }
@@ -258,8 +261,9 @@ $St = @{
   hk = 0; hkGameFg = 0; hkFront = 0
   eogChanges = 0; eogIoErr = 0; eogParseFail = 0
   fswCounts = @{}; lanHits = 0; phaseShots = 0; startShots = 0; manualShots = 0
-  lastRect = ''; gameSeen = $false; phaseMarkers = 0
+  lastRect = ''; gameSeen = $false; phaseMarkers = 0; games = @{}
 }
+$runStart = Get-Date
 $prevLum = $null
 $eogStamp = ''
 $logOff = 0L; $logRem = ''
@@ -345,14 +349,15 @@ function Check-Eog {
   $stamp = "$($fi.LastWriteTimeUtc.Ticks)/$($fi.Length)"
   if ($stamp -eq $script:eogStamp) { return }
   $script:eogStamp = $stamp
-  $attempt = 0; $io = 0; $ok = $false; $bytes = $null
+  $attempt = 0; $io = 0; $ok = $false; $bytes = $null; $gid = ''
   while ($attempt -lt 5 -and -not $ok) {
     $attempt++
     try {
       $fs = [IO.File]::Open($eogPath, [IO.FileMode]::Open, [IO.FileAccess]::Read, $share)
       $ms = New-Object IO.MemoryStream; $fs.CopyTo($ms); $fs.Close()
       $bytes = $ms.ToArray()
-      $null = ([Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json)
+      $j = ([Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json)
+      if ($j.gameId) { $gid = "$($j.gameId)"; $St.games[$gid] = 1 + [int]$St.games[$gid] }
       $ok = $true
     } catch [System.IO.IOException] { $io++; Start-Sleep -Milliseconds 60 }
       catch { Start-Sleep -Milliseconds 60 }
@@ -363,7 +368,7 @@ function Check-Eog {
   $name = (Get-Date -Format 'HHmmss') + '_TFTEoGStats.json'
   if (Test-Path (Join-Path $snapDir $name)) { $name = (Get-Date -Format 'HHmmss.fff') + '_TFTEoGStats.json' }
   if ($bytes) { [IO.File]::WriteAllBytes((Join-Path $snapDir $name), $bytes) }
-  Csv 'eog' ("{0},{1},{2},{3},{4},{5}" -f (Now), $(if ($bytes) { $bytes.Length } else { 0 }), $attempt, $io, $ok, $name)
+  Csv 'eog' ("{0},{1},{2},{3},{4},{5},{6}" -f (Now), $(if ($bytes) { $bytes.Length } else { 0 }), $attempt, $io, $ok, $name, $gid)
   [void]$pendingShots.Add((Get-Date).AddMilliseconds($PhaseShotDelayMs))
   Ev 'eog-changed' "phase #$($St.eogChanges) parseOk=$ok attempts=$attempt"
 }
@@ -395,9 +400,9 @@ function Read-Log {
 # ---------------- main loop ----------------
 Write-Host ""
 Write-Host "Running. Minimize the small 'TFT Validate' window and play." -ForegroundColor Green
-Write-Host "During the match press $hkName a few times WHILE THE GAME IS IN FRONT (e.g. at 2-1, 3-2, 4-1)." -ForegroundColor Green
+Write-Host "During a match press $hkName a few times WHILE THE GAME IS IN FRONT (e.g. at 2-1, 3-2, 4-1)." -ForegroundColor Green
 Write-Host "Each press saves a screenshot and should pop the helper window to the front; Alt-Tab back to the game." -ForegroundColor Green
-Write-Host "Stop with Ctrl+C here ~30s after the match ends." -ForegroundColor Green
+Write-Host "You can keep this running for several matches. Stop with Ctrl+C here ~30s after the last match ends." -ForegroundColor Green
 Write-Host ""
 
 $nextSample = Get-Date; $nextRoi = Get-Date; $nextUi = Get-Date
@@ -467,7 +472,7 @@ try {
 
     if ($now -ge $nextUi) {
       $nextUi = $now.AddSeconds(1)
-      $form.Lbl.Text = "Hotkey: $hkName`r`nGame window: $($St.lastRect)`r`nCaptures: $($St.captures) (black $($St.black))`r`nPlanning phases: $($St.eogChanges)  phase shots: $($St.phaseShots)`r`nHotkey presses: $($St.hk) (game in front $($St.hkGameFg), helper to front $($St.hkFront))`r`nLAN hits: $($St.lanHits)`r`n`r`nStop with Ctrl+C in the console."
+      $form.Lbl.Text = "Hotkey: $hkName`r`nMatches seen: $($St.games.Count)`r`nGame window: $($St.lastRect)`r`nCaptures: $($St.captures) (black $($St.black))`r`nPlanning phases: $($St.eogChanges)  phase shots: $($St.phaseShots)`r`nHotkey presses: $($St.hk) (game in front $($St.hkGameFg), helper to front $($St.hkFront))`r`nLAN hits: $($St.lanHits)`r`n`r`nStop with Ctrl+C in the console."
     }
     Start-Sleep -Milliseconds 150
   }
@@ -481,6 +486,9 @@ finally {
   New-Item -ItemType Directory -Force -Path $finalDir | Out-Null
   if (Test-Path $logPath) { Copy-Item -LiteralPath $logPath -Destination (Join-Path $finalDir 'TFT.log') -Force }
   if (Test-Path $eogPath) { Copy-Item -LiteralPath $eogPath -Destination (Join-Path $finalDir 'TFTEoGStats.json') -Force }
+  # logs the client rotated away during this run (one per client start), so earlier matches keep their full log
+  $backups = @(Get-ChildItem -LiteralPath $logDir -Filter 'TFT-backup-*.log' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $runStart })
+  foreach ($b in $backups) { Copy-Item -LiteralPath $b.FullName -Destination (Join-Path $finalDir $b.Name) -Force }
 
   function Avg($a) { if ($a.Count) { '{0:F1}' -f (($a | Measure-Object -Average).Average) } else { 'n/a' } }
   function P95($a) { if ($a.Count) { $s = $a | Sort-Object; '{0:F1}' -f $s[[Math]::Min($s.Count - 1, [int][Math]::Floor($s.Count * 0.95))] } else { 'n/a' } }
@@ -493,6 +501,7 @@ finally {
     "[3] Hotkey ($hkName): presses=$($St.hk) gameWasForeground=$($St.hkGameFg) helperBroughtToFront=$($St.hkFront)  scriptElevated=$isAdmin",
     "[4] EoG file: changes=$($St.eogChanges) ioErrors=$($St.eogIoErr) parseFailures=$($St.eogParseFail) | watcher events: $fswText | TFT.log phase markers=$($St.phaseMarkers)",
     "[5] LAN: enabled=$([bool]$Lan) hits=$($St.lanHits)",
+    "[runs] matches seen (gameId)=$($St.games.Count) rotated logs copied=$($backups.Count)",
     "[07] start screenshots=$($St.startShots) end (phase) screenshots=$($St.phaseShots) hotkey screenshots=$($St.manualShots)"
   )
   $sum | Out-File $f.info -Append -Encoding utf8
