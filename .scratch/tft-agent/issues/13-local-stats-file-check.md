@@ -24,6 +24,7 @@ Parent: [map](../map.md)
 （2026-12-04，用户实机采集，协调方分析）详见 [research/13-local-stats-file-check.md](../research/13-local-stats-file-check.md)。
 
 - **`TFTEoGStats.json` 在国服 S19 存在，且每个备战阶段开始时重写**（与 `PlanningDeparture` 阶段标记 1–2 秒内重合，一局 28 次，结束再写终版）。
+  - **更正（2026-12-05，见 [19](19-windows-tech-validation.md)）**：`PlanningDeparture` 表示离开备战阶段，所以文件实际是在**备战阶段结束、进入战斗时**重写的，内容是带进战斗的棋盘。
 - 字段：8 名玩家各自的场上弈子（ID、星级、装备含散件、费用）、血量、实时名次。**不含**金币、等级/经验、商店、站位、海克斯（`augments` 整局为空）；备战席推断不含。
 - `TFT.log`：有备战/战斗/选秀阶段标记，以及自身买入、升星等事件（不保证完整，无卖出与金币）。
 - 2999 端口：整局不可用。
