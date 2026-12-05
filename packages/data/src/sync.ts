@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { GameDatabase } from "./model.ts";
-import { DataFormatError, normalize, parseTencentJs } from "./tencent.ts";
+import { DataFormatError, normalize, parseLenientJson, parseTencentJs } from "./tencent.ts";
 
 export class DataUnavailableError extends Error {
   override name = "DataUnavailableError";
@@ -47,18 +47,11 @@ async function readDatabase(cachePath: string, season: string, version: string):
 }
 
 function validateLineups(text: string): void {
-  // Repair control characters inside JSON strings while preserving structural whitespace.
-  // eslint-disable-next-line no-control-regex
-  const controlCharacters = /[\x00-\x1f]/g;
-  const parse = (json: string): unknown => JSON.parse(json.replace(
-    /"(?:\\[\s\S]|[^"\\])*"/g,
-    (quoted) => quoted.replace(controlCharacters, (char) => JSON.stringify(char).slice(1, -1)),
-  ));
-  const root = parse(text) as { lineup_list?: { detail?: unknown }[] } | null;
+  const root = parseLenientJson(text) as { lineup_list?: { detail?: unknown }[] } | null;
   if (!Array.isArray(root?.lineup_list)) throw new DataFormatError("Missing lineup_list");
   for (const entry of root.lineup_list) {
     if (typeof entry?.detail !== "string") throw new DataFormatError("Missing lineup detail");
-    const detail = parse(entry.detail);
+    const detail = parseLenientJson(entry.detail);
     if (!detail || typeof detail !== "object") throw new DataFormatError("Invalid lineup detail");
   }
 }

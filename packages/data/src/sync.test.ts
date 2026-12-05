@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -102,7 +103,7 @@ it("succeeds if lineups fail and reuses cached lineups when available", async ()
   expect(await without()).toMatchObject({ source: "network", lineupsRaw: lineups });
 });
 
-const realCache = "/Users/tzrea1/Develop/tft-master/data/cache/gtimg-2026-12-04";
+const realCache = fileURLToPath(new URL("../../../data/cache/gtimg-2026-12-04", import.meta.url));
 it.skipIf(!existsSync(realCache))("resolves every trait and recipe from the official cache", async () => {
   const lineups = await readFile(join(realCache, "lineup_s19.json"), "utf8");
   const files = ["chess.js", "race.js", "job.js", "equip.js", "hex.js"];

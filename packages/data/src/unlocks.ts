@@ -6,6 +6,8 @@
 // The text belongs to Tencent and the lineup authors: it is fetched at runtime
 // and only cached locally (issue 14). Nothing from it is committed.
 
+import { parseLenientJson } from "./tencent.ts";
+
 export interface UnlockMention {
   lineupId: string;
   lineupName: string;
@@ -26,16 +28,9 @@ interface LineupDetail {
   hero_task_info?: unknown;
 }
 
-/** Parses a `detail` string, which may contain raw control characters. */
+/** Parses a lineup `detail` string, which may contain raw control characters. */
 export function parseLineupDetail(detail: string): LineupDetail {
-  // eslint-disable-next-line no-control-regex
-  const escaped = detail.replace(/[\u0000-\u001f]/g, (c) => {
-    if (c === "\n") return "\\n";
-    if (c === "\r") return "\\r";
-    if (c === "\t") return "\\t";
-    return `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`;
-  });
-  return JSON.parse(escaped) as LineupDetail;
+  return parseLenientJson(detail) as LineupDetail;
 }
 
 function clauses(text: string): string[] {
@@ -53,7 +48,7 @@ export function extractUnlocks(
   lineupJson: string,
   units: readonly UnitName[],
 ): Map<string, UnlockMention[]> {
-  const root = JSON.parse(lineupJson) as { lineup_list?: unknown };
+  const root = parseLenientJson(lineupJson) as { lineup_list?: unknown };
   const list = Array.isArray(root.lineup_list) ? root.lineup_list : [];
   const nameOf = new Map(units.map((u) => [u.id, u.name]));
   const result = new Map<string, UnlockMention[]>();

@@ -147,3 +147,17 @@ export function normalize(raw: RawDatabase): GameDatabase {
   });
   return { version: { version, season, time }, units, traits, items, augments };
 }
+
+/**
+ * JSON.parse that tolerates raw control characters inside string literals, as
+ * found in the official lineup JSON. Structural whitespace is left alone.
+ */
+export function parseLenientJson(text: string): unknown {
+  // eslint-disable-next-line no-control-regex
+  const control = /[\x00-\x1f]/g;
+  return JSON.parse(
+    text.replace(/"(?:\\[\s\S]|[^"\\])*"/g, (quoted) =>
+      quoted.replace(control, (c) => JSON.stringify(c).slice(1, -1)),
+    ),
+  );
+}
