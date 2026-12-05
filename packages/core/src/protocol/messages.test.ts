@@ -39,4 +39,22 @@ describe("parseClientMessage", () => {
   ])("rejects %s", (_name, text) => {
     expect(parseClientMessage(text)).toBeNull();
   });
+
+  it("accepts a question, trimmed, up to the length limit", () => {
+    expect(parseClientMessage(JSON.stringify({ type: "ask", question: " 接下来怎么打？ " }))).toEqual({
+      type: "ask",
+      question: "接下来怎么打？",
+    });
+    expect(parseClientMessage(JSON.stringify({ type: "ask", question: "  " }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ type: "ask", question: "问".repeat(201) }))).toBeNull();
+  });
+
+  it("accepts LLM settings with or without a new key", () => {
+    const base = { type: "setLlm", baseUrl: "https://api.example.com/v1/", model: " flash ", thinking: true, autoAsk: true };
+    expect(parseClientMessage(JSON.stringify(base))).toEqual({ ...base, baseUrl: "https://api.example.com/v1", model: "flash" });
+    expect(parseClientMessage(JSON.stringify({ ...base, apiKey: " sk-1 " }))).toMatchObject({ apiKey: "sk-1" });
+    expect(parseClientMessage(JSON.stringify({ ...base, baseUrl: "file:///etc" }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ ...base, apiKey: "a b" }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ ...base, thinking: "yes" }))).toBeNull();
+  });
 });

@@ -1,0 +1,73 @@
+import type { GameDatabase } from "@tft-master/data";
+import { describe, expect, it } from "vitest";
+import { answer } from "./answer.ts";
+import { buildKnowledge } from "./knowledge.ts";
+
+const stats = { life: 1, armor: 1, spellBlock: 1, attack: 1, attackSpeed: 1, attackRange: 1, magic: 1, startMagic: 1 };
+const db: GameDatabase = {
+  version: { version: "1", season: "2099.S99", time: "t" },
+  units: [{
+    id: "DA_Bee99", chessId: "1", name: "蜜蜂", image: "", cost: 1, inShop: true, traitIds: [], role: "物理射手", stats,
+    skill: { name: "", description: "" },
+  }],
+  traits: [],
+  items: [
+    { id: "DA_Sword", tencentId: "1", name: "长剑", type: "1", description: "", recipe: [] },
+    { id: "DA_Edge", tencentId: "2", name: "利刃", type: "2", description: "", recipe: ["DA_Sword", "DA_Sword"] },
+  ],
+  augments: [],
+};
+const knowledge = buildKnowledge(db, [], null);
+const full = { board: { units: [{ unitId: "DA_Bee99", star: 2, items: ["DA_Edge", "DA_Edge", "DA_Edge"] }] }, bench: [] };
+
+function scripted(...answers: string[]) {
+  const bodies: unknown[] = [];
+  const f = (async (_url: string, init: RequestInit) => {
+    bodies.push(JSON.parse(String(init.body)));
+    const text = answers.shift()!;
+    return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\ndata: [DONE]\n\n`);
+  }) as unknown as typeof fetch;
+  return { f, bodies };
+}
+
+const config = { baseUrl: "https://x", apiKey: "k", model: "m", thinking: true };
+
+describe("answer", () => {
+  it("sends the system prompt, then the slice and the situation, and checks the answer", async () => {
+    const { f, bodies } = scripted("【指令】卖蜜蜂\n【理由】\n1. 太弱 [假设]");
+    const result = await answer({ config, knowledge, db, situation: "场上：蜜蜂2★", holdings: full, fetch: f });
+    const messages = (bodies[0] as { messages: { role: string; content: string }[] }).messages;
+    expect(messages.map((m) => m.role)).toEqual(["system", "user"]);
+    expect(messages[1]!.content).toContain("| 蜜蜂 |");
+    expect(messages[1]!.content.endsWith("场上：蜜蜂2★")).toBe(true);
+    expect(result.rewrite).toBeNull();
+    expect(result.shown.parsed.directive).toBe("卖蜜蜂");
+    expect(result.shown.format.ok).toBe(true);
+    expect(result.shown.check.actions).toEqual([{ kind: "sell", unitId: "DA_Bee99" }]);
+  });
+
+  it("flags a first answer the engine rejects, then shows the rewrite that passes", async () => {
+    const { f, bodies } = scripted("【指令】利刃给蜜蜂\n【理由】\n1. 输出", "【指令】利刃留着\n【理由】\n1. 蜜蜂已满装");
+    const firsts: boolean[] = [];
+    const stages = new Set<string>();
+    const result = await answer({
+      config, knowledge, db, situation: "场上：蜜蜂2★", holdings: full, fetch: f,
+      onFirst: (run, willRewrite) => firsts.push(willRewrite && run.check.problems.length > 0),
+      onText: (stage) => stages.add(stage),
+    });
+    expect(firsts).toEqual([true]);
+    expect([...stages]).toEqual(["first", "rewrite"]);
+    expect(result.first.check.problems.map((p) => p.code)).toEqual(["itemSlotsFull"]);
+    expect(result.shown).toBe(result.rewrite);
+    const retry = (bodies[1] as { messages: { role: string; content: string }[] }).messages;
+    expect(retry.map((m) => m.role)).toEqual(["system", "user", "assistant", "user"]);
+    expect(retry[3]!.content).toContain("蜜蜂已有 3 件装备");
+  });
+
+  it("keeps the first answer when the rewrite still fails", async () => {
+    const { f } = scripted("【指令】利刃给蜜蜂\n【理由】\n1. a", "【指令】还是利刃给蜜蜂\n【理由】\n1. b");
+    const result = await answer({ config, knowledge, db, situation: "s", holdings: full, fetch: f });
+    expect(result.shown).toBe(result.first);
+    expect(result.rewrite?.check.problems).toHaveLength(1);
+  });
+});

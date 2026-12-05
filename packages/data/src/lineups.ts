@@ -7,14 +7,43 @@ export interface LineupUnit {
   carry: boolean;
 }
 
+/** Free-text guidance of a lineup, keyed by topic. Tencent's text: cached locally, never committed. */
+export interface LineupNotes {
+  unlock?: string;
+  early?: string;
+  rolling?: string;
+  items?: string;
+  augments?: string;
+  positioning?: string;
+  matchups?: string;
+}
+
 export interface Lineup {
   id: string;
   name: string;
   quality: string;
+  author: string;
+  updatedAt: string;
   units: LineupUnit[];
   unlockUnitIds: string[];
   levels: { early?: string; middle?: string; final?: string };
+  /** Augment ids. */
+  augments: { recommended: string[]; alternatives: string[] };
+  notes: LineupNotes;
 }
+
+const NOTE_FIELDS: [keyof LineupNotes, string][] = [
+  ["unlock", "hero_task_info"],
+  ["early", "early_info"],
+  ["rolling", "d_time"],
+  ["items", "equipment_info"],
+  ["augments", "hex_info"],
+  ["positioning", "location_info"],
+  ["matchups", "enemy_info"],
+];
+
+const idList = (v: unknown) =>
+  typeof v === "string" ? v.split(",").map((id) => id.trim()).filter(Boolean) : [];
 
 export function parseLineupsWithReport(raw: string): { lineups: Lineup[]; skipped: number } {
   const { lineup_list: list } = object(parseLenientJson(raw), "Lineup file");
@@ -52,15 +81,31 @@ export function parseLineupsWithReport(raw: string): { lineups: Lineup[]; skippe
       if (detail.needLevel_middle != null) levels.middle = String(detail.needLevel_middle);
       if (detail.needLevel != null) levels.final = String(detail.needLevel);
 
+      const notes: LineupNotes = {};
+      for (const [key, field] of NOTE_FIELDS) {
+        const text = detail[field];
+        if (typeof text === "string" && text.trim()) notes[key] = text.trim();
+      }
+      const hexbuff = detail.hexbuff && typeof detail.hexbuff === "object"
+        ? (detail.hexbuff as Record<string, unknown>)
+        : {};
+      const authorData = entry.lineupauthor_data && typeof entry.lineupauthor_data === "object"
+        ? (entry.lineupauthor_data as Record<string, unknown>)
+        : {};
+
       lineups.push({
         id: String(entry.id ?? ""),
         name: String(detail.line_name ?? ""),
         quality: String(entry.quality ?? ""),
+        author: typeof authorData.name === "string" ? authorData.name : "",
+        updatedAt: typeof entry.update_time === "string" ? entry.update_time : "",
         units,
         unlockUnitIds: Array.isArray(detail.hero_task_id_list)
           ? detail.hero_task_id_list.filter((id): id is string => typeof id === "string").map(normalizeUnitId)
           : [],
         levels,
+        augments: { recommended: idList(hexbuff.recomm), alternatives: idList(hexbuff.replace) },
+        notes,
       });
     } catch (error) {
       if (!(error instanceof SyntaxError || error instanceof DataFormatError)) throw error;

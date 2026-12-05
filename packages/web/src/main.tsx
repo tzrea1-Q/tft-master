@@ -1,12 +1,14 @@
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ClientMessage, ManualAction, ServerMessage } from "@tft-master/core";
+import type { ClientMessage, CoachView, LlmSettingsView, ServerMessage } from "@tft-master/core";
 import { App } from "./app.tsx";
 import "./styles.css";
 
 function useServer() {
   const [hello, setHello] = useState<Extract<ServerMessage, { type: "hello" }> | null>(null);
   const [state, setState] = useState<Extract<ServerMessage, { type: "state" }> | null>(null);
+  const [coach, setCoach] = useState<CoachView | null>(null);
+  const [settings, setSettings] = useState<LlmSettingsView | null>(null);
   const [connected, setConnected] = useState(false);
   const socket = useRef<WebSocket | null>(null);
 
@@ -35,6 +37,8 @@ function useServer() {
         }
         if (message?.type === "hello") setHello(message);
         if (message?.type === "state") setState(message);
+        if (message?.type === "coach") setCoach(message.coach);
+        if (message?.type === "settings") setSettings(message.llm);
       };
       ws.onclose = () => {
         setConnected(false);
@@ -54,11 +58,10 @@ function useServer() {
     };
   }, []);
 
-  function send(action: ManualAction) {
-    const message: ClientMessage = { type: "manual", action };
+  function send(message: ClientMessage) {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(message));
   }
-  return { hello, state, connected, send };
+  return { hello, state, coach, settings, connected, send };
 }
 
 function ConnectedApp() {

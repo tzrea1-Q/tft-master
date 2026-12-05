@@ -1,12 +1,15 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { CatalogUnit, ManualAction, Piece, ServerMessage } from "@tft-master/core";
+import { MAX_QUESTION_CHARS, type CatalogUnit, type ClientMessage, type CoachView, type LlmSettingsView,
+  type ManualAction, type Piece, type ServerMessage } from "@tft-master/core";
 import { search } from "./search.ts";
 
 interface AppProps {
   hello: Extract<ServerMessage, { type: "hello" }> | null;
   state: Extract<ServerMessage, { type: "state" }> | null;
   connected: boolean;
-  send: (action: ManualAction) => void;
+  coach: CoachView | null;
+  settings: LlmSettingsView | null;
+  send: (message: ClientMessage) => void;
 }
 
 const stars = [1, 2, 3];
@@ -32,7 +35,32 @@ function Chip({ id, unit, star, target, onClick }: {
   );
 }
 
-export function App({ hello, state, connected, send }: AppProps) {
+function Thinking() {
+  const [seconds, setSeconds] = useState(0);
+  useLayoutEffect(() => {
+    const start = Date.now();
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <div class="muted">教练思考中… {seconds} 秒</div>;
+}
+
+export function App({ hello, state, coach, settings, connected, send }: AppProps) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [question, setQuestion] = useState("");
+  const canAsk = connected && settings?.configured === true;
+
+  function ask() {
+    const trimmed = question.trim();
+    if (!canAsk || !trimmed) return;
+    send({ type: "ask", question: trimmed });
+    setQuestion("");
+  }
+
+  function act(action: ManualAction) {
+    send({ type: "manual", action });
+  }
+
   const [why, setWhy] = useState(false);
   const [drawer, setDrawer] = useState<Destination | null>(null);
   const [star, setStar] = useState(1);
@@ -78,7 +106,7 @@ export function App({ hello, state, connected, send }: AppProps) {
 
   function add(unit: CatalogUnit) {
     if (!connected) return;
-    send(drawer === "board"
+    act(drawer === "board"
       ? { kind: "setBoard", units: [...board, { unitId: unit.id, star, items: [] }] }
       : { kind: "addBench", unitId: unit.id, star });
     setQuery("");
@@ -97,7 +125,7 @@ export function App({ hello, state, connected, send }: AppProps) {
   }
 
   function setBoard(units: Piece[]) {
-    send({ kind: "setBoard", units });
+    act({ kind: "setBoard", units });
   }
 
   return <main class="assistant" ref={root} onKeyDown={(event) => {
@@ -113,7 +141,32 @@ export function App({ hello, state, connected, send }: AppProps) {
       {view?.gold && <span>金币 {view.gold.value}</span>}
       {view?.level && <span>等级 {view.level.value}</span>}
       <span class="connection" role="status">{connected ? "已连接" : "连接中…"}</span>
+      {settings?.editable && <button aria-label="教练设置" aria-expanded={settingsOpen}
+        onClick={() => setSettingsOpen(!settingsOpen)}>⚙</button>}
     </header>
+    {settings?.editable && settingsOpen && <form class="sec llm-settings" onSubmit={(event) => {
+      event.preventDefault();
+      if (!connected) return;
+      const fields = new FormData(event.currentTarget);
+      const baseUrl = String(fields.get("baseUrl")).trim();
+      const model = String(fields.get("model")).trim();
+      const apiKey = String(fields.get("apiKey")).trim();
+      send({ type: "setLlm", baseUrl, model, thinking: fields.has("thinking"), autoAsk: fields.has("autoAsk"),
+        ...(apiKey && { apiKey }) });
+      event.currentTarget.reset();
+      setSettingsOpen(false);
+    }}>
+      <label>Base URL<input name="baseUrl" type="url" pattern="https?://.+" required maxLength={300}
+        defaultValue={settings.baseUrl} /></label>
+      <label>模型<input name="model" required pattern=".*\S.*" maxLength={100} defaultValue={settings.model} /></label>
+      <label>API Key<input name="apiKey" type="password" autoComplete="new-password" maxLength={500}
+        pattern="\s*\S+\s*" placeholder={settings.keySource === "stored" ? "已保存（留空不修改）"
+          : settings.keySource === "env" ? "来自开发环境文件" : "粘贴你的 key"} /></label>
+      <label><input name="thinking" type="checkbox" defaultChecked={settings.thinking} /> 思考模式（推荐，约 10 秒）</label>
+      <label><input name="autoAsk" type="checkbox" defaultChecked={settings.autoAsk} /> 每个备战阶段自动提问</label>
+      <div class="muted">Key 只保存在本机，加密存储；直连你填写的接口。</div>
+      <button class="pri" disabled={!connected}>保存</button>
+    </form>}
     <section class="dir">
       {best ? <>
         <div class="line">▸ 目标阵容：{best.name}（{percent(best.ratio)}%）</div>
@@ -121,20 +174,51 @@ export function App({ hello, state, connected, send }: AppProps) {
           ? `▸ 还缺：${best.missing.slice(0, 5).map((id) => byId.get(id)?.name ?? id).join("、")}`
           : "▸ 阵容已成型"}</div>
       </> : <div class="line">▸ 等待对局数据</div>}
+      {settings && !settings.configured && <div class="muted coach-status">教练未配置
+        {settings.editable && <button onClick={() => setSettingsOpen(true)}>设置</button>}
+      </div>}
+      {coach && settings?.configured !== false && <div class="coach">
+        <div class="muted">问{coach.label && `（${coach.label}）`}：{coach.question}</div>
+        {coach.status === "thinking" && <Thinking key={coach.id} />}
+        {coach.directive ? <div class="line">▸ 教练：{coach.directive}</div>
+          : coach.status === "streaming" && <div class="muted">{coach.text.split("\n", 1)[0]}</div>}
+        {coach.rewritten && <span class="coach-tag">已按引擎校验重写</span>}
+        {coach.status === "rewriting" && <span class="coach-tag">引擎发现问题，正在重写…</span>}
+        {coach.problems.length > 0 && <ul class="coach-problems">
+          {coach.problems.map(({ message }, index) => <li key={index}>⚠ {message}</li>)}
+        </ul>}
+        {coach.error && <div class="coach-error">教练出错：{coach.error}</div>}
+      </div>}
       <button class="toggle" aria-expanded={why} onClick={() => setWhy(!why)}>为什么 {why ? "▾" : "▸"}</button>
       {why && <div class="why">
+        {settings?.configured !== false && coach && <>
+          {coach.reasons.map((reason, index) => <div key={index}>{reason}</div>)}
+          {coach.expand && <div class="muted coach-expand"><strong>展开</strong><div>{coach.expand}</div></div>}
+          <div class="muted">{[
+            coach.firstTokenSeconds !== null && `首字 ${coach.firstTokenSeconds.toFixed(1)} 秒`,
+            coach.totalSeconds !== null && `完成 ${coach.totalSeconds.toFixed(1)} 秒`,
+          ].filter(Boolean).join(" · ")}</div>
+        </>}
         {advice?.traits.filter((trait) => trait.active > 0).map((trait) =>
           <div key={trait.traitId}>{trait.name} {trait.count}（档位 {trait.tiers.join("/")}）</div>)}
         {advice?.matches.slice(1).map((match) => <div key={match.lineupId}>{match.name} {percent(match.ratio)}%</div>)}
       </div>}
     </section>
+    <div class="sec search">
+      <input aria-label="追问教练" placeholder="追问教练，回车发送" maxLength={MAX_QUESTION_CHARS}
+        disabled={!canAsk} value={question} onInput={(event) => setQuestion(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229) ask();
+        }} />
+      <button disabled={!canAsk} onClick={ask}>问</button>
+    </div>
     <fieldset disabled={!connected || !state}>
       {pending.length > 0 && <section class="sec">
-        <div class="section-head"><h2>买入提示</h2><button onClick={() => send({ kind: "confirmAll" })}>全部 ✓</button></div>
+        <div class="section-head"><h2>买入提示</h2><button onClick={() => act({ kind: "confirmAll" })}>全部 ✓</button></div>
         {pending.map((unit) => <div class="pend" key={unit.key}>
           {chip(unit.unitId, unit.star)}<span class="prompt">放备战席？</span>
-          <button onClick={() => send({ kind: "confirm", key: unit.key })}>✓</button>
-          <button onClick={() => send({ kind: "remove", key: unit.key })}>✗</button>
+          <button onClick={() => act({ kind: "confirm", key: unit.key })}>✓</button>
+          <button onClick={() => act({ kind: "remove", key: unit.key })}>✗</button>
         </div>)}
       </section>}
       <section class="sec">
@@ -155,15 +239,15 @@ export function App({ hello, state, connected, send }: AppProps) {
         <h2>备战席</h2>
         <div class="row">{bench.length ? bench.map((unit) => {
           const name = byId.get(unit.unitId)?.name ?? unit.unitId;
-          const remove = () => send({ kind: "remove", key: unit.key });
+          const remove = () => act({ kind: "remove", key: unit.key });
           return <div class={`editable bench-unit${unit.status === "unknown" ? " unknown" : ""}`} key={unit.key}>
             {chip(unit.unitId, unit.star, () => setEdit(edit === unit.key ? null : unit.key))}
             {unit.status === "unknown" && <>
               <span class="muted">去向未知</span>
-              <button aria-label={`确认 ${name}`} onClick={() => send({ kind: "confirm", key: unit.key })}>✓</button>
+              <button aria-label={`确认 ${name}`} onClick={() => act({ kind: "confirm", key: unit.key })}>✓</button>
             </>}
             <button class="remove" aria-label={`移除 ${name}`} onClick={remove}>✕</button>
-            {edit === unit.key && popover((rating) => send({ kind: "setStar", key: unit.key, star: rating }), remove)}
+            {edit === unit.key && popover((rating) => act({ kind: "setStar", key: unit.key, star: rating }), remove)}
           </div>;
         }) : <span class="muted">空</span>}</div>
       </section>
