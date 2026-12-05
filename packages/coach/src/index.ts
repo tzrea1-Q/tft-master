@@ -1,2 +1,2 @@
-// LLM coach (S6): retrieval, prompting, streaming. Placeholder until then.
-export const packageName = "@tft-master/coach";
+// LLM coach (S6): knowledge retrieval, prompting, streaming, answer checks.
+export type * from "./types.ts";
