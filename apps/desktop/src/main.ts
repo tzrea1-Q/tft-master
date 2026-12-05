@@ -1,3 +1,4 @@
+import { syncDatabase } from "@tft-master/data";
 import { app, BrowserWindow } from "electron";
 import { join } from "node:path";
 import { isSmokeTest, runSmokeTest } from "./smoke.ts";
@@ -24,7 +25,13 @@ function createWindow(): BrowserWindow {
 
 app.whenReady().then(() => {
   const win = createWindow();
-  if (isSmokeTest(process.argv)) runSmokeTest(app, win);
+  if (isSmokeTest(process.argv)) {
+    runSmokeTest(app, win);
+  } else {
+    void syncDatabase({ cacheDir: join(app.getPath("userData"), "data-cache") })
+      .then(({ db, source }) => console.info(`Database loaded from ${source} (${db.version.version})`))
+      .catch((error: unknown) => console.warn("Database unavailable", error));
+  }
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
