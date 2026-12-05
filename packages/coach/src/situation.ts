@@ -3,7 +3,7 @@ import { itemById, unitById, type GameDatabase } from "@tft-master/data";
 import type { SituationInput } from "./types.ts";
 
 const phases = { planning: "备战阶段", combat: "战斗阶段", draft: "选秀阶段" };
-const statuses = { confirmed: "已确认", inferred: "推断", unknown: "未知" };
+const statuses = { confirmed: "已确认", inferred: "推断", unknown: "去向未知" };
 const stat = (value: Resolved<number> | null) =>
   value ? `${value.value}（${value.source === "screen" ? "屏幕识别" : "手动录入"}）` : "未知";
 const strip = (text: string) => text.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replaceAll("  ", " ").trim();
