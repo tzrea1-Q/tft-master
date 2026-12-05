@@ -15,3 +15,4 @@ export {
   type ProblemCode,
   type ValidationResult,
 } from "./validate.ts";
+export { itemPlan, type Holder, type ItemOption } from "./item-plan.ts";
