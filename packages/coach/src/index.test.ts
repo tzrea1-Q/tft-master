@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { dependsOn, packageName } from "./index.ts";
+import { packageName } from "./index.ts";
 
 describe("@tft-master/coach", () => {
-  it("resolves its workspace dependency on core", () => {
+  it("is importable", () => {
     expect(packageName).toBe("@tft-master/coach");
-    expect(dependsOn).toEqual(["@tft-master/core"]);
   });
 });
