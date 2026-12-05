@@ -17,7 +17,8 @@ await build({
   platform: "node",
   format: "cjs",
   target: "node22",
-  external: ["electron"],
+  // ws loads these optional native addons inside try/catch.
+  external: ["electron", "bufferutil", "utf-8-validate"],
   sourcemap: true,
   logLevel: "info",
 });
