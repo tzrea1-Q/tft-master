@@ -63,7 +63,11 @@ importers:
         specifier: workspace:*
         version: link:../core
 
-  packages/core: {}
+  packages/core:
+    devDependencies:
+      '@tft-master/gamefiles':
+        specifier: workspace:*
+        version: link:../gamefiles
 
   packages/data:
     dependencies:
