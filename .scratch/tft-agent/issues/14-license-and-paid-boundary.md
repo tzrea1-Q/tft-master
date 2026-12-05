@@ -28,3 +28,4 @@ Parent: [map](../map.md)
 ## Comments
 
 - （2026-12-05）CLA 落地方式：用 CLA Assistant 的 GitHub Action 版（`contributor-assistant/github-action`，即 CLA Assistant Lite），没用托管的 cla-assistant.io。理由是它的配置和 CLA 文本都在仓库里（`.github/workflows/cla.yml`、`CLA.md`），不需要在网页上做 OAuth 授权，签署记录也留在本仓库的 `cla-signatures` 分支。CLA 文本以 Apache ICLA v2.2 为蓝本，第 2 节加了再许可条款。贡献说明见 `CONTRIBUTING.md`。
+- （2026-12-05）补充：该 Action 仓库已于 2026-03 归档，仍可用（运行时被强制跑在 Node 24 上）。GitHub 从 2026-12-02 起默认禁止公开仓库的 `pull_request_target`，所以在仓库 Settings → Actions → Policies 加了一条策略 `allow-cla-pull-request-target`，只对 `.github/workflows/cla.yml` 放行 `pull_request_target` 和 `issue_comment`。allowlist 里加了 `claude`，因为维护者的提交带 `Co-Authored-By: Claude` 尾注，会被当成需要签署的共同作者。

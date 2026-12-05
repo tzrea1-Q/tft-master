@@ -36,4 +36,4 @@ pnpm workspace（Node ≥22.12，pnpm 11）：
 
 ## 仓库
 
-GitHub `tzrea1-Q/tft-master`，目前是私有的。计划在 S0 完成后公开，公开前的步骤见 [docs/dev-plan.md](docs/dev-plan.md) 中「S0 完成后公开仓库」一节，最后一步要等用户确认。在 `main` 之外的分支上开发，完成一个切片就提交。
+GitHub `tzrea1-Q/tft-master`，**已公开**（2026-12-05）。外部贡献走 CLA（`CLA.md`、`.github/workflows/cla.yml`，签署记录在 `cla-signatures` 分支）。本仓库的 git 提交邮箱是 GitHub noreply 地址，不要改回个人邮箱。在 `main` 之外的分支上开发，完成一个切片就提交，经 PR 合入 `main`。
