@@ -2,7 +2,9 @@
 // for development, a replayed game. Shared by the Electron main process and the
 // plain-Node dev server (serve.ts), which has no Electron.
 
+import { fromGameFiles } from "@tft-master/core";
 import { parseLineups, syncDatabase } from "@tft-master/data";
+import { LiveGameFiles } from "@tft-master/gamefiles";
 import { GameRecordStore } from "@tft-master/record";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -21,6 +23,10 @@ export interface ServicesOptions {
   port: number;
   replay: string | null;
   speed: number;
+  /** Ask the coach automatically during a replay as well. */
+  coachAuto: boolean;
+  /** The game client's log directory to follow live; ignored while replaying. */
+  liveDir: string | null;
   /** Where the coach's BYOK settings live. */
   settingsDir: string;
   /** safeStorage in Electron; null where keys cannot be stored encrypted. */
@@ -47,8 +53,9 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
   const coach = new Coach({
     session,
     store: new SettingsStore(opts.settingsDir, opts.cipher, opts.envFile),
-    // A replay runs faster than real time: no automatic (paid) questions; follow-ups still work.
-    autoAskAllowed: opts.replay === null,
+    // A replay may run faster than real time: no automatic (paid) questions unless
+    // asked for with --coach-auto; follow-ups always work.
+    autoAskAllowed: opts.replay === null || opts.coachAuto,
     log,
   });
   // Every game is recorded while the app runs, whether or not the assistant is used (issue 12).
@@ -77,6 +84,21 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
       .catch((error: unknown) => log(`Database unavailable: ${String(error)}`));
   }
 
+  let live: LiveGameFiles | null = null;
+  if (!opts.replay && opts.liveDir) {
+    live = new LiveGameFiles({
+      dir: opts.liveDir,
+      onEvent: (event) => {
+        if (event.kind === "board") recorder?.rawSnapshot(event.raw);
+        for (const e of fromGameFiles(event)) session.apply(e);
+      },
+      onSelf: (puuid) => recorder?.setSelf(puuid),
+      onError: (error) => log(`Game files: ${String(error)}`),
+    });
+    live.start();
+    log(`Following game files in ${opts.liveDir}`);
+  }
+
   const abort = new AbortController();
   if (opts.replay) {
     log(`Replaying ${opts.replay} at ${opts.speed}x`);
@@ -98,6 +120,7 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
     server,
     stop: async () => {
       abort.abort();
+      live?.stop();
       coach.stop();
       recorder?.stop();
       await server.close();
