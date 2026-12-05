@@ -16,6 +16,7 @@ const services = await startServices({
   settingsDir: join(homedir(), ".cache", "tft-master"),
   cipher: null,
   envFile: join(homedir(), ".config", "tft-master", "llm.env"),
+  recordPath: join(homedir(), ".cache", "tft-master", "records.sqlite"),
 });
 console.info(`Open ${services.server.localUrl}`);
 process.on("SIGINT", () => void services.stop().then(() => process.exit(0)));

@@ -47,6 +47,9 @@ importers:
       '@tft-master/gamefiles':
         specifier: workspace:*
         version: link:../../packages/gamefiles
+      '@tft-master/record':
+        specifier: workspace:*
+        version: link:../../packages/record
       '@tft-master/web':
         specifier: workspace:*
         version: link:../../packages/web
@@ -94,6 +97,15 @@ importers:
         version: link:../core
 
   packages/gamefiles: {}
+
+  packages/record:
+    dependencies:
+      '@tft-master/core':
+        specifier: workspace:*
+        version: link:../core
+      '@tft-master/gamefiles':
+        specifier: workspace:*
+        version: link:../gamefiles
 
   packages/web:
     dependencies:

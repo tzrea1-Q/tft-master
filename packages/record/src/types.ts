@@ -1,0 +1,61 @@
+// The game record (issue 12): one frame per planning phase plus the log events,
+// kept in local SQLite. Frames hold the merged own state, the raw game-file
+// snapshot (all 8 players: written to disk, never read during the game) and what
+// the coach said. Only an anonymized export ever leaves the machine.
+
+import type { Advice, StateView } from "@tft-master/core";
+
+export type RecordSource = "live" | "replay";
+
+export interface GameRow {
+  id: number;
+  source: RecordSource;
+  /** Epoch ms. */
+  startedAt: number;
+  endedAt: number | null;
+  /** Final placement 1–8, from the last game file. */
+  placement: number | null;
+  /** Round label of the last planning phase seen, e.g. "6-5". */
+  lastLabel: string | null;
+  /** Tencent data version used for advice, e.g. "16.23". */
+  dataVersion: string | null;
+  /** The local player's PUUID. Local only: never exported. */
+  selfPuuid: string | null;
+}
+
+/** One answer of the coach, as shown to the user. */
+export interface CoachEntry {
+  id: number;
+  question: string;
+  status: string;
+  directive: string | null;
+  reasons: string[];
+  expand: string | null;
+  problems: { code: string; message: string }[];
+  rewritten: boolean;
+  error: string | null;
+}
+
+export interface Frame {
+  gameId: number;
+  /** Planning phases seen so far in this game (1 for the first). */
+  roundIndex: number;
+  label: string | null;
+  /** Epoch ms of the phase start. */
+  at: number;
+  /** Merged own state at the end of the phase (or now, for the current one). */
+  state: StateView;
+  advice: Advice;
+  /** TFTEoGStats.json text written at this phase start; null if none was captured. */
+  raw: string | null;
+  coach: CoachEntry[];
+}
+
+export interface RecordedEvent {
+  gameId: number;
+  at: number;
+  roundIndex: number;
+  /** "phase" | "purchase" | "starUp" | "gameEnd" | "manual". */
+  kind: string;
+  data: unknown;
+}

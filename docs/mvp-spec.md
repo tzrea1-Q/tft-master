@@ -127,7 +127,7 @@
 | 桌面 | Electron + TypeScript（备选 Tauri 2） |
 | 截屏 | GDI 屏幕 DC BitBlt 截固定区域（备选 DXGI）；**不用 PrintWindow** |
 | OCR | PP-OCRv5 mobile 识别模型（ONNX）+ onnxruntime-node + 封闭词表纠错；Windows.Media.Ocr 作为对照 |
-| 存储 | SQLite（better-sqlite3，WAL）；数据缓存存为文件 |
+| 存储 | SQLite（Node 内置 `node:sqlite`，WAL）；数据缓存存为文件。原定 better-sqlite3，S7 改用内置模块（用户 2026-12-05 决定）：Electron 45 自带的 Node 24 可以直接用，免去原生模块针对 Electron 重编译和 Windows 打包的麻烦 |
 | LLM | fetch 直连 OpenAI 兼容接口（自定义 baseURL），流式输出。原定官方 `openai` SDK，S6 改为直连：DeepSeek 的 `thinking` 开关和 `reasoning_content` 不在 SDK 类型里，而且直连可以注入 fetch 做测试 |
 | 攻略收录 | article2md（Node ≥20，MIT） |
 | 开发 / 打包 | 在 Mac 上用回放适配器开发；Windows 安装包由 GitHub Actions 打包 |

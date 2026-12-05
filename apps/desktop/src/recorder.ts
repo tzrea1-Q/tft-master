@@ -1,0 +1,154 @@
+// Records every game while the app runs (issue 12, S7): one frame per planning
+// phase with the merged own state, the raw game-file snapshot and the coach's
+// answers, plus the log events and manual entries. The raw snapshot holds all
+// 8 players; it is only written to disk here and never read during the game.
+
+import type { CoachView, StateEvent } from "@tft-master/core";
+import type { CoachEntry, GameRecordStore, RecordSource } from "@tft-master/record";
+import type { Session } from "./session.ts";
+
+export interface RecorderOptions {
+  session: Session;
+  store: GameRecordStore;
+  source: RecordSource;
+  log?: (line: string) => void;
+}
+
+/** Log and manual events worth keeping; board snapshots live in the frames. */
+const EVENT_KINDS = new Set<StateEvent["type"]>(["phase", "purchase", "starUp", "gameEnd", "manual"]);
+
+function entry(c: CoachView): CoachEntry {
+  return {
+    id: c.id,
+    question: c.question,
+    status: c.status,
+    directive: c.directive,
+    reasons: c.reasons,
+    expand: c.expand,
+    problems: c.problems,
+    rewritten: c.rewritten,
+    error: c.error,
+  };
+}
+
+export class Recorder {
+  private gameId: number | null = null;
+  private ended = false;
+  private selfPuuid: string | null = null;
+  /** Raw snapshot waiting for the game file's board event it belongs to. */
+  private pendingRaw: string | null = null;
+  private frameAt = new Map<number, number>();
+  private coach = new Map<number, Map<number, CoachEntry>>();
+  private readonly opts: RecorderOptions;
+  private readonly unsubscribe: (() => void)[] = [];
+
+  constructor(opts: RecorderOptions) {
+    this.opts = opts;
+    this.unsubscribe.push(opts.session.onEvent((event) => this.safely(() => this.onEvent(event))));
+    this.unsubscribe.push(
+      opts.session.subscribe((message) => {
+        if (message.type === "coach" && message.coach) {
+          const c = message.coach;
+          this.safely(() => this.onCoach(c));
+        }
+      }),
+    );
+  }
+
+  /** The local player's PUUID, so an export can tell "我" from the opponents. */
+  setSelf(puuid: string): void {
+    this.selfPuuid = puuid;
+    if (this.gameId !== null) this.opts.store.updateGame(this.gameId, { selfPuuid: puuid });
+  }
+
+  /** The TFTEoGStats.json text behind the next game-file board event. */
+  rawSnapshot(text: string): void {
+    this.pendingRaw = text;
+  }
+
+  get currentGameId(): number | null {
+    return this.gameId;
+  }
+
+  stop(): void {
+    for (const u of this.unsubscribe) u();
+  }
+
+  // A recording failure must never break the assistant.
+  private safely(fn: () => void): void {
+    try {
+      fn();
+    } catch (error) {
+      this.opts.log?.(`Game record write failed: ${String(error)}`);
+    }
+  }
+
+  private onEvent(event: StateEvent): void {
+    const { store } = this.opts;
+    const newGame = event.type === "phase" && event.phase === "draft" && this.ended;
+    if (this.gameId === null || newGame) {
+      this.gameId = store.startGame({
+        source: this.opts.source,
+        startedAt: event.at,
+        dataVersion: this.opts.session.database?.version.version ?? null,
+        selfPuuid: this.selfPuuid,
+      });
+      this.ended = false;
+      this.frameAt.clear();
+      this.coach.clear();
+    }
+    const gameId = this.gameId;
+    const record = this.opts.session.record();
+    const round = record.view.round;
+    const roundIndex = round?.index ?? 0;
+
+    if (EVENT_KINDS.has(event.type)) {
+      const { type, at, ...data } = event;
+      store.addEvent({ gameId, at, roundIndex, kind: type, data });
+    }
+    if (event.type === "gameEnd") {
+      this.ended = true;
+      store.updateGame(gameId, {
+        endedAt: event.at,
+        placement: record.view.standing,
+        lastLabel: round?.label ?? null,
+      });
+    }
+
+    if (!round || roundIndex < 1) return;
+    if (!this.frameAt.has(roundIndex)) this.frameAt.set(roundIndex, event.at);
+    const raw = event.type === "fileBoard" ? this.pendingRaw : null;
+    if (event.type === "fileBoard") this.pendingRaw = null;
+    store.saveFrame({
+      gameId,
+      roundIndex,
+      label: round.label,
+      at: this.frameAt.get(roundIndex)!,
+      state: record.view,
+      advice: record.advice,
+      raw,
+      coach: [...(this.coach.get(roundIndex)?.values() ?? [])],
+    });
+    store.updateGame(gameId, { lastLabel: round.label });
+  }
+
+  private onCoach(c: CoachView): void {
+    if (this.gameId === null || (c.status !== "done" && c.status !== "error")) return;
+    const record = this.opts.session.record();
+    const round = record.view.round;
+    if (!round || round.index < 1) return;
+    const answers = this.coach.get(round.index) ?? new Map<number, CoachEntry>();
+    answers.set(c.id, entry(c));
+    this.coach.set(round.index, answers);
+    this.opts.store.saveFrame({
+      gameId: this.gameId,
+      roundIndex: round.index,
+      label: round.label,
+      at: this.frameAt.get(round.index) ?? Date.now(),
+      state: record.view,
+      advice: record.advice,
+      raw: null,
+      coach: [...answers.values()],
+    });
+  }
+}
