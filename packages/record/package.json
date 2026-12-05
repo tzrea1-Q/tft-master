@@ -1,0 +1,18 @@
+{
+  "name": "@tft-master/record",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Game record: one frame per planning phase in local SQLite, anonymized export.",
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@tft-master/core": "workspace:*",
+    "@tft-master/gamefiles": "workspace:*"
+  }
+}
