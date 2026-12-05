@@ -1,0 +1,57 @@
+import type { Piece, Resolved } from "@tft-master/core";
+import { itemById, unitById, type GameDatabase } from "@tft-master/data";
+import type { SituationInput } from "./types.ts";
+
+const phases = { planning: "备战阶段", combat: "战斗阶段", draft: "选秀阶段" };
+const statuses = { confirmed: "已确认", inferred: "推断", unknown: "未知" };
+const stat = (value: Resolved<number> | null) =>
+  value ? `${value.value}（${value.source === "screen" ? "屏幕识别" : "手动录入"}）` : "未知";
+const strip = (text: string) => text.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replaceAll("  ", " ").trim();
+
+export function renderSituation(input: SituationInput, db: GameDatabase, opts: { formatTime(at: number): string }): string {
+  const { board, advice, options } = input;
+  const label = input.label ?? "未知";
+  const name = (id: string) => unitById(db, id)?.name ?? id;
+  const item = (id: string) => itemById(db, id)?.name ?? id;
+  const boardText = (units: Piece[]) => units.map((unit) =>
+    `${name(unit.unitId)}${unit.star}★${unit.items.length ? `[${unit.items.map(item).join("/")}]` : ""}`,
+  ).join("、");
+  const source = board?.source === "manual" ? "手动录入" :
+    board?.at != null ? `来自对局文件，${opts.formatTime(board.at)} 备战阶段开始时` : "来自对局文件";
+  const roles = [...new Set(board?.units.map((unit) => unit.unitId))].map((id) =>
+    `${name(id)}=${unitById(db, id)?.role ?? ""}`,
+  );
+  return [
+    `# 局面：${label} 回合`, "",
+    "> 这是一局真实对局中的一个时刻。你只知道下面列出的信息（以及知识包），不知道这局之后发生了什么。", "",
+    "## 对局状态",
+    `- 回合：${label}（${input.phase ? phases[input.phase] : "未知"}）`,
+    board ? `- 场上弈子（${source}）：${boardText(board.units)}` : "- 场上弈子：未知",
+    `- 血量：${input.health ?? "未知"}；当前名次：${input.standing ?? "未知"}`,
+    `- 金币：${stat(input.gold)}`,
+    `- 等级：${stat(input.level)}`,
+    `- 备战席：${input.bench.map((unit) => `${name(unit.unitId)}${unit.star}★（${statuses[unit.status]}）`).join("、") || "未知（用户未录入）"}`,
+    "- 对手信息：对局中不使用", "",
+    "## 对局过程（对局记录）", "", "每个备战阶段开始时的场上弈子：",
+    ...input.history.slice(-8).map((record) =>
+      `- ${opts.formatTime(record.at)}（血量 ${record.health}）：${boardText(record.board)}`),
+    "", `日志中的购买记录（共 ${input.purchases.length} 次，最近 15 次）：${input.purchases.slice(-15)
+      .map((purchase) => `${opts.formatTime(purchase.at)} ${name(purchase.unitId)}`).join("；")}`,
+    "", "## 引擎输出（确定性计算）", "", "当前羁绊（场上不同弈子计数）：",
+    ...advice.traits.map((trait) => `- ${trait.name} ${trait.count}（档位 ${trait.tiers.join("/")}，已激活 ${trait.active || "无"}）`),
+    "", "与官方阵容的匹配度（场上弈子 ∩ 成型弈子 / 成型弈子数）：",
+    ...advice.matches.map((match) =>
+      `- [攻略#${match.lineupId}] ${match.name}：${Math.round(match.ratio * 100)}%；已有 ${match.have.map(name).join("、") || "无"}；缺 ${match.missing.map(name).join("、")}`),
+    "", `场上弈子定位：${roles.join("；")}`, "",
+    ...(options ? ["## 可选项", "", ...options.ids.map((id) => {
+      if (options.kind === "augment") {
+        const augment = db.augments.find((entry) => entry.id === id);
+        return `- **${augment?.name ?? id}** [DB-海克斯]：${augment ? strip(augment.description) : "（数据库无此条）"}`;
+      }
+      const entry = itemById(db, id);
+      const recipe = entry?.recipe.length ? `（合成：${entry.recipe.map(item).join(" + ")}）` : "";
+      return `- **${entry?.name ?? id}** [DB-装备]：${entry ? strip(entry.description) : "（数据库无此条）"}${recipe}`;
+    }), ""] : []),
+    "## 用户的问题", "", input.question, "",
+  ].join("\n");
+}
