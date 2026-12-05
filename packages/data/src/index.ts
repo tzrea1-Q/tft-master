@@ -1,4 +1,3 @@
-import { packageName as coreName } from "@tft-master/core";
-
-export const packageName = "@tft-master/data";
-export const dependsOn = [coreName] as const;
+export * from "./model.ts";
+export { DataFormatError, normalize, parseTencentJs } from "./tencent.ts";
+export { DataUnavailableError, loadCachedDatabase, syncDatabase } from "./sync.ts";
