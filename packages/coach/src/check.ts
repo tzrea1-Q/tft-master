@@ -63,8 +63,19 @@ export function checkAdvice(advice: ParsedAdvice, holdings: Holdings, db: GameDa
   const problems = new Map<string, Problem>();
   for (const action of actions.values()) {
     for (const problem of validate(action, holdings, db).problems) {
+      // "上X" may mean buying X and fielding it, so an unowned X is not an error there.
+      if (action.kind === "field" && problem.code === "unitNotOwned") continue;
       problems.set(JSON.stringify(problem), problem);
     }
   }
   return { actions: [...actions.values()], problems: [...problems.values()] };
+}
+
+/**
+ * Problems worth a rewrite. `roleMismatch` comes from a coarse recipe rule (it
+ * flags mana items such as 朔极之矛 on casters), so it is only shown, never
+ * sent back to the model.
+ */
+export function mustRewrite(check: AdviceCheck): boolean {
+  return check.problems.some((p) => p.code !== "roleMismatch");
 }

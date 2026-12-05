@@ -2,4 +2,8 @@
 export type * from "./types.ts";
 export { renderSituation } from "./situation.ts";
 export { parseAdvice, checkFormat, rewriteRequest } from "./advice.ts";
-export { checkAdvice } from "./check.ts";
+export { checkAdvice, mustRewrite } from "./check.ts";
+export { buildKnowledge, renderKnowledge, stripHtml, type Knowledge } from "./knowledge.ts";
+export { slice } from "./slice.ts";
+export { buildMessages, SYSTEM_PROMPT, type ChatMessage } from "./prompt.ts";
+export { LlmError, parseLlmEnv, streamChat, type ChatResult, type LlmConfig, type StreamOptions, type Usage } from "./llm.ts";

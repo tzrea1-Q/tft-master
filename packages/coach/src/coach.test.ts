@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { normalize, parseTencentJs, type GameDatabase } from "@tft-master/data";
 import { describe, expect, it } from "vitest";
 import { checkFormat, parseAdvice } from "./advice.ts";
-import { checkAdvice } from "./check.ts";
+import { checkAdvice, mustRewrite } from "./check.ts";
 import { renderSituation } from "./situation.ts";
 
 const db = {
@@ -51,6 +51,15 @@ it("validates concrete actions once and ignores expansion and item descriptions"
     ...db, items: [...db.items, { id: "other", tencentId: "", type: "", name: "铁剑", description: "", recipe: [] }],
   });
   expect(replacement.actions).toEqual([{ kind: "giveItem", unitId: "a", itemId: "item" }]);
+});
+
+it("does not count fielding an unowned unit as an error, and rewrites only for hard problems", () => {
+  const holdings = { board: { units: [{ unitId: "a", star: 1, items: [] }] }, bench: [] };
+  const field = checkAdvice(parseAdvice("【指令】上乙\n【理由】乙是关键"), holdings, db);
+  expect(field.actions).toEqual([{ kind: "field", unitId: "b" }]);
+  expect(field.problems).toEqual([]);
+  expect(mustRewrite({ actions: [], problems: [{ code: "roleMismatch", message: "" }] })).toBe(false);
+  expect(mustRewrite({ actions: [], problems: [{ code: "itemSlotsFull", message: "" }] })).toBe(true);
 });
 
 const root = process.env.TFTM_COACH_EVAL_ROOT ?? fileURLToPath(new URL("../../../", import.meta.url));
