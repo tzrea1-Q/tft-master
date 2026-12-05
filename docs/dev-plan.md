@@ -1,0 +1,73 @@
+# 正式开发计划（M1 起步）
+
+> 承接 [MVP 规格](mvp-spec.md)。规格回答「做什么」，本文件回答「按什么顺序做、每一步怎样算做完」，以及新会话怎么接手。
+
+## 1. 两条并行线
+
+| 线 | 会话 | 内容 | 依赖 |
+|---|---|---|---|
+| **A 开发** | 新的开发会话 | M1 的切片 S0–S7（见第 2 节） | 无，可以立刻开始 |
+| **B 实测** | 新的 Windows 实测会话 | [19 Windows 实机技术验证](../.scratch/tft-agent/issues/19-windows-tech-validation.md)，同时扩充回归评测集 | 用户在 Windows 上打 2–3 局 |
+
+B 只卡 M2，不卡 M1。B 采到的新对局可以随时放进 A 的回放 fixture 和评测集。
+
+## 2. M1 切片（第 1–4 周）
+
+按 **tracer bullet** 推进：先让一条最细的端到端链路跑通，也就是「回放对局 → 状态 → 引擎 → UI → 教练」，再逐层加厚。前五步（S0–S4）在 Mac 上就能完成，用的是 `data/games/` 里已有的两局录制数据。引擎和状态模型用 TDD（`tdd` skill）。
+
+| 切片 | 内容 | 完成标准 |
+|---|---|---|
+| **S0 脚手架** | pnpm workspace：`apps/desktop`（Electron 主进程）、`packages/web`（Web UI，桌面与第二屏共用）、`packages/core`（状态模型、引擎）、`packages/data`（数据库同步）、`packages/coach`（LLM）；TypeScript、vitest、eslint；GitHub Actions 在 macOS 上跑测试，在 Windows 上打安装包 | CI 两个 job 都是绿的；Windows 安装包能装、能启动出一个空窗口 |
+| **S1 对局文件与回放** | 解析 `TFTEoGStats.json`（只取自己的数据）与 `TFT.log`（阶段标记、买入事件，UTC 转本地时间）；**回放适配器**按时间线重放 `data/games/<局>/`；**匿名化工具**负责生成可以提交的 fixture，抹掉其他玩家的名字和 PUUID | 回放第 2 局得到的每个备战阶段的场上弈子，与 `.scratch/tft-agent/tools/analysis/game_timeline.py` 的输出逐帧一致；fixture 里只剩自己的数据 |
+| **S2 数据库同步** | 拉取 `chess/race/job/equip/hex.js`，归一化成弈子、羁绊、装备、海克斯模型，按版本缓存到用户数据目录（不进仓库）；从官方阵容 JSON 抽出**解锁条件**；建立 S19 的商店概率与卡池配置，并**核实数值**，来源写进配置 | 离线时用缓存也能启动；扎克、薇恩、派克的解锁条件可以查到；配置里写明每个数值的来源 |
+| **S3 状态模型** | 三层来源合并（[21](../.scratch/tft-agent/issues/21-game-state-model.md)）：同一阶段内录入优先、跨阶段取较新来源；备战席标「已确认 / 推断 / 去向未知」；过期规则 | 单元测试覆盖 21 号票的全部规则，包括「德莱文 2★ 场上消失 → 去向未知」这个真实案例 |
+| **S4 引擎 v0** | 羁绊计数、阵容匹配（前 3 名）、散件合成与「给谁」（受 `chessRole` 定位约束）、**动作合法性校验**（装备槽已满、弈子不在、星级算错） | 校验器能拦下 22 号票里不思考模式犯的错（给满装的薇恩加装备）；在 10 个回归局面上，引擎输出与 07 上下文包里的「引擎输出」一致 |
+| **S5 UI A** | 把 [录入原型](../.scratch/tft-agent/prototypes/entry-ux-prototype.html) 的 A 布局移植成正式组件；通过 WebSocket 接收状态；买入提示逐条 ✓/✗；**一键删除已卖出的弈子**；第二屏用同一页面 | 回放第 2 局时，界面随阶段推进刷新；完成 T1 确认买入约 2 秒、T2 补录约 5 秒 |
+| **S6 教练** | 把 [run_eval.py](../.scratch/tft-agent/prototypes/llm-eval-22/run_eval.py) 的检索切片和系统提示移植到 `packages/coach`；流式输出；BYOK 设置界面，key 用 safeStorage 加密保存（开发时读 `~/.config/tft-master/llm.env`）；LLM 建议先过 S4 的校验器；**`pnpm eval`** 在 10 个局面上复现 22 号票的数字 | `pnpm eval` 报告 deepseek-flash 思考模式的延迟和格式合规，与 [research/22](../.scratch/tft-agent/research/22-llm-eval.md) 同一量级；校验器命中次数会记录下来 |
+| **S7 对局记录** | 用 SQLite 每个备战阶段存一帧（[12](../.scratch/tft-agent/issues/12-review-and-game-record.md)）：合并后的状态、原始快照、助手输出、日志事件；支持匿名化导出 | 回放一局后能按阶段取回任意一帧；导出文件里没有其他玩家的身份信息 |
+
+**M1 演示**：在 Mac 上回放第 2 局。界面逐阶段刷新，教练在约 10 秒内给出方向和理由，可以追问；结束后数据库里有完整的对局记录。到 M1 末，再在 Windows 上实机跑一局（需要 B 线的结论）。
+
+## 3. 建议的会话节奏
+
+- **一次会话做一个切片**。会话开始先读 `CLAUDE.md` 和本文件，结束时提交并推送，然后在本表对应行标注完成。
+- 切片之间的决定要写成 ADR 或补进 MVP 规格（`domain-modeling` skill），不要只留在会话里。
+- 每次改动教练或检索部分，都跑一次 `pnpm eval`；结果变差就不合并。
+
+## 4. 开新会话时可以直接粘贴的开场白
+
+**开发会话（线 A）**：
+
+```
+在 ~/develop/tft-master 开始 TFT Master 的正式开发。先读 CLAUDE.md、docs/mvp-spec.md 和 docs/dev-plan.md，然后从 dev-plan 第 2 节的 S0 脚手架开始。完成标准以 dev-plan 表格为准；做完一个切片就提交并推送，再停下来和我确认下一个切片。
+```
+
+**Windows 实测会话（线 B）**：
+
+```
+在 ~/develop/tft-master 处理 Windows 实机验证（.scratch/tft-agent/issues/19-windows-tech-validation.md）。我会附上 tft-validate.ps1 跑出来的 zip（和掌小盟截图，如果有）。先读 CLAUDE.md 和 docs/dev-plan.md 第 5 节，然后按那里的步骤分析数据、写出 19 号票的结论，并把带商店截图的新局面加入回归评测集。
+```
+
+## 5. Windows 实测（线 B）的步骤
+
+**用户在 Windows 上**：
+1. 把 `.scratch/tft-agent/tools/tft-validate.ps1` 拷到 Windows。游戏设为窗口化或无边框，不要用独占全屏。
+2. 排队前运行 `powershell -ExecutionPolicy Bypass -File .\tft-validate.ps1`，然后把弹出的小窗口最小化。
+3. 对局中，在 2-1~2-5、3-2、4-1 等关键回合，**在游戏处于前台时**按 Ctrl+Alt+S。可以顺便用手机截掌小盟同一回合的建议，用来扩充评测集。
+4. 打完等约 30 秒，在控制台按 Ctrl+C，把桌面上生成的 `tft-validate-<时间>.zip` 带回 Mac。留意两件事：ACE 有没有弹窗，助手窗口在前台时游戏有没有明显变卡。
+5. 可选：不开游戏，加 `-Lan` 参数运行一次，用同一 Wi-Fi 下的手机打开控制台给出的网址。
+6. 这个脚本还没在真机上跑过。第一次运行如果报错，把控制台截图带回来。
+
+**实测会话里（Mac）**：
+1. 把 zip 解压到 `data/games/<日期>-gameN/`。这个目录被 git 忽略，因为里面有其他玩家的名字。
+2. 根据 `info.txt` 里的 SUMMARY 和各个 CSV 回答 19 号票的 7 项：
+   - 截屏会不会黑屏、耗时多少；
+   - 游戏失焦后是否还在渲染；
+   - 热键能不能用、能不能把助手切到前台；
+   - EoG 文件的写入方式；
+   - 读文件时有没有 IO 错误；
+   - 第二屏网页能不能打开；
+   - ACE 有没有反应（用户口述）。
+3. 用 `captures/*_phase.jpg` 和 `*_hotkey.jpg` 在 Mac 上跑 PP-OCRv5 mobile（ONNX），测金币、等级、商店 5 格的识别耗时和准确率。
+4. 写出 19 号票的 Answer；按需更新 [MVP 规格](mvp-spec.md) 第 8 节的风险表，以及地图的「Decisions so far」。
+5. 用这几局的数据和截图生成新的回归局面（带商店），加入评测集，用来测逐格指令。

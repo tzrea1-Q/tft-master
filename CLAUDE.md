@@ -1,0 +1,29 @@
+# TFT Master
+
+PC 国服云顶之弈的开源对局助手。**做什么**看 [docs/mvp-spec.md](docs/mvp-spec.md)，**按什么顺序做**看 [docs/dev-plan.md](docs/dev-plan.md)，术语看 [GLOSSARY.md](GLOSSARY.md)。每条决定的依据在 `.scratch/tft-agent/issues/`（规划地图是 `.scratch/tft-agent/map.md`），修改已定的行为之前先读对应的票。
+
+## 语言
+
+与用户用中文交流；文档用中文；代码、标识符和提交信息用英文。
+
+## 零接触边界（硬性约束）
+
+程序只通过三条只读通道获取对局信息：读取游戏写在本机的对局文件（`%LOCALAPPDATA%\TFT\Saved\Logs`，每次打开、读完即关）、截取屏幕上已经合成的像素（GDI 屏幕 DC / DXGI）、用户录入。游戏进程本身不碰：不打开它的句柄，不向它发消息（所以不用 PrintWindow），不读内存，不注入，不模拟输入，不在游戏画面上覆盖置顶窗口。对手数据只用于赛后复盘。新功能如果需要越过这条边界，先停下来问用户。
+
+## 只留在本机的东西
+
+`.gitignore` 已经覆盖了下面这些，新增文件时按同样的规则放：
+
+- `data/`：原始对局录制，含其他玩家的名字和 PUUID。要提交 fixture，先用匿名化工具处理。
+- 腾讯的数据和美术、掌盟截图与回答转写、收录的第三方攻略：运行时拉取，或只缓存在本地，不进仓库（见 issue 14）。
+- 密钥：LLM 配置在 `~/.config/tft-master/llm.env`（`TFTM_LLM_BASE_URL` / `TFTM_LLM_MODEL` / `TFTM_LLM_API_KEY`）。读取时不打印 key 的值。
+
+提交前扫描暂存区，确认里面没有玩家名和 key。
+
+## 质量门
+
+回归评测集是 07 的 10 个真实局面（`.scratch/tft-agent/prototypes/agent-advice-07/packs/`，仅本地）。改动教练、检索或提示词后，重跑评测，与 [research/22](.scratch/tft-agent/research/22-llm-eval.md) 的基线比较。默认模型是 deepseek-flash 思考模式；用户已决定不用 v4-pro。
+
+## 仓库
+
+GitHub `tzrea1-Q/tft-master`，目前是私有的。是否公开由用户决定（公开前要配置 CLA Assistant，见 issue 14）。在 `main` 之外的分支上开发，完成一个切片就提交。
