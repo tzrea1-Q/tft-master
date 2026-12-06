@@ -7,7 +7,7 @@
 
 import { closeSync, fstatSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { GameFileFormatError, ownSnapshot, parseEogStats, type OwnSnapshot } from "./eog.ts";
+import { GameFileFormatError, isPlaceholder, ownSnapshot, parseEogStats, type EogStats, type OwnSnapshot } from "./eog.ts";
 import { parseLogLine, type LogEvent } from "./log.ts";
 import { identifySelf, SelfNotFoundError } from "./self.ts";
 
@@ -39,6 +39,7 @@ interface Pending {
   stamp: string;
   at: number;
   raw: string;
+  stats: EogStats;
 }
 
 export class LiveGameFiles {
@@ -160,6 +161,8 @@ export class LiveGameFiles {
 
   private emitLog(e: LogEvent): void {
     if (e.kind === "gameEnd") {
+      // The client may post the end-of-game stats more than once.
+      if (this.gameEnded) return;
       this.gameEnded = true;
     } else if (this.gameStart === null || this.gameEnded) {
       this.gameStart = e.at;
@@ -187,23 +190,23 @@ export class LiveGameFiles {
         this.eogStamp = stamp;
         return;
       }
-      this.pending = { stamp, at: mtime, raw: readFileSync(path, "utf8") };
+      const raw = readFileSync(path, "utf8");
+      const stats = parseOrNull(raw);
+      // The empty file written for the next game must not replace this game's
+      // final snapshot, even one still waiting below. A file caught mid-write
+      // (null) is read again next time.
+      if (stats && isPlaceholder(stats)) this.eogStamp = stamp;
+      else if (stats) this.pending = { stamp, at: mtime, raw, stats };
     }
     if (!this.pending) return;
 
-    // Let the planning-phase line this snapshot belongs to arrive first.
+    // Let the planning-phase line this snapshot belongs to arrive first. After
+    // the game's end no planning line follows.
     const waited = this.now() - this.pending.at;
-    if (this.lastPlanningAt < this.pending.at - PHASE_WAIT_MS && waited < PHASE_WAIT_MS) return;
+    const early = this.lastPlanningAt < this.pending.at - PHASE_WAIT_MS && waited < PHASE_WAIT_MS;
+    if (early && !this.gameEnded) return;
 
-    let stats;
-    try {
-      stats = parseEogStats(this.pending.raw);
-    } catch (error) {
-      if (!(error instanceof GameFileFormatError)) throw error;
-      // Caught mid-write: read it again next time.
-      this.pending = null;
-      return;
-    }
+    const { stats } = this.pending;
     if (!this.self) {
       try {
         this.self = identifySelf(stats, this.logText);
@@ -222,5 +225,14 @@ export class LiveGameFiles {
       if (!(error instanceof GameFileFormatError)) throw error;
       this.opts.onError?.(error); // The local player is missing from this write.
     }
+  }
+}
+
+function parseOrNull(raw: string): EogStats | null {
+  try {
+    return parseEogStats(raw);
+  } catch (error) {
+    if (error instanceof GameFileFormatError) return null;
+    throw error;
   }
 }
