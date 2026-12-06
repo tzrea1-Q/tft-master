@@ -104,6 +104,15 @@ export function parseEogStats(text: string): EogStats {
   };
 }
 
+/**
+ * After a game the client overwrites the file with an empty one for the next
+ * game: every standing and health is -1 and nobody has a board. It carries no
+ * information and must not stand in for the game's final snapshot.
+ */
+export function isPlaceholder(stats: EogStats): boolean {
+  return stats.players.every((p) => p.standing < 1 && p.board.length === 0);
+}
+
 /** Extracts the local player's snapshot. Throws if that player is not in the file. */
 export function ownSnapshot(stats: EogStats, selfPuuid: string): OwnSnapshot {
   const me = stats.players.find((p) => p.puuid === selfPuuid);

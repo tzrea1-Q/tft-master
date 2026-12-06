@@ -143,6 +143,49 @@ describe("LiveGameFiles", () => {
     expect(c.events.at(-1)).toMatchObject({ snapshot: { standing: 4 } });
   });
 
+  it("keeps the final snapshot when the client then writes the empty one for the next game", () => {
+    const c = client();
+    c.log(HEADER + selfQuery(T0) + phase(T0, "Draft") + phase(T0 + 20_000, "Planning"));
+    c.at(T0 + 20_100);
+    c.source.poll();
+    // The client may post the end-of-game stats several times.
+    c.log(gameEnd(T0 + 60_000) + gameEnd(T0 + 61_000) + gameEnd(T0 + 62_000));
+    c.writeEog(eog(["DA_Bee19"], 4), T0 + 60_100);
+    c.at(T0 + 60_200);
+    c.source.poll();
+    // Nothing follows the end, so the final snapshot does not wait for a phase line.
+    expect(kinds(c.events)).toEqual(["phase:draft", "phase:planning", "gameEnd", "board"]);
+    expect(c.events.at(-1)).toMatchObject({ snapshot: { standing: 4 } });
+
+    const placeholder = (raw: string) => {
+      const j = JSON.parse(raw);
+      j.gameId = 2;
+      for (const p of j.statsBlock.players) Object.assign(p, { ffaStanding: -1, health: -1, boardPieces: [] });
+      return JSON.stringify(j);
+    };
+    c.writeEog(placeholder(eog([])), T0 + 61_000);
+    c.at(T0 + 61_100);
+    c.source.poll();
+    expect(c.events).toHaveLength(4);
+  });
+
+  it("does not let the next game's empty file replace a snapshot still waiting", () => {
+    const c = client();
+    c.log(HEADER + selfQuery(T0) + phase(T0, "Draft") + phase(T0 + 20_000, "Planning"));
+    c.at(T0 + 20_100);
+    c.source.poll();
+    c.writeEog(eog(["DA_Bee19"], 3), T0 + 50_000);
+    c.at(T0 + 50_100);
+    c.source.poll(); // waiting for its planning line
+    const empty = JSON.parse(eog([]));
+    for (const p of empty.statsBlock.players) Object.assign(p, { ffaStanding: -1, health: -1, boardPieces: [] });
+    c.writeEog(JSON.stringify(empty), T0 + 51_000);
+    c.at(T0 + 53_500);
+    c.source.poll();
+    expect(kinds(c.events)).toEqual(["phase:draft", "phase:planning", "board"]);
+    expect(c.events.at(-1)).toMatchObject({ snapshot: { standing: 3 } });
+  });
+
   it("started mid-session, catches up on the game in progress only", () => {
     const c = client();
     c.log(
