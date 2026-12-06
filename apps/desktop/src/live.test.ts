@@ -82,16 +82,12 @@ describe("live game files", () => {
         source.poll();
       }
 
-      // Two differences are expected and harmless: the replay also applies a
-      // snapshot written before the game's first log line (no round, empty board),
-      // which the live source treats as left over from an earlier game; and when
-      // the client rewrites the snapshot while an earlier write is still waiting
-      // for its phase line (the two end-of-game writes, 2 s apart, identical),
-      // only the latest is applied.
+      // One difference is expected and harmless: when the client rewrites the
+      // snapshot while an earlier write is still waiting for its phase line (the
+      // two end-of-game writes, 2 s apart, identical), only the latest is applied.
       const collapse = (xs: string[]) => xs.filter((x, i) => x !== xs[i - 1]);
-      expect(expected[0]).toBe("- ");
-      expect(collapse(got)).toEqual(collapse(expected.slice(1)));
-      expect(got.length).toBeGreaterThanOrEqual(collapse(expected.slice(1)).length);
+      expect(collapse(got)).toEqual(collapse(expected));
+      expect(got.length).toBeGreaterThanOrEqual(collapse(expected).length);
       expect(live.record().view.round?.label).toBe("6-5");
       expect(source.selfPuuid).toBe("anonymized-local-player-puuid");
     } finally {
