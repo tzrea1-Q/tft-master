@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { GameFileFormatError, ownSnapshot, parseEogStats, type OwnSnapshot } from "./eog.ts";
+import { GameFileFormatError, isPlaceholder, ownSnapshot, parseEogStats, type OwnSnapshot } from "./eog.ts";
 import { logOpenedLocal, parseLog, utcOffsetMinutes, type LogEvent } from "./log.ts";
 import { identifySelf } from "./self.ts";
 
@@ -51,7 +51,9 @@ export function loadRecording(dir: string, opts?: { selfPuuid?: string }): Recor
 
   const events: TimelineEvent[] = parseLog(logText);
   for (const { file, at } of snapshots) {
-    events.push({ kind: "board", at, file, snapshot: ownSnapshot(parseEogStats(read(`snapshots/${file}`)), self) });
+    const stats = parseEogStats(read(`snapshots/${file}`));
+    if (isPlaceholder(stats)) continue;
+    events.push({ kind: "board", at, file, snapshot: ownSnapshot(stats, self) });
   }
   events.sort((a, b) => a.at - b.at);
   return { utcOffsetMinutes: offset, selfPuuid: self, events };

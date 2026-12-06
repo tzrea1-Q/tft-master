@@ -1,5 +1,6 @@
 export {
   GameFileFormatError,
+  isPlaceholder,
   ownSnapshot,
   parseEogStats,
   type BoardPiece,

@@ -97,6 +97,17 @@ describe("Recorder", () => {
     expect(store.game(first!)).toMatchObject({ endedAt: 3, placement: 3 });
   });
 
+  it("keeps the placement when a write after the end has no standing", () => {
+    const session = new Session({ now: () => 0 });
+    const store = new GameRecordStore(":memory:");
+    const recorder = new Recorder({ session, store, source: "live" });
+    session.apply({ type: "phase", at: 1, phase: "draft" });
+    session.apply({ type: "gameEnd", at: 3 });
+    session.apply({ type: "fileBoard", at: 4, health: -5, standing: 6, board: [] });
+    session.apply({ type: "fileBoard", at: 5, health: -1, standing: -1, board: [] });
+    expect(store.game(recorder.currentGameId!)).toMatchObject({ placement: 6 });
+  });
+
   it("never lets a storage failure break the session", () => {
     const session = new Session({ now: () => 0 });
     const store = new GameRecordStore(":memory:");
