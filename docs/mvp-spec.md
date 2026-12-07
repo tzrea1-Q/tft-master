@@ -68,7 +68,7 @@
   4. 经济与升级规则；
   5. 散件合成，并决定给谁：受弈子定位约束。
 - **目标阵容**：由用户一键锁定；转型需要用户确认。
-- **动作合法性校验**：检查 LLM 的建议，例如装备槽已满、弈子不在场上或备战席、星级算错。发现问题时打回重写，或者加标注。
+- **动作合法性校验**：检查 LLM 的建议，例如装备槽已满、弈子不在场上或备战席、星级算错。发现问题时立即在建议旁标注，同时后台让模型重写一次，重写通过校验后替换原建议（用户 2026-12-05 决定）。「装备不适合定位」只标注、不触发重写，因为按配方判断定位会误伤法师带朔极之矛这类合理出装。
 - **商店概率与卡池张数**：每个赛季一份配置（`packages/data/config/s19.json`），人工维护，每个数值注明来源和状态（官方 / 第三方 / 假设）。S19 核实结果（2026-12-05）：传说级卡池 9 张、7→8 级经验 60 来自官方补丁说明；商店概率表、1–4 费卡池张数、其余经验值来自两家第三方表格互相印证（官方公告没有给表），其中 7 级概率有分歧；刷新花费、利息仍按假设。界面引用第三方或假设值时照样标注「按估算」，并在游戏内复核。
 - **不做**：站位计算、搜索式规划。
 
@@ -127,8 +127,8 @@
 | 桌面 | Electron + TypeScript（备选 Tauri 2） |
 | 截屏 | GDI 屏幕 DC BitBlt 截固定区域（备选 DXGI）；**不用 PrintWindow** |
 | OCR | PP-OCRv5 mobile 识别模型（ONNX）+ onnxruntime-node + 封闭词表纠错；Windows.Media.Ocr 作为对照 |
-| 存储 | SQLite（better-sqlite3，WAL）；数据缓存存为文件 |
-| LLM | 官方 `openai` SDK + 自定义 baseURL，流式输出 |
+| 存储 | SQLite（Node 内置 `node:sqlite`，WAL）；数据缓存存为文件。原定 better-sqlite3，S7 改用内置模块（用户 2026-12-05 决定）：Electron 45 自带的 Node 24 可以直接用，免去原生模块针对 Electron 重编译和 Windows 打包的麻烦 |
+| LLM | fetch 直连 OpenAI 兼容接口（自定义 baseURL），流式输出。原定官方 `openai` SDK，S6 改为直连：DeepSeek 的 `thinking` 开关和 `reasoning_content` 不在 SDK 类型里，而且直连可以注入 fetch 做测试 |
 | 攻略收录 | article2md（Node ≥20，MIT） |
 | 开发 / 打包 | 在 Mac 上用回放适配器开发；Windows 安装包由 GitHub Actions 打包 |
 

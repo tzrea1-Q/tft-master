@@ -1,11 +1,13 @@
-import { syncDatabase } from "@tft-master/data";
-import { app, BrowserWindow } from "electron";
+import { app, BrowserWindow, safeStorage } from "electron";
+import { homedir } from "node:os";
 import { join } from "node:path";
+import { parseArgs } from "./replay.ts";
+import { startServices, type Services } from "./services.ts";
 import { isSmokeTest, runSmokeTest } from "./smoke.ts";
 
 // Zero-touch boundary: this is an ordinary window. Never set alwaysOnTop or
 // overlay the game; the user switches to it by clicking, a hotkey, or a second screen.
-function createWindow(): BrowserWindow {
+function createWindow(url: string): BrowserWindow {
   const win = new BrowserWindow({
     width: 420,
     height: 760,
@@ -19,25 +21,46 @@ function createWindow(): BrowserWindow {
     },
   });
   win.once("ready-to-show", () => win.show());
-  void win.loadFile(join(__dirname, "renderer", "index.html"));
+  void win.loadURL(url);
   return win;
 }
 
-app.whenReady().then(() => {
-  const win = createWindow();
-  if (isSmokeTest(process.argv)) {
-    runSmokeTest(app, win);
-  } else {
-    void syncDatabase({ cacheDir: join(app.getPath("userData"), "data-cache") })
-      .then(({ db, source }) => console.info(`Database loaded from ${source} (${db.version.version})`))
-      .catch((error: unknown) => console.warn("Database unavailable", error));
-  }
+let services: Services | undefined;
+
+app.whenReady().then(async () => {
+  const smoke = isSmokeTest(process.argv);
+  const args = parseArgs(process.argv);
+  services = await startServices({
+    ...args,
+    staticDir: join(__dirname, "renderer"),
+    cacheDir: smoke ? null : join(app.getPath("userData"), "data-cache"),
+    settingsDir: app.getPath("userData"),
+    cipher: {
+      available: () => safeStorage.isEncryptionAvailable(),
+      encrypt: (plain) => safeStorage.encryptString(plain),
+      decrypt: (data) => safeStorage.decryptString(data),
+    },
+    // Developers may keep the key in the env file instead; packaged builds ask in the UI.
+    envFile: app.isPackaged ? null : join(homedir(), ".config", "tft-master", "llm.env"),
+    recordPath: smoke ? null : join(app.getPath("userData"), "records.sqlite"),
+    // The client writes its game files under %LOCALAPPDATA%\TFT\Saved\Logs (issue 15).
+    liveDir:
+      args.liveDir ??
+      (process.platform === "win32" && process.env.LOCALAPPDATA && !smoke
+        ? join(process.env.LOCALAPPDATA, "TFT", "Saved", "Logs")
+        : null),
+  });
+  const url = services.server.localUrl;
+  const win = createWindow(url);
+  if (smoke) runSmokeTest(app, win);
 
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (BrowserWindow.getAllWindows().length === 0) createWindow(url);
   });
 });
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
+
+app.on("will-quit", () => void services?.stop());

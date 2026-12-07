@@ -6,7 +6,7 @@ export class DataFormatError extends Error {
 
 type Row = Record<string, unknown>;
 
-function object(value: unknown, field: string): Row {
+export function object(value: unknown, field: string): Row {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new DataFormatError(`${field}: expected an object`);
   }
@@ -32,6 +32,10 @@ function str(row: Row, field: string): string {
 
 function ids(value: string): string[] {
   return value.split(",").map((id) => id.trim()).filter(Boolean);
+}
+
+export function normalizeUnitId(id: string): string {
+  return id.replace(/^DA_19_(\w+)$/, (_match, name: string) => `DA_${name}19`);
 }
 
 interface TencentFile {
@@ -102,9 +106,10 @@ export function normalize(raw: RawDatabase): GameDatabase {
       if (!traitIds.has(id)) throw new DataFormatError(`Unknown trait id: ${id}`);
     }
     return {
-      id: str(row, "hero_EN_name").replace(/^DA_19_(\w+)$/, (_match, name: string) => `DA_${name}19`),
+      id: normalizeUnitId(str(row, "hero_EN_name")),
       chessId: str(row, "chessId"),
       name: str(row, "displayName"),
+      image: typeof row.name === "string" ? row.name : "",
       cost,
       inShop: Number.isInteger(cost) && cost >= 1 && cost <= 5,
       traitIds: unitTraits,

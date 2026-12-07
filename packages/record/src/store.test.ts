@@ -1,0 +1,77 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { StateView } from "@tft-master/core";
+import { describe, expect, it } from "vitest";
+import { GameRecordStore } from "./store.ts";
+import type { Frame } from "./types.ts";
+
+const view = (label: string, units: string[]): StateView => ({
+  health: 90, standing: 2, round: { index: 1, label, phase: "planning" }, gold: null, level: null,
+  board: { units: units.map((unitId) => ({ unitId, star: 1, items: [] })), source: "file", round: 1, current: true },
+  bench: [],
+});
+const frame = (gameId: number, roundIndex: number, label: string, extra: Partial<Frame> = {}): Frame => ({
+  gameId, roundIndex, label, at: roundIndex * 1000, state: view(label, ["DA_Bee99"]),
+  advice: { matches: [], traits: [], targetUnitIds: [] }, raw: null, coach: [], ...extra,
+});
+
+describe("GameRecordStore", () => {
+  it("returns any frame of a game by round label or index", () => {
+    const store = new GameRecordStore(":memory:");
+    const id = store.startGame({ source: "replay", startedAt: 1, dataVersion: "16.23" });
+    store.saveFrame(frame(id, 1, "1-2"));
+    store.saveFrame(frame(id, 2, "1-3", { raw: "{\"x\":1}" }));
+    expect(store.frame(id, "1-3")).toMatchObject({ roundIndex: 2, label: "1-3", raw: "{\"x\":1}" });
+    expect(store.frame(id, 1)?.state.round?.label).toBe("1-2");
+    expect(store.frame(id, "9-9")).toBeNull();
+    expect(store.frames(id).map((f) => f.label)).toEqual(["1-2", "1-3"]);
+  });
+
+  it("updates a frame in place, keeping the raw snapshot when none is given", () => {
+    const store = new GameRecordStore(":memory:");
+    const id = store.startGame({ source: "live", startedAt: 1 });
+    store.saveFrame(frame(id, 1, "2-1", { raw: "snapshot" }));
+    const coach = [{ id: 1, question: "q", status: "done", directive: "d", reasons: ["r"], expand: null, problems: [], rewritten: false, error: null }];
+    store.saveFrame(frame(id, 1, "2-1", { state: view("2-1", ["DA_Ant99"]), coach }));
+    const f = store.frame(id, "2-1")!;
+    expect(f.raw).toBe("snapshot");
+    expect(f.state.board?.units.map((u) => u.unitId)).toEqual(["DA_Ant99"]);
+    expect(f.coach).toEqual(coach);
+    expect(store.frames(id)).toHaveLength(1);
+  });
+
+  it("keeps games apart and records events and the result", () => {
+    const store = new GameRecordStore(":memory:");
+    const a = store.startGame({ source: "live", startedAt: 1 });
+    const b = store.startGame({ source: "live", startedAt: 2 });
+    store.addEvent({ gameId: a, at: 5, roundIndex: 1, kind: "purchase", data: { unitId: "DA_Bee99" } });
+    store.updateGame(a, { endedAt: 9, placement: 3, lastLabel: "5-1" });
+    expect(store.events(a)).toEqual([{ gameId: a, at: 5, roundIndex: 1, kind: "purchase", data: { unitId: "DA_Bee99" } }]);
+    expect(store.events(b)).toEqual([]);
+    expect(store.games().map((g) => g.id)).toEqual([b, a]);
+    expect(store.game(a)).toMatchObject({ endedAt: 9, placement: 3, lastLabel: "5-1", source: "live" });
+    store.deleteGame(a);
+    expect(store.frames(a)).toEqual([]);
+    expect(store.events(a)).toEqual([]);
+  });
+
+  it("persists to a file with WAL", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tftm-record-"));
+    try {
+      const path = join(dir, "records.sqlite");
+      const first = new GameRecordStore(path);
+      const id = first.transaction(() => {
+        const g = first.startGame({ source: "live", startedAt: 1 });
+        first.saveFrame(frame(g, 1, "1-2"));
+        return g;
+      });
+      first.close();
+      const again = new GameRecordStore(path);
+      expect(again.frame(id, "1-2")?.label).toBe("1-2");
+      again.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
