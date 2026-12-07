@@ -188,7 +188,7 @@
 
 ## 9. 开工清单
 
-- [ ] Windows 实机验证（[19](../.scratch/tft-agent/issues/19-windows-tech-validation.md)，用户在打游戏时跑 `tft-validate.ps1`），**M2 之前完成**。
+- [x] Windows 实机验证（[19](../.scratch/tft-agent/issues/19-windows-tech-validation.md)，2026-12-07 完成，共 10 局）。
 - [x] 核实 S19 的商店概率与卡池张数（M1，S2 完成；7 级概率和刷新/利息待游戏内复核）。
 - [x] 补齐解锁条件数据：32 个可解锁弈子的条件人工维护在 S19 配置里（第三方来源，扎克、薇恩、派克、阿利斯塔有官方阵容说明印证），运行时另从官方阵容说明摘录（M1，S2 完成）。
 - [ ] article2md 增加 `published` 字段，以及掌盟图文页适配器（M2，见 [20](../.scratch/tft-agent/issues/20-strategy-sources-freshness.md)）。
