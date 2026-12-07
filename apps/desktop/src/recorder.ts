@@ -14,8 +14,8 @@ export interface RecorderOptions {
   log?: (line: string) => void;
 }
 
-/** Log and manual events worth keeping; board snapshots live in the frames. */
-const EVENT_KINDS = new Set<StateEvent["type"]>(["phaseEnd", "purchase", "starUp", "gameEnd", "manual"]);
+/** Log, screen and manual events worth keeping; board snapshots live in the frames. */
+const EVENT_KINDS = new Set<StateEvent["type"]>(["phaseEnd", "purchase", "starUp", "gameEnd", "manual", "screen"]);
 
 function entry(c: CoachView): CoachEntry {
   return {
@@ -91,6 +91,8 @@ export class Recorder {
 
   private onEvent(event: StateEvent): void {
     const { store } = this.opts;
+    // What is on the screen neither starts a game nor belongs to one that is over.
+    if (event.type === "screen" && (this.gameId === null || this.ended)) return;
     const newGame = event.type === "phaseEnd" && event.phase === "draft" && this.ended;
     if (this.gameId === null || newGame) {
       this.gameId = store.startGame({

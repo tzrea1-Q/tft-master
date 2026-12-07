@@ -43,8 +43,26 @@ export type StateEvent =
   | { type: "fileBoard"; at: number; health: number; standing: number; board: Piece[] }
   | { type: "purchase"; at: number; unitId: string }
   | { type: "starUp"; at: number; unitId: string; star: number }
-  | { type: "screen"; at: number; gold?: number; level?: number }
+  | ({ type: "screen"; at: number } & ScreenReading)
   | { type: "manual"; at: number; action: ManualAction };
+
+/** A shop slot: a unit, sold out, or something else on offer. */
+export type ShopSlot = { kind: "unit"; unitId: string } | { kind: "empty" } | { kind: "other" };
+
+export interface Xp {
+  have: number;
+  need: number;
+}
+
+/** What screen recognition read off the game's HUD. */
+export interface ScreenReading {
+  /** Round shown, e.g. "3-2"; null or absent when it could not be read. */
+  stage?: string | null;
+  gold?: number;
+  level?: number;
+  xp?: Xp | null;
+  shop?: ShopSlot[];
+}
 
 /** Screen-recognition readings older than this are not used (issue 21). */
 export const SCREEN_READING_TTL_MS = 5000;
@@ -85,7 +103,8 @@ export interface GameState {
   standing: number | null;
   /** Manual values hold for the planning round they were entered in. */
   manual: Partial<Record<Stat, { value: number; round: number }>>;
-  screen: Partial<Record<Stat, { value: number; at: number }>>;
+  /** The latest reading since planning began. */
+  screen: (ScreenReading & { at: number }) | null;
 }
 
 export interface StateView {
@@ -94,6 +113,10 @@ export interface StateView {
   round: { index: number; label: string | null; phase: Phase; phaseAt: number } | null;
   gold: Resolved<number> | null;
   level: Resolved<number> | null;
+  /** XP towards the next level, from the screen. */
+  xp: Xp | null;
+  /** The five shop slots, from the screen; null when they cannot be seen. */
+  shop: ShopSlot[] | null;
   /** `current` is false when a planning phase went by without a fresh board. */
   board: (Board & { current: boolean }) | null;
   bench: BenchUnit[];
@@ -113,7 +136,7 @@ export function initialState(): GameState {
     health: null,
     standing: null,
     manual: {},
-    screen: {},
+    screen: null,
   };
 }
 
@@ -241,6 +264,8 @@ function endPhase(state: GameState, ended: Phase, at: number): GameState {
     phase,
     phaseAt: at,
     label,
+    // Planning opens with income, XP and a new shop.
+    screen: phase === "planning" ? null : state.screen,
     // A planning phase whose start was missed counts when it ends.
     round: phase === "planning" || (phase === "combat" && state.phase !== "planning") ? state.round + 1 : state.round,
   });
@@ -334,28 +359,32 @@ function apply(state: GameState, event: StateEvent): GameState {
     case "starUp":
       return starUp(state, event.unitId, event.star);
     case "screen": {
-      const screen = { ...state.screen };
-      if (event.gold !== undefined) screen.gold = { value: event.gold, at: event.at };
-      if (event.level !== undefined) screen.level = { value: event.level, at: event.at };
-      return { ...state, screen };
+      const { label } = state;
+      // Between rounds the log and the screen are out of step for a moment.
+      if (event.stage && label && event.stage !== `${label.stage}-${label.step}`) return state;
+      return { ...state, screen: event };
     }
     case "manual":
       return manual(state, event.action);
   }
 }
 
+const onScreen = (state: GameState, now: number) =>
+  state.screen && now - state.screen.at <= SCREEN_READING_TTL_MS ? state.screen : null;
+
 // Same planning round: manual outranks the screen. A new round voids manual values.
 function resolve(state: GameState, stat: Stat, now: number): Resolved<number> | null {
   const manual = state.manual[stat];
   if (manual && manual.round === state.round) return { value: manual.value, source: "manual" };
-  const screen = state.screen[stat];
-  if (screen && now - screen.at <= SCREEN_READING_TTL_MS) return { value: screen.value, source: "screen" };
-  return null;
+  const value = onScreen(state, now)?.[stat];
+  return value === undefined ? null : { value, source: "screen" };
 }
 
 export function view(state: GameState, now: number): StateView {
   // While planning, the board the last combat was fought with is the latest there is.
   const latest = state.phase === "planning" ? state.round - 1 : state.round;
+  const level = resolve(state, "level", now);
+  const screen = onScreen(state, now);
   const board = state.board && { ...state.board, current: state.board.round >= latest };
   return {
     round: state.phase && {
@@ -369,6 +398,8 @@ export function view(state: GameState, now: number): StateView {
     board,
     bench: state.bench,
     gold: resolve(state, "gold", now),
-    level: resolve(state, "level", now),
+    level,
+    xp: level?.source === "screen" ? (screen?.xp ?? null) : null,
+    shop: screen?.shop ?? null,
   };
 }

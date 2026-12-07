@@ -18,7 +18,8 @@ export function buildCatalog(db: GameDatabase | null): Catalog {
   const seen = new Set<string>();
   const units: CatalogUnit[] = [];
   for (const u of db.units) {
-    if (!u.inShop || seen.has(u.id)) continue;
+    // The shop also sells the legends of cost 7; what costs nothing is summoned.
+    if (u.cost < 1 || seen.has(u.id)) continue;
     seen.add(u.id);
     units.push({
       id: u.id,

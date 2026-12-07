@@ -1,0 +1,100 @@
+import type { HudReading } from "@tft-master/vision";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import type { ServerMessage } from "@tft-master/core";
+import { Session } from "../session.ts";
+import type { FromScreen, Look, ToScreen } from "./messages.ts";
+import { ScreenWatch, type ScreenProcess } from "./watch.ts";
+import { isGame } from "./win32.ts";
+
+const hud: HudReading = { stage: "1-2", level: 4, xp: { have: 2, need: 10 }, gold: 20, shop: [{ kind: "unit", unitId: "DA_Ahri19" }] };
+
+function setup(dir = mkdtempSync(join(tmpdir(), "tftm-screen-"))) {
+  let now = 1000;
+  const session = new Session({ now: () => now });
+  session.apply({ type: "phaseEnd", at: 0, phase: "draft" }); // into 1-2
+  const processes: { sent: ToScreen[]; killed: boolean; emit: (m: FromScreen) => void; exit: (code: number) => void }[] = [];
+  const start = (): ScreenProcess => {
+    const p: (typeof processes)[number] = { sent: [], killed: false, emit: () => {}, exit: () => {} };
+    processes.push(p);
+    return {
+      send: (m) => void p.sent.push(m),
+      onMessage: (l) => void (p.emit = l),
+      onExit: (l) => void (p.exit = l),
+      kill: () => {
+        p.killed = true;
+        p.exit(0);
+      },
+    };
+  };
+  const messages: ServerMessage[] = [];
+  session.subscribe((m) => messages.push(m), { local: true });
+  const watch = new ScreenWatch({ session, start, settingsDir: dir });
+  watch.setVocabulary({ units: new Map([["阿狸", "DA_Ahri19"]]), xpToNextLevel: { 4: 10 } });
+  return {
+    dir, session, watch, processes, messages,
+    look: (kind: Look["kind"], at: number) => {
+      now = at;
+      processes.at(-1)!.emit({ type: "look", look: kind === "hud" ? { kind, at, hud } : { kind, at } });
+    },
+    at: (t: number) => void (now = t),
+    status: () => messages.findLast((m) => m.type === "screen")?.screen,
+    states: () => messages.filter((m) => m.type === "state").length,
+  };
+}
+
+describe("ScreenWatch", () => {
+  it("puts what is on the screen into the session, and tells the pages only about changes", () => {
+    const t = setup();
+    expect(t.processes[0]!.sent.map((m) => m.type)).toEqual(["vocabulary", "look"]);
+    const before = t.states();
+    t.look("hud", 2000);
+    t.look("hud", 3500);
+    t.look("hud", 5000);
+    expect(t.states()).toBe(before + 1);
+    expect(t.session.view()).toMatchObject({ gold: { value: 20, source: "screen" }, xp: { have: 2, need: 10 }, shop: hud.shop });
+    expect(t.status()).toEqual({ enabled: true, state: "reading", error: null, editable: true });
+  });
+
+  it("holds the reading while the player is in another window, until the phase is over", () => {
+    const t = setup();
+    t.look("hud", 2000);
+    for (let at = 3500; at <= 20_000; at += 1500) t.look("away", at);
+    expect(t.session.view().gold?.value).toBe(20);
+    expect(t.status()?.state).toBe("away");
+    t.session.apply({ type: "phaseEnd", at: 20_500, phase: "planning" });
+    t.look("away", 21_000);
+    t.look("away", 26_000);
+    expect(t.session.view().gold).toBeNull();
+  });
+
+  it("lets the reading expire when the game hides its bar", () => {
+    const t = setup();
+    t.look("hud", 2000);
+    for (let at = 3500; at <= 9000; at += 1500) t.look("noHud", at);
+    expect(t.session.view()).toMatchObject({ gold: null, shop: null });
+  });
+
+  it("stops for good when turned off, and starts again when turned on", () => {
+    const t = setup();
+    t.watch.setEnabled(false);
+    expect(t.processes[0]!.killed).toBe(true);
+    expect(t.status()).toMatchObject({ enabled: false, state: "off", error: null });
+    const again = setup(t.dir);
+    expect(again.processes).toHaveLength(0);
+    again.watch.setEnabled(true);
+    expect(again.processes).toHaveLength(1);
+  });
+
+  it("reports a crash instead of failing with it", () => {
+    const t = setup();
+    t.processes[0]!.exit(5);
+    expect(t.status()).toMatchObject({ state: "error", error: "识别进程退出（5）" });
+  });
+});
+
+it("tells the game's processes from this app's own", () => {
+  expect(["TFT.exe", "TFTClient-Win64-Shipping.exe", "TFT Master.exe", "chrome.exe"].map(isGame)).toEqual([true, true, false, false]);
+});

@@ -41,8 +41,12 @@ interface Run {
   done: Promise<void>;
 }
 
-/** What the answer depends on. Not the health: it lags one combat behind anyway. */
-const gist = (s: SituationInput) => JSON.stringify([s.label, s.phase, s.board, s.bench, s.purchases.length, s.gold, s.level]);
+/**
+ * What the answer depends on. Not the health: it lags one combat behind anyway.
+ * Not the gold or level either: income changes them every round, as the prepared
+ * question says.
+ */
+const gist = (s: SituationInput) => JSON.stringify([s.label, s.phase, s.board, s.bench, s.purchases.length]);
 
 const localTime = (at: number) => new Date(at).toLocaleTimeString("zh-CN", { hour12: false });
 
@@ -83,7 +87,7 @@ export class Coach {
       return;
     }
     // Only the desktop window may change settings; a phone on the LAN cannot.
-    if (!ctx.local) return;
+    if (message.type !== "setLlm" || !ctx.local) return;
     const { baseUrl, model, thinking, autoAsk, apiKey } = message;
     try {
       this.opts.store.save({ baseUrl, model, thinking, autoAsk }, apiKey);
@@ -119,7 +123,10 @@ export class Coach {
 
     if (round.phase === "combat" && board.round === round.index && this.ahead?.round !== round.index) {
       const situation = this.situation(record, AUTO_QUESTION);
-      const next: SituationInput = { ...situation, label: nextPlanningLabel(round.label), phase: "planning", gold: null, level: null };
+      // The shop will be a new one.
+      const next: SituationInput = {
+        ...situation, label: nextPlanningLabel(round.label), phase: "planning", shop: null, beforeIncome: true,
+      };
       this.ahead?.run.controller.abort();
       const run = this.begin(next, record, this.opts.deadlines ?? AHEAD_DEADLINES);
       this.ahead = run && { round: round.index, gist: gist(next), run };
@@ -180,6 +187,8 @@ export class Coach {
       standing: view.standing,
       gold: view.gold,
       level: view.level,
+      xp: view.xp,
+      shop: view.shop,
       bench: view.bench,
       history: fileBoard ? record.boards.slice(0, -1) : record.boards,
       purchases: record.purchases,

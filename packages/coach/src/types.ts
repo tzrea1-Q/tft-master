@@ -2,7 +2,7 @@
 // knowledge + situation -> retrieval slice -> prompt -> streamed answer ->
 // parsed advice -> legality check against the engine.
 
-import type { Advice, BenchUnit, Phase, Piece, Problem, Resolved, Action } from "@tft-master/core";
+import type { Action, Advice, BenchUnit, Phase, Piece, Problem, Resolved, ShopSlot, Xp } from "@tft-master/core";
 
 /** The own board one planning phase ended with, from the game files. */
 export interface BoardRecord {
@@ -23,6 +23,12 @@ export interface SituationInput {
   standing: number | null;
   gold: Resolved<number> | null;
   level: Resolved<number> | null;
+  /** From the screen. */
+  xp?: Xp | null;
+  /** From the screen; null or absent when it cannot be seen. */
+  shop?: ShopSlot[] | null;
+  /** Gold, level and XP are from the combat before: the income at the start of planning is still to come. */
+  beforeIncome?: boolean;
   bench: BenchUnit[];
   /** Earlier planning phases, oldest first (the renderer keeps the last 8). */
   history: BoardRecord[];

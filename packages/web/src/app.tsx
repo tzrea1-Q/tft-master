@@ -3,7 +3,7 @@
 
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { uncertainTarget, type ClientMessage, type CoachView, type LlmSettingsView, type ManualAction,
-  type ServerMessage, type StateView } from "@tft-master/core";
+  type ScreenStatusView, type ServerMessage, type StateView } from "@tft-master/core";
 import { CoachPanel, Composer } from "./coach.tsx";
 import { LineupPage, LineupProgress } from "./lineup.tsx";
 import { PiecesPage } from "./pieces.tsx";
@@ -16,6 +16,7 @@ interface AppProps {
   connected: boolean;
   coach: CoachView | null;
   settings: LlmSettingsView | null;
+  screen: ScreenStatusView | null;
   send: (message: ClientMessage) => void;
   /** Room for own units, coach and lineups side by side. */
   wide?: boolean;
@@ -44,7 +45,7 @@ function StatusBar({ view, connected }: { view: StateView | undefined; connected
   </header>;
 }
 
-export function App({ hello, state, coach, settings, connected, send, wide = false }: AppProps) {
+export function App({ hello, state, coach, settings, screen, connected, send, wide = false }: AppProps) {
   const [page, setPage] = useState<Page>("match");
   const root = useRef<HTMLElement>(null);
   const view = state?.view;
@@ -81,7 +82,7 @@ export function App({ hello, state, coach, settings, connected, send, wide = fal
   const lineup = <div class="scroll"><LineupPage view={view} advice={advice} byId={byId} /></div>;
   const pieces = <div class="scroll"><PiecesPage view={view} catalog={catalog} byId={byId}
     targets={new Set(advice?.targetUnitIds)} disabled={!connected || !state} act={act} /></div>;
-  const config = <div class="scroll"><SettingsPage settings={settings} connected={connected} send={send}
+  const config = <div class="scroll"><SettingsPage settings={settings} screen={screen} connected={connected} send={send}
     secondScreenUrls={hello?.secondScreenUrls ?? []} version={catalog?.version ?? null} /></div>;
 
   const columns = wide && page !== "settings";

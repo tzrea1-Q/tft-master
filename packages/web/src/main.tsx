@@ -1,6 +1,6 @@
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ClientMessage, CoachView, LlmSettingsView, ServerMessage } from "@tft-master/core";
+import type { ClientMessage, CoachView, LlmSettingsView, ScreenStatusView, ServerMessage } from "@tft-master/core";
 import { App } from "./app.tsx";
 import "./styles.css";
 
@@ -9,6 +9,7 @@ function useServer() {
   const [state, setState] = useState<Extract<ServerMessage, { type: "state" }> | null>(null);
   const [coach, setCoach] = useState<CoachView | null>(null);
   const [settings, setSettings] = useState<LlmSettingsView | null>(null);
+  const [screen, setScreen] = useState<ScreenStatusView | null>(null);
   const [connected, setConnected] = useState(false);
   const socket = useRef<WebSocket | null>(null);
 
@@ -39,6 +40,7 @@ function useServer() {
         if (message?.type === "state") setState(message);
         if (message?.type === "coach") setCoach(message.coach);
         if (message?.type === "settings") setSettings(message.llm);
+        if (message?.type === "screen") setScreen(message.screen);
       };
       ws.onclose = () => {
         setConnected(false);
@@ -61,7 +63,7 @@ function useServer() {
   function send(message: ClientMessage) {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(message));
   }
-  return { hello, state, coach, settings, connected, send };
+  return { hello, state, coach, settings, screen, connected, send };
 }
 
 // Side by side: own units, coach and lineups. Below this width they are pages.

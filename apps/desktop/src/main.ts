@@ -1,7 +1,8 @@
-import { app, BrowserWindow, safeStorage } from "electron";
+import { app, BrowserWindow, safeStorage, utilityProcess } from "electron";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "./replay.ts";
+import type { ScreenProcess } from "./screen/watch.ts";
 import { startServices, type Services } from "./services.ts";
 import { isSmokeTest, runSmokeTest } from "./smoke.ts";
 
@@ -30,6 +31,16 @@ function createWindow(url: string): BrowserWindow {
   return win;
 }
 
+function startScreen(): ScreenProcess {
+  const child = utilityProcess.fork(join(__dirname, "screen.cjs"), [], { serviceName: "TFT Master screen" });
+  return {
+    send: (message) => child.postMessage(message),
+    onMessage: (listener) => void child.on("message", listener),
+    onExit: (listener) => void child.on("exit", listener),
+    kill: () => void child.kill(),
+  };
+}
+
 let services: Services | undefined;
 
 app.whenReady().then(async () => {
@@ -48,6 +59,7 @@ app.whenReady().then(async () => {
     // Developers may keep the key in the env file instead; packaged builds ask in the UI.
     envFile: app.isPackaged ? null : join(homedir(), ".config", "tft-master", "llm.env"),
     recordPath: smoke ? null : join(app.getPath("userData"), "records.sqlite"),
+    startScreen: process.platform === "win32" && !smoke ? startScreen : null,
     // The client writes its game files under %LOCALAPPDATA%\TFT\Saved\Logs (issue 15).
     liveDir:
       args.liveDir ??
@@ -57,7 +69,7 @@ app.whenReady().then(async () => {
   });
   const url = services.server.localUrl;
   const win = createWindow(url);
-  if (smoke) runSmokeTest(app, win);
+  if (smoke) runSmokeTest(app, win, startScreen());
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow(url);

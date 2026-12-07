@@ -16,6 +16,7 @@
   --c3: #4c94f0;
   --c4: #bd6cf0;
   --c5: #f2b632;
+  --c7: #ff7a59;
 }
 
 * { box-sizing: border-box; }
@@ -75,6 +76,7 @@ nav button:focus-visible { outline-offset: -3px; }
 .name.c3 { color: #79b3ff; }
 .name.c4 { color: #d39bff; }
 .name.c5 { color: #ffcf5c; }
+.name.c7 { color: #ff9a80; }
 .reasons { display: grid; gap: 9px; margin-top: 14px; }
 .reasons li { position: relative; padding-left: 14px; font-size: 13.5px; color: var(--soft); }
 .reasons li::before { content: ""; position: absolute; left: 0; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
@@ -114,12 +116,14 @@ nav button:focus-visible { outline-offset: -3px; }
 .portrait.c3 { --cost: var(--c3); }
 .portrait.c4 { --cost: var(--c4); }
 .portrait.c5 { --cost: var(--c5); }
+.portrait.c7 { --cost: var(--c7); }
 .portrait.missing .face { border-style: dashed; opacity: .4; }
 .portrait.maybe .face { border-style: dashed; }
 .units { display: flex; flex-wrap: wrap; gap: 5px; }
 .units.named { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 10px 4px; }
 .units.named li { display: grid; justify-items: center; gap: 3px; }
 .label { font-size: 11.5px; color: var(--soft); text-align: center; }
+.units.shop { grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; margin: 0; padding: 0; list-style: none; }
 .traits { display: grid; gap: 4px; font-size: 13px; }
 
 /* Own units */

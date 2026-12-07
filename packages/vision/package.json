@@ -1,0 +1,23 @@
+{
+  "name": "@tft-master/vision",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "description": "Reads gold, level, XP and the shop from pixels of the game's HUD (issue 19).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./hud": "./src/hud.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@tft-master/core": "workspace:*",
+    "@tft-master/data": "workspace:*",
+    "onnxruntime-web": "1.31.1"
+  },
+  "devDependencies": {
+    "jpeg-js": "^0.4.4"
+  }
+}

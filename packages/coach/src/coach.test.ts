@@ -42,6 +42,21 @@ it("renders the board, sources and item options", () => {
   expect(text).toContain("- **木剑** [DB-装备]：攻击 提高（合成：wood + iron）");
 });
 
+it("renders what is on the screen", () => {
+  const input = {
+    label: "2-1", phase: "planning", board: null, health: 100, standing: 1,
+    gold: { value: 34, source: "screen" }, level: { value: 6, source: "screen" }, xp: { have: 12, need: 36 },
+    shop: [{ kind: "unit", unitId: "a" }, { kind: "empty" }, { kind: "other" }],
+    bench: [], history: [], purchases: [], advice: { traits: [], matches: [], targetUnitIds: [] }, question: "买谁？",
+  } satisfies Parameters<typeof renderSituation>[0];
+  const text = renderSituation(input, db, { formatTime: () => "" });
+  expect(text).toContain("- 金币：34（屏幕识别）\n- 等级：6（屏幕识别，经验 12/36）");
+  expect(text).toMatch(/## 商店（屏幕识别）\n\n1\. 甲（\d 费，.*）\n2\. （空）\n3\. （不是弈子）\n\n## 对局过程/);
+  const ahead = renderSituation({ ...input, shop: null, beforeIncome: true }, db, { formatTime: () => "" });
+  expect(ahead).toContain("- 金币：34（屏幕识别，备战开始前，还会加上回合收入）");
+  expect(ahead).not.toContain("## 商店");
+});
+
 it("validates concrete actions once and ignores expansion and item descriptions", () => {
   const advice = parseAdvice("【指令】把木剑给甲，甲做木剑，卖掉乙，把乙放上场。\n【理由】乙带木剑，木剑有攻击力，甲差六张三星。\n【展开】卖甲");
   const result = checkAdvice(advice, { board: { units: [{ unitId: "a", star: 2, items: ["item", "item", "item"] }] }, bench: [] }, db);

@@ -10,6 +10,9 @@ export type {
   Piece,
   Resolved,
   RoundLabel,
+  ScreenReading,
+  ShopSlot,
   StateEvent,
   StateView,
+  Xp,
 } from "./state.ts";

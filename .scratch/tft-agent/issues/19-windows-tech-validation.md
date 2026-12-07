@@ -111,4 +111,4 @@ Blocked by: 17
 
 - ✅（S11，2026-12-07）**线 A，优先**：教练改在备战开始时提问（现在是进入战斗时）；随后按真实备战时长重定 S10 的 `DEADLINES`。
 - ✅（S11，2026-12-07）**线 A**：`lanAddress()` 排除虚拟网卡，或列出所有候选地址；校验器加「不能转移已穿戴的装备」。
-- **M2**：在 Windows 上实测 onnxruntime-node 的 OCR 耗时；热键可配置，并处理注册失败。
+- **M2**：在 Windows 上实测 OCR 耗时（S12 用的是 onnxruntime-web，不是 onnxruntime-node，原因见 mvp-spec 第 4 节）；热键可配置，并处理注册失败。

@@ -1,11 +1,11 @@
-import type { Piece, Resolved } from "@tft-master/core";
+import type { Piece, Resolved, ShopSlot } from "@tft-master/core";
 import { itemById, unitById, type GameDatabase } from "@tft-master/data";
 import type { SituationInput } from "./types.ts";
 
 const phases = { planning: "备战阶段", combat: "战斗阶段", draft: "选秀阶段" };
 const statuses = { confirmed: "已确认", inferred: "推断", unknown: "去向未知" };
-const stat = (value: Resolved<number> | null) =>
-  value ? `${value.value}（${value.source === "screen" ? "屏幕识别" : "手动录入"}）` : "未知";
+const stat = (value: Resolved<number> | null, ...notes: (string | false | null | undefined)[]) =>
+  value ? `${value.value}（${[value.source === "screen" ? "屏幕识别" : "手动录入", ...notes].filter(Boolean).join("，")}）` : "未知";
 const strip = (text: string) => text.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replaceAll("  ", " ").trim();
 
 export function renderSituation(input: SituationInput, db: GameDatabase, opts: { formatTime(at: number): string }): string {
@@ -13,6 +13,13 @@ export function renderSituation(input: SituationInput, db: GameDatabase, opts: {
   const label = input.label ?? "未知";
   const name = (id: string) => unitById(db, id)?.name ?? id;
   const item = (id: string) => itemById(db, id)?.name ?? id;
+  const traitNames = new Map(db.traits.map((t) => [t.id, t.name]));
+  const shopSlot = (slot: ShopSlot) => {
+    if (slot.kind !== "unit") return slot.kind === "empty" ? "（空）" : "（不是弈子）";
+    const unit = unitById(db, slot.unitId);
+    if (!unit) return slot.unitId;
+    return `${unit.name}（${unit.cost} 费，${unit.traitIds.map((id) => traitNames.get(id) ?? id).join("/")}）`;
+  };
   const boardText = (units: Piece[]) => units.map((unit) =>
     `${name(unit.unitId)}${unit.star}★${unit.items.length ? `[${unit.items.map(item).join("/")}]` : ""}`,
   ).join("、");
@@ -30,10 +37,11 @@ export function renderSituation(input: SituationInput, db: GameDatabase, opts: {
     // The game file is written before each combat, so while planning it lags one combat behind.
     `- 血量：${input.health ?? "未知"}；当前名次：${input.standing ?? "未知"}${
       input.phase === "planning" && input.health !== null ? "（上一场战斗前，现在可能更低）" : ""}`,
-    `- 金币：${stat(input.gold)}`,
-    `- 等级：${stat(input.level)}`,
+    `- 金币：${stat(input.gold, input.beforeIncome && "备战开始前，还会加上回合收入")}`,
+    `- 等级：${stat(input.level, input.xp && `经验 ${input.xp.have}/${input.xp.need}`)}`,
     `- 备战席：${input.bench.map((unit) => `${name(unit.unitId)}${unit.star}★（${statuses[unit.status]}）`).join("、") || "未知（用户未录入）"}`,
     "- 对手信息：对局中不使用", "",
+    ...(input.shop ? ["## 商店（屏幕识别）", "", ...input.shop.map((slot, i) => `${i + 1}. ${shopSlot(slot)}`), ""] : []),
     "## 对局过程（对局记录）", "", "每次进入战斗时的场上弈子：",
     ...input.history.slice(-8).map((record) =>
       `- ${opts.formatTime(record.at)}（血量 ${record.health}）：${boardText(record.board)}`),
