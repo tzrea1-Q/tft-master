@@ -22,10 +22,19 @@ export interface CatalogUnit {
   en: string;
 }
 
+/** An item as the page shows it on a unit. */
+export interface CatalogItem {
+  id: string;
+  name: string;
+  /** Icon URL on Tencent's CDN, loaded by the page at runtime; null if unknown. */
+  image: string | null;
+}
+
 export interface Catalog {
   /** Data version, e.g. "16.23"; null while no database is loaded. */
   version: string | null;
   units: CatalogUnit[];
+  items: CatalogItem[];
 }
 
 /** Deterministic engine output for the current board (S4). The LLM coach comes in S6. */
@@ -101,6 +110,9 @@ export type ClientMessage =
     };
 
 export const MAX_QUESTION_CHARS = 200;
+
+/** What the coach is asked automatically at each planning phase. */
+export const AUTO_QUESTION = "接下来怎么打？";
 
 const MAX_BOARD = 20;
 const isId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_]{1,64}$/.test(v);

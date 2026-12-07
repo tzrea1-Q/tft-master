@@ -18,7 +18,7 @@ const db: GameDatabase = {
     unit("DA_Summon19", "召唤物", 8, []),
   ],
   traits: [{ id: "DA_A", tencentId: "1", name: "甲", kind: "origin", description: "", levels: [{ count: 2, text: "" }] }],
-  items: [],
+  items: [{ id: "DA_Edge", tencentId: "1", name: "无尽之刃", image: "da_edge.png", type: "2", description: "", recipe: [] }],
   augments: [],
 };
 const lineups = [{ id: "7", name: "测试阵容", units: [
@@ -37,6 +37,9 @@ describe("buildCatalog", () => {
       initials: "al", pinyin: "ali", en: "ahri",
     });
     expect(catalog.units[0]?.image).toBeNull();
+    expect(catalog.items).toEqual([
+      { id: "DA_Edge", name: "无尽之刃", image: "https://game.gtimg.cn/images/lol/act/img/tft/equip/da_edge.png" },
+    ]);
   });
 });
 

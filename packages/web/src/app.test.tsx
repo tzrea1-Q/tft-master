@@ -1,26 +1,41 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/preact";
 import { afterEach, expect, test, vi } from "vitest";
-import type { BenchUnit, ClientMessage, CoachView, LlmSettingsView, Piece, ServerMessage } from "@tft-master/core";
+import { AUTO_QUESTION, type BenchUnit, type ClientMessage, type CoachView, type LlmSettingsView, type Piece,
+  type ServerMessage } from "@tft-master/core";
 import { App } from "./app.tsx";
 
 afterEach(cleanup);
 
-const ahri = { id: "DA_Ahri19", name: "阿狸", initials: "al", pinyin: "ali", en: "ahri", cost: 1, traits: ["法师"], image: null };
-const garen = { id: "Garen", name: "盖伦", initials: "gl", pinyin: "gailun", en: "garen", cost: 2, traits: ["斗士"], image: null };
-const hello: Extract<ServerMessage, { type: "hello" }> = { type: "hello", catalog: { version: "16.23", units: [ahri, garen] }, secondScreenUrl: null };
-const equipped = { unitId: garen.id, star: 1, items: ["Sword"] };
+const ahri = { id: "DA_Ahri19", name: "阿狸", initials: "al", pinyin: "ali", en: "ahri", cost: 4, traits: ["法师"], image: null };
+const garen = { id: "DA_Garen19", name: "盖伦", initials: "gl", pinyin: "gailun", en: "garen", cost: 2, traits: ["斗士"], image: null };
+const sword = { id: "DA_Sword", name: "长剑", image: "https://example.test/sword.png" };
+const hello: Extract<ServerMessage, { type: "hello" }> = {
+  type: "hello", catalog: { version: "16.23", units: [ahri, garen], items: [sword] }, secondScreenUrl: null,
+};
+const equipped = { unitId: garen.id, star: 1, items: [sword.id] };
 const fox = { unitId: ahri.id, star: 1, items: [] };
+const lineup = { lineupId: "1", name: "【狐狸阵】4法师", ratio: 0.5, have: [garen.id], missing: [ahri.id] };
+const settings: LlmSettingsView = {
+  configured: true, editable: true, baseUrl: "https://example.test", model: "example",
+  thinking: true, autoAsk: true, keySource: "stored",
+};
+const coach: CoachView = {
+  id: 1, label: "2-1", question: AUTO_QUESTION, status: "thinking", text: "",
+  directive: null, reasons: [], expand: null, problems: [], rewritten: false,
+  error: null, firstTokenSeconds: null, totalSeconds: null,
+};
 
-function state(label = "2-1", units: Piece[] = [equipped], bench: BenchUnit[] = []): Extract<ServerMessage, { type: "state" }> {
+type State = Extract<ServerMessage, { type: "state" }>;
+function state(label = "2-1", units: Piece[] = [equipped], bench: BenchUnit[] = [], matches = [lineup]): State {
   return {
     type: "state",
     view: {
       round: { label, index: 1, phase: "planning" },
-      health: 95, standing: null, gold: null, level: null,
+      health: 95, standing: 3, gold: null, level: null,
       board: { units, current: true, round: 1, source: "file" }, bench,
     },
-    advice: { matches: [], traits: [], targetUnitIds: [] },
+    advice: { matches, traits: [], targetUnitIds: [] },
   };
 }
 
@@ -28,168 +43,126 @@ const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("butto
 const benchUnit = (key: string, status: BenchUnit["status"], unitId = ahri.id): BenchUnit =>
   ({ key, status, unitId, star: 1 });
 
-function setup(snapshot: ReturnType<typeof state> | null = state()) {
+function setup(props: Partial<Parameters<typeof App>[0]> = {}) {
   const send = vi.fn<(message: ClientMessage) => void>();
-  const props = { hello, coach: null, settings: null, connected: true, send };
-  return { send, props, ...render(<App {...props} state={snapshot} />) };
+  const all = { hello, state: state(), coach: null, settings, connected: true, send, ...props };
+  const result = render(<App {...all} />);
+  return { ...result, send, update: (next: Partial<typeof all>) => result.rerender(<App {...all} {...next} />) };
 }
 
-test("updates the round and board when the replay advances", () => {
-  const { props, rerender } = setup();
+// --- The match page is for reading ---
+
+test("opens on the directive, its reasons and the lineup progress, with entry and settings elsewhere", () => {
+  setup({ coach: { ...coach, status: "done", directive: "上阿狸", reasons: ["- 伤害够 [攻略#1]", "2. 只有3% [假设]"] } });
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("上阿狸");
+  expect(screen.getAllByRole("listitem").slice(0, 2).map((li) => li.textContent)).toEqual(["伤害够 攻略", "只有3% 按估算"]);
+  expect(screen.getByText("狐狸阵")).toBeTruthy();
+  expect(screen.getByText("1 / 2，还缺 1 个")).toBeTruthy();
+  expect(screen.getByLabelText("阿狸，还缺")).toBeTruthy();
+  expect(screen.queryByText(/补录/)).toBeNull();
+  expect(screen.queryByLabelText("API Key")).toBeNull();
+});
+
+test("colors unit names in the directive by cost", () => {
+  setup({ coach: { ...coach, status: "done", directive: "上阿狸" } });
+  expect(within(screen.getByRole("heading", { level: 1 })).getByText("阿狸").className).toBe("name c4");
+});
+
+test("updates the round and board when the game advances", () => {
+  const { update } = setup();
+  click("棋子");
   expect(screen.getByText("2-1")).toBeTruthy();
   expect(screen.getByText("盖伦")).toBeTruthy();
-  rerender(<App {...props} state={state("2-2", [fox])} />);
+  update({ state: state("2-2", [fox]) });
   expect(screen.getByText("2-2")).toBeTruthy();
-  expect(screen.queryByText("2-1")).toBeNull();
   expect(screen.queryByText("盖伦")).toBeNull();
   expect(screen.getByText("阿狸")).toBeTruthy();
 });
 
-test("confirms three purchase hints in one tap and routes individual decisions by key", () => {
-  const { send, container } = setup(state("2-1", [], ["b1", "b2", "b3"].map((key) => benchUnit(key, "inferred"))));
-  const rows = container.querySelectorAll<HTMLElement>(".pend");
-  expect(rows).toHaveLength(3);
-  click("全部 ✓");
-  expect(send.mock.calls).toEqual([[{ type: "manual", action: { kind: "confirmAll" } }]]);
-  fireEvent.click(within(rows[1]!).getByRole("button", { name: "✓" }));
-  fireEvent.click(within(rows[2]!).getByRole("button", { name: "✗" }));
-  expect(send.mock.calls.slice(1)).toEqual([[{ type: "manual", action: { kind: "confirm", key: "b2" } }], [{ type: "manual", action: { kind: "remove", key: "b3" } }]]);
+test("shows the placement only once players have fought", () => {
+  const { update } = setup();
+  expect(screen.queryByText("第 3 名")).toBeNull();
+  update({ state: state("2-2") });
+  expect(screen.getByText("第 3 名")).toBeTruthy();
 });
 
-test("adds a two-star bench unit with two clicks, typing and Enter and retains input focus", () => {
-  const { send, container } = setup();
-  const clicks = vi.fn();
-  container.addEventListener("click", clicks);
-  click("＋ 录入备战席");
-  const input = screen.getByRole<HTMLInputElement>("textbox", { name: "搜索英雄" });
-  expect(document.activeElement).toBe(input);
-  // A real click moves focus to the button; the search box must get it back.
-  screen.getByText("2★").focus();
-  click("2★");
-  expect(document.activeElement).toBe(input);
-  fireEvent.input(input, { target: { value: "al" } });
-  expect(send).not.toHaveBeenCalled();
-  fireEvent.keyDown(input, { key: "Enter" });
-  expect(clicks).toHaveBeenCalledTimes(2);
-  expect(send.mock.calls).toEqual([[{ type: "manual", action: { kind: "addBench", unitId: ahri.id, star: 2 } }]]);
-  expect(input.value).toBe("");
-  expect(document.activeElement).toBe(input);
-  fireEvent.keyDown(input, { key: "Escape" });
-  expect(screen.queryByRole("textbox", { name: "搜索英雄" })).toBeNull();
+test("says it is connecting instead of showing stale vitals", () => {
+  setup({ connected: false });
+  expect(screen.getByText("正在连接…")).toBeTruthy();
+  expect(screen.queryByText("95 血")).toBeNull();
 });
 
-test("appends a drawer pick to the current board", () => {
-  const { send } = setup();
-  click("＋ 录入场上");
-  click("2★");
-  const input = screen.getByRole("textbox", { name: "搜索英雄" });
-  fireEvent.input(input, { target: { value: "al" } });
-  fireEvent.keyDown(input, { key: "Enter" });
-  expect(send.mock.calls).toEqual([[{ type: "manual", action: { kind: "setBoard", units: [equipped, { ...fox, star: 2 }] } }]]);
+test("waits for a game without asking anything of the player", () => {
+  const { update } = setup({ state: { ...state(), view: { ...state().view, round: null, board: null }, advice: { matches: [], traits: [], targetUnitIds: [] } } });
+  expect(screen.getByText("等待对局")).toBeTruthy();
+  update({ state: state() });
+  expect(screen.getByText("等待教练")).toBeTruthy();
 });
 
-test("removes a sold bench unit in one tap and confirms an unknown unit", () => {
-  const { send } = setup(state("2-1", [], [benchUnit("b1", "confirmed"), benchUnit("b2", "unknown", garen.id)]));
-  click("移除 阿狸");
-  expect(send.mock.calls).toEqual([[{ type: "manual", action: { kind: "remove", key: "b1" } }]]);
-  expect(screen.getByText("去向未知")).toBeTruthy();
-  click("确认 盖伦");
+// --- At most one question about the bench ---
+
+test("asks about one uncertain unit the lineup needs, not about every purchase", () => {
+  const bench = [benchUnit("b1", "inferred"), benchUnit("b2", "unknown"), benchUnit("b3", "inferred", garen.id)];
+  const { send, update } = setup({ state: state("2-1", [equipped], bench) });
+  expect(screen.getAllByText(/还在吗/)).toHaveLength(1);
+  expect(screen.getByText("买过的阿狸还在吗？")).toBeTruthy();
+  click("还在");
   expect(send).toHaveBeenLastCalledWith({ type: "manual", action: { kind: "confirm", key: "b2" } });
+  click("卖了");
+  expect(send).toHaveBeenLastCalledWith({ type: "manual", action: { kind: "remove", key: "b2" } });
+  update({ state: state("2-1", [equipped], [benchUnit("b3", "inferred", garen.id)]) });
+  expect(screen.queryByText(/还在吗/)).toBeNull();
 });
 
-test("edits bench and board stars and preserves board items", () => {
-  const { send } = setup(state("2-1", [equipped, { ...fox, unitId: "Other" }], [benchUnit("b1", "confirmed")]));
-  click(/^阿狸/);
-  click("3★");
-  expect(send).toHaveBeenLastCalledWith({ type: "manual", action: { kind: "setStar", key: "b1", star: 3 } });
-  click(/^盖伦/);
-  click("2★");
-  expect(send).toHaveBeenLastCalledWith({
-    type: "manual", action: { kind: "setBoard", units: [{ ...equipped, star: 2 }, { ...fox, unitId: "Other" }] },
-  });
-});
-
-test("sets data-ready after rendering the first state", () => {
-  const mount = document.createElement("div");
-  mount.id = "app";
-  document.body.append(mount);
-  try {
-    const props = { hello, coach: null, settings: null, connected: true, send: vi.fn() };
-    const { rerender } = render(<App {...props} state={null} />, { container: mount });
-    expect(mount.dataset.ready).toBeUndefined();
-    rerender(<App {...props} state={state()} />);
-    expect(mount.dataset.ready).toBe("true");
-    expect(screen.getByText("2-1")).toBeTruthy();
-  } finally {
-    cleanup();
-    mount.remove();
-  }
-});
-
-const settings: LlmSettingsView = {
-  configured: true, editable: true, baseUrl: "https://example.test", model: "example",
-  thinking: true, autoAsk: true, keySource: "stored",
-};
-const coach: CoachView = {
-  id: 1, label: "4-2", question: "接下来怎么打？", status: "thinking", text: "",
-  directive: null, reasons: [], expand: null, problems: [], rewritten: false,
-  error: null, firstTokenSeconds: null, totalSeconds: null,
-};
+// --- Coach states ---
 
 test("shows the thinking counter and streams raw text until the directive is parsed", () => {
-  const { props, rerender } = setup();
-  rerender(<App {...props} state={state()} settings={settings} coach={coach} />);
+  const { update } = setup({ coach });
   expect(screen.getByText("教练思考中… 0 秒")).toBeTruthy();
-  expect(screen.getByText("问（4-2）：接下来怎么打？")).toBeTruthy();
-  rerender(<App {...props} state={state()} settings={settings}
-    coach={{ ...coach, status: "streaming", text: "暂存金币\n补充内容" }} />);
+  update({ coach: { ...coach, status: "streaming", text: "暂存金币\n补充内容" } });
   expect(screen.getByText("暂存金币")).toBeTruthy();
   expect(screen.queryByText("补充内容")).toBeNull();
 });
 
-test.each(["streaming", "done"] as const)("shows the %s directive and folds coach details", (status) => {
-  const answer: CoachView = {
-    ...coach, status, directive: "暂存金币", reasons: ["保留利息"], expand: "等下一轮刷新",
-    firstTokenSeconds: 1, totalSeconds: 2.5,
+test("labels a follow-up and advice from an earlier round", () => {
+  const { update } = setup({ coach: { ...coach, status: "done", directive: "存钱" } });
+  expect(screen.queryByText(/的建议/)).toBeNull();
+  update({ state: state("2-2"), coach: { ...coach, status: "done", directive: "存钱", question: "升级吗？" } });
+  expect(screen.getByText("2-1 的建议，你问：升级吗？")).toBeTruthy();
+});
+
+test("keeps the long explanation folded and shows engine problems", () => {
+  const { container } = setup({ coach: {
+    ...coach, status: "done", directive: "存钱", expand: "等下一轮刷新", firstTokenSeconds: 1, totalSeconds: 2.5,
     problems: [{ code: "example", message: "金币不足" }],
-  };
-  render(<App hello={hello} state={state()} settings={settings} coach={answer} connected send={vi.fn()} />);
-  expect(screen.getByText("▸ 教练：暂存金币")).toBeTruthy();
-  expect(screen.getByText("⚠ 金币不足")).toBeTruthy();
-  expect(screen.queryByText("保留利息")).toBeNull();
-  click(/^为什么/);
-  for (const line of ["保留利息", "展开", "等下一轮刷新", "首字 1.0 秒 · 完成 2.5 秒"]) {
-    expect(screen.getByText(line)).toBeTruthy();
-  }
+  } });
+  expect(screen.getByText("金币不足")).toBeTruthy();
+  const details = container.querySelector("details")!;
+  expect(details.open).toBe(false);
+  expect(within(details).getByText("等下一轮刷新")).toBeTruthy();
+  expect(within(details).getByText("首字 1.0 秒，完成 2.5 秒")).toBeTruthy();
 });
 
 test("shows rewrite progress, the rewritten tag, and errors", () => {
-  const { props, rerender } = setup();
-  rerender(<App {...props} state={state()} coach={{ ...coach, status: "rewriting" }} />);
+  const { update } = setup({ coach: { ...coach, status: "rewriting" } });
   expect(screen.getByText("引擎发现问题，正在重写…")).toBeTruthy();
-  rerender(<App {...props} state={state()} coach={{ ...coach, status: "done", rewritten: true }} />);
+  update({ coach: { ...coach, status: "done", rewritten: true } });
   expect(screen.getByText("已按引擎校验重写")).toBeTruthy();
-  rerender(<App {...props} state={state()} coach={{ ...coach, status: "error", error: "请求失败" }} />);
+  update({ coach: { ...coach, status: "error", error: "请求失败" } });
   expect(screen.getByText("教练出错：请求失败")).toBeTruthy();
 });
 
 test.each([true, false])("shows the unconfigured state with editable=%s", (editable) => {
-  const { props, rerender } = setup();
-  rerender(<App {...props} state={state()} settings={{ ...settings, configured: false, editable }} />);
-  expect(screen.getByText("教练未配置")).toBeTruthy();
+  setup({ settings: { ...settings, configured: false, editable } });
+  expect(screen.getByText("先设置教练")).toBeTruthy();
   expect(screen.getByRole<HTMLInputElement>("textbox", { name: "追问教练" }).disabled).toBe(true);
-  if (editable) {
-    click("设置");
-    expect(screen.getByLabelText("API Key")).toBeTruthy();
-  } else {
-    expect(screen.queryByRole("button", { name: /设置/ })).toBeNull();
-    expect(screen.queryByLabelText("API Key")).toBeNull();
-  }
+  expect(screen.queryByRole("button", { name: "去设置" }) !== null).toBe(editable);
+  click(editable ? "去设置" : "设置");
+  expect(screen.queryByLabelText("API Key") !== null).toBe(editable);
 });
 
 test("sends trimmed follow-ups by Enter and click, ignores IME and empty input, and clears on send", () => {
-  const { props, send, rerender } = setup();
-  rerender(<App {...props} state={state()} settings={settings} />);
+  const { send, update } = setup();
   const input = screen.getByRole<HTMLInputElement>("textbox", { name: "追问教练" });
   expect(input.maxLength).toBe(200);
   fireEvent.input(input, { target: { value: "  " } });
@@ -203,26 +176,131 @@ test("sends trimmed follow-ups by Enter and click, ignores IME and empty input, 
   click("问");
   expect(input.value).toBe("");
   expect(send.mock.calls).toEqual([[{ type: "ask", question: "升级吗？" }], [{ type: "ask", question: "刷新吗？" }]]);
-  rerender(<App {...props} state={state()} settings={settings} connected={false} />);
+  update({ connected: false });
   expect(input.disabled).toBe(true);
 });
 
+// --- Lineups ---
+
+test("lists every matched lineup on its own page", () => {
+  const { container } = setup({ state: state("2-1", [equipped], [benchUnit("b1", "inferred")],
+    [lineup, { ...lineup, lineupId: "2", name: "【二号】" }]) });
+  click("阵容");
+  expect(screen.getByText("狐狸阵")).toBeTruthy();
+  expect(screen.getByText("4法师")).toBeTruthy();
+  expect(screen.getByText("二号")).toBeTruthy();
+  expect(container.querySelectorAll('[aria-label="阿狸，可能在备战席"]')).toHaveLength(2);
+});
+
+// --- Own units ---
+
+test("shows board items and removes a sold bench unit in one tap", () => {
+  const { send } = setup({ state: state("2-1", [equipped], [benchUnit("b1", "inferred")]) });
+  click("棋子");
+  expect(screen.getByAltText("长剑")).toBeTruthy();
+  click("移除 阿狸");
+  expect(send.mock.calls).toEqual([[{ type: "manual", action: { kind: "remove", key: "b1" } }]]);
+});
+
+test("adds a two-star bench unit by search and Enter, keeping the search box focused", () => {
+  const { send } = setup();
+  click("棋子");
+  click("＋ 补录备战席");
+  const input = screen.getByRole<HTMLInputElement>("textbox", { name: "搜索弈子" });
+  expect(document.activeElement).toBe(input);
+  // A real click moves focus to the button; the search box must get it back.
+  screen.getByText("2★").focus();
+  click("2★");
+  expect(document.activeElement).toBe(input);
+  fireEvent.input(input, { target: { value: "al" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(send.mock.calls).toEqual([[{ type: "manual", action: { kind: "addBench", unitId: ahri.id, star: 2 } }]]);
+  expect(input.value).toBe("");
+  expect(document.activeElement).toBe(input);
+  fireEvent.keyDown(input, { key: "Escape" });
+  expect(screen.queryByRole("textbox", { name: "搜索弈子" })).toBeNull();
+});
+
+test("appends a drawer pick to the current board", () => {
+  const { send } = setup();
+  click("棋子");
+  click("＋ 补录场上");
+  click("2★");
+  const input = screen.getByRole("textbox", { name: "搜索弈子" });
+  fireEvent.input(input, { target: { value: "al" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(send.mock.calls).toEqual([[{ type: "manual", action: { kind: "setBoard", units: [equipped, { ...fox, star: 2 }] } }]]);
+});
+
+test("edits bench and board stars and preserves board items", () => {
+  const { send } = setup({ state: state("2-1", [equipped, { ...fox, unitId: "Other" }], [benchUnit("b1", "confirmed")]) });
+  click("棋子");
+  click("编辑 阿狸");
+  click("3★");
+  expect(send).toHaveBeenLastCalledWith({ type: "manual", action: { kind: "setStar", key: "b1", star: 3 } });
+  click(/盖伦/);
+  click("2★");
+  expect(send).toHaveBeenLastCalledWith({
+    type: "manual", action: { kind: "setBoard", units: [{ ...equipped, star: 2 }, { ...fox, unitId: "Other" }] },
+  });
+});
+
+test("drops an open board edit when the board changes under it, and keeps it otherwise", () => {
+  const { update } = setup();
+  click("棋子");
+  click(/盖伦/);
+  update({ state: state("2-2") });
+  expect(screen.getByText("2★")).toBeTruthy();
+  update({ state: state("2-2", [fox]) });
+  expect(screen.queryByText("2★")).toBeNull();
+});
+
+// --- Settings ---
+
 test("saves settings with an optional key and clears it on save", () => {
-  const { props, send, rerender } = setup();
-  rerender(<App {...props} state={state()} settings={settings} />);
+  const { send } = setup();
   const expected = { type: "setLlm", baseUrl: settings.baseUrl, model: settings.model, thinking: true, autoAsk: true };
-  click("教练设置");
+  click("设置");
   click("保存");
   expect(send).toHaveBeenLastCalledWith(expected);
-  expect(screen.queryByLabelText("API Key")).toBeNull();
-  click("教练设置");
+  expect(screen.getByText("已保存")).toBeTruthy();
   const input = screen.getByLabelText<HTMLInputElement>("API Key");
-  expect(input.placeholder).toBe("已保存（留空不修改）");
+  expect(input.placeholder).toBe("已保存，留空不修改");
   expect(input.type).toBe("password");
   fireEvent.input(input, { target: { value: "fixture-key" } });
+  expect(screen.queryByText("已保存")).toBeNull();
   fireEvent.click(screen.getByRole("checkbox", { name: "每个备战阶段自动提问" }));
   click("保存");
   expect(send).toHaveBeenLastCalledWith({ ...expected, autoAsk: false, apiKey: "fixture-key" });
-  click("教练设置");
   expect(screen.getByLabelText<HTMLInputElement>("API Key").value).toBe("");
+});
+
+// --- Shell ---
+
+test("shows own units, coach and lineups side by side in a wide window", () => {
+  setup({ wide: true });
+  expect(screen.getByRole("region", { name: "棋子" })).toBeTruthy();
+  expect(screen.getByRole("region", { name: "对局" })).toBeTruthy();
+  expect(screen.getByRole("region", { name: "阵容" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "棋子" })).toBeNull();
+  click("设置");
+  expect(screen.getByLabelText("API Key")).toBeTruthy();
+  click("对局");
+  expect(screen.getByRole("region", { name: "棋子" })).toBeTruthy();
+});
+
+test("sets data-ready after rendering the first state", () => {
+  const mount = document.createElement("div");
+  mount.id = "app";
+  document.body.append(mount);
+  try {
+    const props = { hello, coach: null, settings: null, connected: true, send: vi.fn() };
+    const { rerender } = render(<App {...props} state={null} />, { container: mount });
+    expect(mount.dataset.ready).toBeUndefined();
+    rerender(<App {...props} state={state()} />);
+    expect(mount.dataset.ready).toBe("true");
+  } finally {
+    cleanup();
+    mount.remove();
+  }
 });
