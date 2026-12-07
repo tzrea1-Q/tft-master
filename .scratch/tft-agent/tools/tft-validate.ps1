@@ -18,13 +18,14 @@
     5. Optional (-Lan): whether a phone on the same Wi-Fi can open a page served by this PC.
   What it collects for ticket 07:
     - a copy of TFTEoGStats.json every time the client rewrites it, phase markers from TFT.log,
-    - a "start" screenshot ~2s after every planning phase starts (log marker CombatDeparture or
-      DraftDeparture: fresh shop, gold, level visible),
+    - a "start" screenshot 5s after log marker CombatDeparture or DraftDeparture. The planning phase itself
+      starts 1.5-3.5s after the marker (issue 19, round 2), so this shows the fresh shop, gold and level,
     - an "end" screenshot ~2s after the file is rewritten. The file is rewritten when a planning phase
       ENDS (marker PlanningDeparture), so this shows the shop after your purchases (issue 19),
     - an extra screenshot every time you press Ctrl+Alt+S.
   Output layout matches the replay loader: snapshots/HHMMSS_TFTEoGStats.json, final/TFT.log, final/TFTEoGStats.json.
-  Screenshots show other players' names; they stay on your PC unless you send the zip.
+  Screenshots show other players' names; they stay on your PC unless you send the zip. A screenshot is saved
+  only while the game is the foreground window, so other windows (chats, browser) never end up in the zip.
 
   Usage (Windows PowerShell, game in windowed or borderless mode, NOT exclusive fullscreen):
     powershell -ExecutionPolicy Bypass -File .\tft-validate.ps1
@@ -43,7 +44,7 @@ param(
   [int]$SampleSec = 2,
   [int]$RoiSec = 10,
   [int]$PhaseShotDelayMs = 2000,
-  [int]$StartShotDelayMs = 2000,
+  [int]$StartShotDelayMs = 5000,
   [long]$JpgQuality = 90
 )
 
@@ -287,14 +288,15 @@ function Get-GamePids {
 function Take-Shot($kind) {
   $h = Get-GameWindow
   if ($h -eq [IntPtr]::Zero -or [W]::IsIconic($h)) { Ev 'shot-skip' "$kind (no visible game window)"; return $null }
+  if (-not ((Get-GamePids) -contains [W]::FgPid())) { Ev 'shot-skip' "$kind (game not in front)"; return $null }
   $rc = [W]::Rect($h)
-  if ($rc.Width -lt 50) { return $null }
+  if ($rc.Width -le $rc.Height) { Ev 'shot-skip' "$kind (not the match window)"; return $null }
   try {
     $s = [Cap]::Grab($rc, $true)
     $name = (Get-Date -Format 'HHmmss') + "_$kind.jpg"
     [Cap]::SaveJpg($s.Bmp, (Join-Path $capDir $name), $JpgQuality)
     $s.Bmp.Dispose()
-    $blk = ($s.Std -lt 4)
+    $blk = ($s.Std -lt 4 -and $s.Mean -lt 30)
     Csv 'samples' ("{0},{1},{2:F1},{3:F1},{4:F1},{5},,,{6},{7}" -f (Now), $kind, $s.Ms, $s.Mean, $s.Std, $blk, $rc.Width, $rc.Height)
     return $name
   } catch { $St.capErrors++; Ev 'shot-error' $_.Exception.Message; return $null }
@@ -402,6 +404,7 @@ Write-Host ""
 Write-Host "Running. Minimize the small 'TFT Validate' window and play." -ForegroundColor Green
 Write-Host "During a match press $hkName a few times WHILE THE GAME IS IN FRONT (e.g. at 2-1, 3-2, 4-1)." -ForegroundColor Green
 Write-Host "Each press saves a screenshot and should pop the helper window to the front; Alt-Tab back to the game." -ForegroundColor Green
+if ($isAdmin) { Write-Host "NOTE: this PowerShell is elevated. Ticket 19 still needs one match run WITHOUT 'Run as administrator'." -ForegroundColor Yellow }
 Write-Host "You can keep this running for several matches. Stop with Ctrl+C here ~30s after the last match ends." -ForegroundColor Green
 Write-Host ""
 
@@ -434,7 +437,7 @@ try {
     for ($i = $pendingShots.Count - 1; $i -ge 0; $i--) {
       if ($now -ge $pendingShots[$i]) { $pendingShots.RemoveAt($i); if (Take-Shot 'phase') { $St.phaseShots++ } }
     }
-    # "start" screenshots (~2s after a planning phase starts: fresh shop)
+    # "start" screenshots (just after a planning phase starts: fresh shop)
     for ($i = $pendingStart.Count - 1; $i -ge 0; $i--) {
       if ($now -ge $pendingStart[$i]) { $pendingStart.RemoveAt($i); if (Take-Shot 'start') { $St.startShots++ } }
     }
@@ -448,12 +451,12 @@ try {
         $rc = [W]::Rect($h)
         $rs = "$($rc.X),$($rc.Y) $($rc.Width)x$($rc.Height)"
         if ($rs -ne $St.lastRect) { $St.lastRect = $rs; Ev 'game-rect' $rs }
-        if ($rc.Width -ge 50) {
+        if ($rc.Width -gt $rc.Height) {  # skip the small portrait window left when the match window is gone or minimized
           try {
             $s = [Cap]::Grab($rc, $false)
             $fg = (Get-GamePids) -contains [W]::FgPid()
             $d = [Cap]::DiffPct($prevLum, $s.Lum); $prevLum = $s.Lum
-            $blk = ($s.Std -lt 4)
+            $blk = ($s.Std -lt 4 -and $s.Mean -lt 30)
             $St.captures++; $St.fullMs += $s.Ms; if ($blk) { $St.black++ }
             if ($d -ge 0) {
               if ($fg) { $St.fgSamples++; if ($d -gt 1) { $St.fgChanged++ } } else { $St.bgSamples++; if ($d -gt 1) { $St.bgChanged++ } }
