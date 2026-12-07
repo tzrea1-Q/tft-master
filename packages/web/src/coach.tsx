@@ -36,7 +36,12 @@ function Details({ coach }: { coach: CoachView }) {
   </details>;
 }
 
-function Answer({ coach, units, round }: { coach: CoachView; units: readonly CatalogUnit[]; round: string | null }) {
+function Answer({ coach, units, round, onRetry }: {
+  coach: CoachView;
+  units: readonly CatalogUnit[];
+  round: string | null;
+  onRetry: (() => void) | null;
+}) {
   const followUp = coach.question !== AUTO_QUESTION;
   const earlier = coach.label !== null && coach.label !== round;
   return <>
@@ -49,11 +54,13 @@ function Answer({ coach, units, round }: { coach: CoachView; units: readonly Cat
           <Names text={coach.directive} units={units} /></h1>
       : coach.status === "streaming" && <p class="muted">{coach.text.split("\n", 1)[0]}</p>}
     {coach.status === "rewriting" && <p class="tag">引擎发现问题，正在重写…</p>}
+    {coach.quick && <p class="tag">思考太久，这是快速回答</p>}
     {coach.rewritten && <p class="tag">已按引擎校验重写</p>}
     {coach.problems.length > 0 && <ul class="problems">
       {coach.problems.map(({ message }, index) => <li key={index}>{message}</li>)}
     </ul>}
     {coach.error && <p class="error">教练出错：{coach.error}</p>}
+    {coach.status === "error" && onRetry && <button class="retry" onClick={onRetry}>再问一次</button>}
     {coach.reasons.length > 0 && <ul class="reasons">
       {coach.reasons.map(parseReason).map(({ text, sources, estimated }, index) => <li key={index}>
         {text}
@@ -65,13 +72,15 @@ function Answer({ coach, units, round }: { coach: CoachView; units: readonly Cat
   </>;
 }
 
-export function CoachPanel({ coach, settings, units, round, onSettings }: {
+export function CoachPanel({ coach, settings, units, round, onSettings, onRetry }: {
   coach: CoachView | null;
   settings: LlmSettingsView | null;
   units: readonly CatalogUnit[];
   /** Label of the current round; null before a game. */
   round: string | null;
   onSettings: () => void;
+  /** Asks the same question again; null while that is impossible. */
+  onRetry: (() => void) | null;
 }) {
   return <section class="directive" aria-label="教练">
     {settings?.configured === false
@@ -80,7 +89,7 @@ export function CoachPanel({ coach, settings, units, round, onSettings }: {
           <p class="muted">填好 API Key，教练才能给建议。</p>
           {settings.editable && <button class="primary" onClick={onSettings}>去设置</button>}
         </>
-      : coach ? <Answer coach={coach} units={units} round={round} />
+      : coach ? <Answer coach={coach} units={units} round={round} onRetry={onRetry} />
       : round
         ? <><h1>等待教练</h1>
             <p class="muted">{settings?.autoAsk === false ? "自动提问已关闭，在下面问一句。" : "下个备战阶段会自动给出建议。"}</p></>

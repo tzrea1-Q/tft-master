@@ -178,4 +178,35 @@ describe("Coach answers", () => {
     await coach.ask("问");
     expect(lastCoach(got)).toMatchObject({ status: "error", error: "HTTP 402: quota" });
   });
+
+  // A provider that never answers, except without thinking when `quick` is given.
+  async function slow(quick: string | null) {
+    const session = new Session({ now: () => 0 });
+    const dir = tempDir();
+    writeFileSync(join(dir, "llm.env"), ENV);
+    const coach = new Coach({
+      session,
+      store: new SettingsStore(dir, null, join(dir, "llm.env")),
+      autoAskAllowed: false,
+      deadlines: { quickAfterMs: 10, giveUpAfterMs: 60 },
+      fetch: ((_url: string, init: RequestInit) =>
+        quick !== null && "thinking" in JSON.parse(String(init.body))
+          ? Promise.resolve(new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: quick } }] })}\n\ndata: [DONE]\n\n`))
+          : new Promise((_, reject) => init.signal!.addEventListener("abort", () => reject(init.signal!.reason as Error)))
+      ) as unknown as typeof fetch,
+    });
+    coach.setData(db, []);
+    const got: ServerMessage[] = [];
+    session.subscribe((m) => got.push(m));
+    await coach.ask("问");
+    return lastCoach(got);
+  }
+
+  it("shows a quick answer when thinking is slow", async () => {
+    expect(await slow("【指令】存钱\n【理由】\n1. 利息")).toMatchObject({ status: "done", directive: "存钱", quick: true });
+  });
+
+  it("says so when no answer comes in time", async () => {
+    expect(await slow(null)).toMatchObject({ status: "error", error: "0.06 秒内没有答完", quick: false });
+  });
 });

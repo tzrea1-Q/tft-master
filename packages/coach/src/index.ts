@@ -7,4 +7,4 @@ export { buildKnowledge, renderKnowledge, stripHtml, type Knowledge } from "./kn
 export { slice } from "./slice.ts";
 export { buildMessages, SYSTEM_PROMPT, type ChatMessage } from "./prompt.ts";
 export { LlmError, parseLlmEnv, streamChat, type ChatResult, type LlmConfig, type StreamOptions, type Usage } from "./llm.ts";
-export { answer, type Answer, type AnswerInput, type AnswerRun } from "./answer.ts";
+export { answer, CoachTimeoutError, DEADLINES, type Answer, type AnswerInput, type AnswerRun, type Deadlines } from "./answer.ts";
