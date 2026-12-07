@@ -126,6 +126,14 @@ GAMES = {
     '2026-12-06-game6': [
         dict(id='24', round='5-3', shot='141553_start', ask='现在怎么花钱？商店买哪些？', zhang=[]),
     ],
+    '2026-12-07-game11': [
+        dict(id='25', round='3-3', shot='131748_start', ask='现在该升级、D 牌还是存钱？商店买哪些？', zhang=[]),
+        dict(id='28', round='5-2', shot='133137_start', ask='现在升级还是 D 牌？商店买哪些？', zhang=[]),
+    ],
+    '2026-12-07-game12': [
+        dict(id='26', round='3-6', shot='181047_start', ask='商店里有要买的吗？接下来往哪套阵容走？', zhang=[]),
+        dict(id='27', round='4-3', shot='181524_start', ask='商店买哪些？剩下的金币怎么花？', zhang=[]),
+    ],
 }
 
 total = 0

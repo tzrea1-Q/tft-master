@@ -53,7 +53,7 @@ Labels: wayfinder:map
 
 ## Not yet specified
 
-- **技术栈实机验证** → [Windows 实机技术验证](issues/19-windows-tech-validation.md)（两轮共 8 局：BitBlt 不黑屏、截整窗约 50–70ms；对局文件原地重写、备战结束时写入，读取零错误；PP-OCRv5 mobile 只跑识别，窗口化和 4K 都能读；失焦后继续渲染，但截屏必须以游戏在前台为前提；第二屏手机能打开；ACE 未见异常。只差普通权限下的热键和 ACE 再挂 2 局）。
+- **技术栈实机验证** → [Windows 实机技术验证](issues/19-windows-tech-validation.md)（三轮共 10 局：BitBlt 不黑屏、截整窗约 50–70ms；对局文件原地重写、备战结束时写入，读取零错误；PP-OCRv5 mobile 只跑识别，窗口化和 4K 都能读；失焦后继续渲染，但截屏必须以游戏在前台为前提；第二屏手机能打开；ACE 未见异常。只差普通权限下按一次热键，以及 ACE 的口头确认）。
 - **识别模块的维护成本**（用户同意不再单独开票）：写进 MVP 规格的风险章节，内容包括赛季换皮、UI 改版、分辨率差异时的更新方式，以及识别失效时降级为录入。
 
 ## Out of scope
