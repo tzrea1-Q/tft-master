@@ -53,7 +53,7 @@ const lineups: Lineup[] = [
       { unitId: "DA_Bee99", star: 2, items: ["DA_Edge"], carry: true },
       { unitId: "DA_Moth99", star: 1, items: [], carry: false },
     ],
-    unlockUnitIds: ["DA_Moth99"],
+    boards: { early: [], middle: [] }, unlockUnitIds: ["DA_Moth99"],
     levels: { early: "4", final: "8" },
     augments: { recommended: ["DA_Gold"], alternatives: [] },
     notes: { early: "<p>前期连胜</p>", matchups: "怕控制" },
@@ -61,7 +61,7 @@ const lineups: Lineup[] = [
   {
     id: "8", name: "【护卫】", quality: "A", author: "", updatedAt: "",
     units: [{ unitId: "DA_Ant99", star: 2, items: [], carry: false }],
-    unlockUnitIds: [], levels: {}, augments: { recommended: [], alternatives: [] }, notes: {},
+    boards: { early: [], middle: [] }, unlockUnitIds: [], levels: {}, augments: { recommended: [], alternatives: [] }, notes: {},
   },
 ];
 

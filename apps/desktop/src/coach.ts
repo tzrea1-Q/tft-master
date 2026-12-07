@@ -46,7 +46,7 @@ interface Run {
  * Not the gold or level either: income changes them every round, as the prepared
  * question says.
  */
-const gist = (s: SituationInput) => JSON.stringify([s.label, s.phase, s.board, s.bench, s.purchases.length]);
+const gist = (s: SituationInput) => JSON.stringify([s.label, s.phase, s.board, s.bench, s.purchases.length, s.lockedLineup]);
 
 const localTime = (at: number) => new Date(at).toLocaleTimeString("zh-CN", { hour12: false });
 
@@ -189,6 +189,7 @@ export class Coach {
       level: view.level,
       xp: view.xp,
       shop: view.shop,
+      lockedLineup: view.lockedLineup,
       bench: view.bench,
       history: fileBoard ? record.boards.slice(0, -1) : record.boards,
       purchases: record.purchases,

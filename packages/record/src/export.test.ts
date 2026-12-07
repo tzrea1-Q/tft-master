@@ -27,8 +27,8 @@ function fixture(selfPuuid: string | null = players[0]!.PUUID) {
   db.updateGame(gameId, { endedAt: 9, placement: 2, lastLabel: "2-3" });
   const frame: Frame = {
     gameId, roundIndex: 1, label: "2-1", at: 2,
-    state: { health: 90, standing: 2, round: null, gold: null, level: null, xp: null, shop: null, board: null, bench: [] },
-    advice: { matches: [], traits: [], targetUnitIds: ["ExampleUnit"] },
+    state: { health: 90, standing: 2, round: null, gold: null, level: null, xp: null, shop: null, lockedLineup: null, board: null, bench: [] },
+    advice: { matches: [], traits: [], targetUnitIds: ["ExampleUnit"], shop: null, economy: null, needs: [] },
     coach: [{
       id: 1, question: "What now?", status: "done", directive: "Save gold",
       reasons: ["Build economy"], expand: null, problems: [], rewritten: false, error: null,

@@ -33,7 +33,7 @@ it("renders the board, sources and item options", () => {
     board: { units: [{ unitId: "a", star: 2, items: ["item"] }], source: "file", at: 0 },
     health: 100, standing: 1, gold: { value: 0, source: "screen" }, level: null,
     bench: [{ key: "b", unitId: "b", star: 1, status: "inferred" }],
-    history: [], purchases: [], advice: { traits: [], matches: [], targetUnitIds: [] },
+    history: [], purchases: [], advice: { traits: [], matches: [], targetUnitIds: [], shop: null, economy: null, needs: [] },
     options: { kind: "item", ids: ["item"] }, question: "给谁？",
   }, db, { formatTime: () => "01:02:03" });
   expect(text).toContain("- 场上弈子（来自对局文件，01:02:03 进入战斗时）：甲2★[木剑]");
@@ -47,7 +47,7 @@ it("renders what is on the screen", () => {
     label: "2-1", phase: "planning", board: null, health: 100, standing: 1,
     gold: { value: 34, source: "screen" }, level: { value: 6, source: "screen" }, xp: { have: 12, need: 36 },
     shop: [{ kind: "unit", unitId: "a" }, { kind: "empty" }, { kind: "other" }],
-    bench: [], history: [], purchases: [], advice: { traits: [], matches: [], targetUnitIds: [] }, question: "买谁？",
+    bench: [], history: [], purchases: [], advice: { traits: [], matches: [], targetUnitIds: [], shop: null, economy: null, needs: [] }, question: "买谁？",
   } satisfies Parameters<typeof renderSituation>[0];
   const text = renderSituation(input, db, { formatTime: () => "" });
   expect(text).toContain("- 金币：34（屏幕识别）\n- 等级：6（屏幕识别，经验 12/36）");
@@ -55,6 +55,24 @@ it("renders what is on the screen", () => {
   const ahead = renderSituation({ ...input, shop: null, beforeIncome: true }, db, { formatTime: () => "" });
   expect(ahead).toContain("- 金币：34（屏幕识别，备战开始前，还会加上回合收入）");
   expect(ahead).not.toContain("## 商店");
+});
+
+it("renders the engine's word on the shop, the economy and the locked lineup", () => {
+  const odds = { perRefresh: 0.126, expectedGold: 30.4, withGold: null };
+  const text = renderSituation({
+    label: "4-1", phase: "planning", board: null, health: 60, standing: 4, gold: { value: 34, source: "screen" }, level: null,
+    shop: [{ kind: "unit", unitId: "a" }, { kind: "empty" }], lockedLineup: "7", bench: [], history: [], purchases: [], question: "？",
+    advice: {
+      traits: [], targetUnitIds: [], matches: [{ lineupId: "7", name: "甲阵", ratio: 0.5, have: ["a"], missing: ["b"] }],
+      shop: [{ unitId: "a", buy: true, word: "升星", owned: 2, missing: 1, star: 2, interest: 0, odds }, null],
+      economy: { action: "level", text: "升 7 级，花 8 金" },
+      needs: [{ unitId: "b", star: 2, missing: 2, odds, unlock: null }, { unitId: "a", star: 1, missing: 1, odds, unlock: "……" }],
+    },
+  }, db, { formatTime: () => "" });
+  expect(text).toMatch(/1\. 甲（.*）：引擎规则建议买（升星，已有 2 张）\n2\. （空）\n/);
+  expect(text).toContain("玩家已锁定目标阵容 [攻略#7] 甲阵");
+  expect(text).toContain("经济规则：升 7 级，花 8 金");
+  expect(text).toContain("- 乙：差 2 张到 2★，每次刷新 13% 出现，平均花 30 金\n\n");
 });
 
 it("validates concrete actions once and ignores expansion and item descriptions", () => {

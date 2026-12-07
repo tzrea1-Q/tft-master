@@ -436,5 +436,37 @@
         "condition": "玩家对战中 {DA_Collab19} 弈子累计被激励 20 次"
       }
     ]
+  },
+  "strategy": {
+    "note": "Our own rules of thumb, not official. shop.rules: the first rule that holds decides a slot; facts are defined in packages/core/src/engine/season.ts. levels: the usual round to reach each level by.",
+    "shop": {
+      "rules": [
+        { "all": ["enough"], "buy": false, "word": "已够" },
+        { "all": ["completesStar", "fielded"], "buy": true, "word": "升星" },
+        { "all": ["completesStar", "candidate"], "buy": true, "word": "升星" },
+        { "all": ["target"], "buy": true, "word": "目标" },
+        { "all": ["pair", "candidate"], "buy": true, "word": "凑对" },
+        { "all": ["pair", "fielded"], "stages": [1, 3], "buy": true, "word": "凑对" },
+        { "all": ["activatesTrait"], "stages": [1, 2], "buy": true, "saveInterest": true, "word": "开羁绊" },
+        { "all": ["candidate"], "stages": [1, 3], "buy": true, "saveInterest": true, "word": "过渡" },
+        { "all": ["staple"], "stages": [1, 2], "buy": true, "saveInterest": true, "word": "开局强" },
+        { "all": ["shortOfUnits"], "stages": [1, 3], "buy": true, "saveInterest": true, "word": "补人口" },
+        { "all": ["candidate"], "stages": [4, 9], "buy": true, "saveInterest": true, "word": "备选" }
+      ],
+      "otherwise": "不需要",
+      "tooExpensive": "钱不够",
+      "costsInterest": "保利息"
+    },
+    "targetFrom": 0.3,
+    "rollFrom": 0.5,
+    "stapleIn": 4,
+    "lowHealth": 30,
+    "levels": [
+      { "round": "2-1", "level": 4 },
+      { "round": "2-5", "level": 5 },
+      { "round": "3-2", "level": 6 },
+      { "round": "4-1", "level": 7 },
+      { "round": "4-5", "level": 8 }
+    ]
   }
 }

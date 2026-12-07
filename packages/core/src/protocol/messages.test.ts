@@ -14,6 +14,8 @@ describe("parseClientMessage", () => {
       { kind: "setBoard", units: [{ unitId: "DA_Ahri19", star: 1, items: ["DA_Item_Sword"] }] },
       { kind: "setGold", value: 50 },
       { kind: "setLevel", value: 8 },
+      { kind: "lockLineup", lineupId: "14452" },
+      { kind: "lockLineup", lineupId: null },
     ];
     for (const action of actions) {
       expect(parseClientMessage(msg(action))).toEqual({ type: "manual", action });
@@ -34,6 +36,7 @@ describe("parseClientMessage", () => {
     ["bad key", msg({ kind: "confirm", key: "x" })],
     ["bad star", msg({ kind: "addBench", unitId: "DA_Ahri19", star: 7 })],
     ["bad unit id", msg({ kind: "addBench", unitId: "<img>", star: 1 })],
+    ["a lineup id that is not one", msg({ kind: "lockLineup", lineupId: "../x" })],
     ["negative gold", msg({ kind: "setGold", value: -1 })],
     ["too many items", msg({ kind: "setBoard", units: [{ unitId: "A", star: 1, items: ["a", "b", "c", "d"] }] })],
   ])("rejects %s", (_name, text) => {

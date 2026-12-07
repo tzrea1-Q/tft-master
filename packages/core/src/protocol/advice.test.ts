@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BenchUnit } from "../state/index.ts";
-import { NO_ADVICE, uncertainTarget } from "./index.ts";
+import { initialState, view } from "../state/index.ts";
+import { advise, NO_ADVICE, uncertainTarget } from "./index.ts";
 
 const unit = (key: string, unitId: string, status: BenchUnit["status"]): BenchUnit => ({ key, unitId, star: 1, status });
 const advice = {
@@ -26,5 +27,27 @@ describe("uncertainTarget", () => {
     expect(uncertainTarget([unit("b1", "DA_Miss", "confirmed"), unit("b2", "DA_Miss", "inferred")], advice)).toBeNull();
     expect(uncertainTarget([unit("b1", "DA_X", "inferred")], advice)).toBeNull();
     expect(uncertainTarget([unit("b1", "DA_Miss", "inferred")], NO_ADVICE)).toBeNull();
+  });
+});
+
+describe("advise", () => {
+  const db = { units: [], traits: [], items: [] };
+  const lineups = ["1", "2", "3", "4"].map((id) => ({
+    id, name: id, units: [{ unitId: `DA_${id}`, star: 1, items: [], carry: false }],
+  }));
+  const now = { ...view(initialState(), 0), board: { units: [{ unitId: "DA_1", star: 1, items: [] }], source: "file" as const, round: 1, current: true } };
+
+  it("puts the locked lineup before better matches", () => {
+    expect(advise(now, db, lineups).matches[0]).toMatchObject({ lineupId: "1", ratio: 1 });
+    const locked = advise({ ...now, lockedLineup: "4" }, db, lineups);
+    expect(locked.matches.map((m) => m.lineupId).slice(0, 2)).toEqual(["4", "1"]);
+    expect(locked.matches).toHaveLength(3);
+    expect(locked.targetUnitIds).toEqual(["DA_4"]);
+  });
+
+  it("goes by the locked lineup before there is a board, and by nothing without either", () => {
+    expect(advise({ ...now, board: null, lockedLineup: "4" }, db, lineups).matches).toMatchObject([{ lineupId: "4" }]);
+    expect(advise({ ...now, board: null }, db, lineups)).toEqual(NO_ADVICE);
+    expect(advise({ ...now, board: null, lockedLineup: "gone" }, db, lineups)).toEqual(NO_ADVICE);
   });
 });

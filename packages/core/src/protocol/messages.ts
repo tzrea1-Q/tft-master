@@ -2,7 +2,7 @@
 // sent as JSON over one WebSocket. The desktop window and the second screen
 // load the same page and speak the same protocol.
 
-import type { LineupMatch, TraitCount } from "../engine/index.ts";
+import type { EconomyAdvice, LineupMatch, SlotAdvice, TraitCount, UnitNeed } from "../engine/index.ts";
 import type { ManualAction, Piece, StateView } from "../state/index.ts";
 
 /** A unit the entry drawer can offer, with the keys its search matches on. */
@@ -39,12 +39,17 @@ export interface Catalog {
 
 /** Deterministic engine output for the current board (S4). The LLM coach comes in S6. */
 export interface Advice {
-  /** Best strategy-library lineups for the board, best first. */
+  /** The locked lineup, if any, then the best strategy-library lineups for the board, best first. */
   matches: LineupMatch[];
   /** Traits of the distinct units on the board, most units first. */
   traits: TraitCount[];
   /** Units of the best match ("🎯 目标"), the ones already fielded first. */
   targetUnitIds: string[];
+  /** What to buy, by shop slot; null when the shop cannot be seen. A null slot has no unit in it. */
+  shop: (SlotAdvice | null)[] | null;
+  economy: EconomyAdvice | null;
+  /** What the first match still needs. */
+  needs: UnitNeed[];
 }
 
 export type ServerMessage =
@@ -166,6 +171,8 @@ function parseAction(v: unknown): ManualAction | null {
       const units = a.units.map(parsePiece);
       return units.every((p): p is Piece => p !== null) ? { kind: "setBoard", units } : null;
     }
+    case "lockLineup":
+      return a.lineupId === null || isId(a.lineupId) ? { kind: "lockLineup", lineupId: a.lineupId } : null;
     case "setGold":
       return isCount(a.value, 999) ? { kind: "setGold", value: a.value } : null;
     case "setLevel":

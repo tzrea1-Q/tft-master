@@ -16,3 +16,8 @@ export {
   type ValidationResult,
 } from "./validate.ts";
 export { itemPlan, type Holder, type ItemOption } from "./item-plan.ts";
+export type { EngineSeason, SlotFact, SlotRule, Strategy } from "./season.ts";
+export { unitOdds, type UnitOdds } from "./odds.ts";
+export { shopAdvice, type Position, type SlotAdvice } from "./shop.ts";
+export { economyAdvice, type EconomyAdvice } from "./economy.ts";
+export { lineupNeeds, type UnitNeed } from "./needs.ts";

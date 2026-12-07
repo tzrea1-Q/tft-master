@@ -8,6 +8,7 @@ import { CoachPanel, Composer } from "./coach.tsx";
 import { LineupPage, LineupProgress } from "./lineup.tsx";
 import { PiecesPage } from "./pieces.tsx";
 import { SettingsPage } from "./settings.tsx";
+import { ShopPanel } from "./shop.tsx";
 import { unitName } from "./unit.tsx";
 
 interface AppProps {
@@ -70,6 +71,7 @@ export function App({ hello, state, coach, settings, screen, connected, send, wi
       <CoachPanel coach={coach} settings={settings} units={units} round={view?.round?.label ?? null}
         onSettings={() => setPage("settings")}
         onRetry={canAsk && coach ? () => send({ type: "ask", question: coach.question }) : null} />
+      {view && advice && <ShopPanel view={view} advice={advice} byId={byId} />}
       {question && <div class="question">
         <span>买过的{unitName(question.unitId, byId.get(question.unitId))}还在吗？</span>
         <button disabled={!connected} onClick={() => act({ kind: "confirm", key: question.key })}>还在</button>
@@ -79,7 +81,7 @@ export function App({ hello, state, coach, settings, screen, connected, send, wi
     </div>
     <Composer enabled={canAsk} send={send} />
   </>;
-  const lineup = <div class="scroll"><LineupPage view={view} advice={advice} byId={byId} /></div>;
+  const lineup = <div class="scroll"><LineupPage view={view} advice={advice} byId={byId} disabled={!connected} act={act} /></div>;
   const pieces = <div class="scroll"><PiecesPage view={view} catalog={catalog} byId={byId}
     targets={new Set(advice?.targetUnitIds)} disabled={!connected || !state} act={act} /></div>;
   const config = <div class="scroll"><SettingsPage settings={settings} screen={screen} connected={connected} send={send}

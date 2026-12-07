@@ -1,6 +1,6 @@
 // Turns the coach's plain text into what the page shows.
 
-import type { CatalogUnit } from "@tft-master/core";
+import type { CatalogUnit, UnitOdds } from "@tft-master/core";
 
 export interface Reason {
   text: string;
@@ -53,4 +53,12 @@ export function splitNames(text: string, units: readonly CatalogUnit[]): Segment
 export function lineupName(name: string): { short: string; detail: string } {
   const match = /^【([^】]+)】\s*(.*)$/.exec(name);
   return match ? { short: match[1]!, detail: match[2]! } : { short: name, detail: "" };
+}
+
+const percent = (p: number) => (p > 0 && p < 0.01 ? "不到 1%" : p > 0.99 ? "99% 以上" : `${Math.round(p * 100)}%`);
+
+/** How hard that many copies are to find. */
+export function oddsText(odds: UnitOdds, copies: number): string {
+  return `每次刷新 ${percent(odds.perRefresh)} 出现，凑 ${copies} 张平均花 ${Math.round(odds.expectedGold)} 金` +
+    (odds.withGold === null ? "" : `，现有金币有 ${percent(odds.withGold)} 把握`);
 }

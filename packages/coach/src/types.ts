@@ -29,6 +29,8 @@ export interface SituationInput {
   shop?: ShopSlot[] | null;
   /** Gold, level and XP are from the combat before: the income at the start of planning is still to come. */
   beforeIncome?: boolean;
+  /** The strategy-library lineup the player decided on. */
+  lockedLineup?: string | null;
   bench: BenchUnit[];
   /** Earlier planning phases, oldest first (the renderer keeps the last 8). */
   history: BoardRecord[];

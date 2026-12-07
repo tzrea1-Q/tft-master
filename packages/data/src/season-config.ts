@@ -3,6 +3,7 @@
 // value names its sources and a status, so the UI can label estimates
 // ("按假设估算") instead of presenting them as fact (issue 18).
 
+import type { Strategy } from "@tft-master/core";
 import s19 from "../config/s19.json" with { type: "json" };
 
 export type ValueStatus = "official" | "third-party" | "assumed";
@@ -48,10 +49,12 @@ export interface SeasonConfig {
   };
   unlockables: { status: ValueStatus; sources: string[]; rules: string[] };
   unlocks: { status: ValueStatus; sources: string[]; units: UnlockCondition[] };
+  /** The engine's rules of thumb (issue 18): checked against recorded games, not official. */
+  strategy: Strategy & { note: string };
 }
 
 const CONFIGS: Record<string, SeasonConfig> = {
-  "2026.S19": s19 as SeasonConfig,
+  "2026.S19": s19 as unknown as SeasonConfig,
 };
 
 /** The config for a season string such as `2026.S19`, or null if none is maintained. */

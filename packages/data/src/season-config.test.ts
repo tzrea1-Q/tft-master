@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import type { SlotFact } from "@tft-master/core";
 import { describe, expect, it } from "vitest";
 import {
   renderTemplate,
@@ -30,6 +31,17 @@ describe("S19 season config", () => {
   it("exists and is unknown for other seasons", () => {
     expect(config).not.toBeNull();
     expect(seasonConfig("2026.S99")).toBeNull();
+  });
+
+  it("has shop rules made of facts the engine knows, worded to fit a slot", () => {
+    const facts: Record<SlotFact, true> = {
+      enough: true, completesStar: true, pair: true, fielded: true, target: true, candidate: true,
+      staple: true, activatesTrait: true, shortOfUnits: true,
+    };
+    for (const r of config.strategy.shop.rules) {
+      for (const f of r.all) expect(facts).toHaveProperty(f);
+      expect([...r.word].length).toBeLessThanOrEqual(3);
+    }
   });
 
   it("names a defined source for every value", () => {

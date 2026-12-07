@@ -18,6 +18,8 @@ export type ManualAction =
   | { kind: "setBoard"; units: Piece[] }
   | { kind: "setGold"; value: number }
   | { kind: "setLevel"; value: number }
+  /** Locks the lineup to build; null goes back to the best match. */
+  | { kind: "lockLineup"; lineupId: string | null }
   | { kind: "remove"; key: string }
   | { kind: "setStar"; key: string; star: number };
 
@@ -103,6 +105,8 @@ export interface GameState {
   standing: number | null;
   /** Manual values hold for the planning round they were entered in. */
   manual: Partial<Record<Stat, { value: number; round: number }>>;
+  /** Lineup the user decided on, for this game. */
+  lockedLineup: string | null;
   /** The latest reading since planning began. */
   screen: (ScreenReading & { at: number }) | null;
 }
@@ -120,6 +124,7 @@ export interface StateView {
   /** `current` is false when a planning phase went by without a fresh board. */
   board: (Board & { current: boolean }) | null;
   bench: BenchUnit[];
+  lockedLineup: string | null;
 }
 
 export function initialState(): GameState {
@@ -137,6 +142,7 @@ export function initialState(): GameState {
     standing: null,
     manual: {},
     screen: null,
+    lockedLineup: null,
   };
 }
 
@@ -315,6 +321,8 @@ function manual(state: GameState, action: ManualAction): GameState {
         ...reconcile(state, action.units),
         board: { units: action.units, source: "manual", round: state.round },
       };
+    case "lockLineup":
+      return { ...state, lockedLineup: action.lineupId };
     case "setGold":
     case "setLevel": {
       const stat: Stat = action.kind === "setGold" ? "gold" : "level";
@@ -331,6 +339,14 @@ function capBench(state: GameState): GameState {
   let excess = state.bench.length - BENCH_SLOTS;
   if (excess <= 0) return state;
   return { ...state, bench: state.bench.filter((u) => u.status === "confirmed" || excess-- <= 0) };
+}
+
+/** The log knows of a purchase before the screen is read again: until then, the slot must not be bought twice. */
+function takeFromShop(state: GameState, unitId: string): GameState {
+  const shop = state.screen?.shop;
+  const i = shop?.findIndex((s) => s.kind === "unit" && s.unitId === unitId) ?? -1;
+  if (!shop || i < 0) return state;
+  return { ...state, screen: { ...state.screen!, shop: shop.map((s, j) => (j === i ? { kind: "empty" } : s)) } };
 }
 
 export function reduce(state: GameState, event: StateEvent): GameState {
@@ -355,7 +371,7 @@ function apply(state: GameState, event: StateEvent): GameState {
       return { ...reconcile(next, event.board), board: { units: event.board, source: "file", round } };
     }
     case "purchase":
-      return addBench(state, event.unitId, 1, "inferred");
+      return addBench(takeFromShop(state, event.unitId), event.unitId, 1, "inferred");
     case "starUp":
       return starUp(state, event.unitId, event.star);
     case "screen": {
@@ -397,6 +413,7 @@ export function view(state: GameState, now: number): StateView {
     standing: state.standing,
     board,
     bench: state.bench,
+    lockedLineup: state.lockedLineup,
     gold: resolve(state, "gold", now),
     level,
     xp: level?.source === "screen" ? (screen?.xp ?? null) : null,
