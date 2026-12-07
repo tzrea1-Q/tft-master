@@ -22,6 +22,36 @@ describe("bench: purchases from the log", () => {
   });
 });
 
+describe("bench: nine slots", () => {
+  const buy = (n: number, from = 1): StateEvent[] =>
+    Array.from({ length: n }, (_, i) => ({ type: "purchase", at: 1000 + i, unitId: `DA_U${from + i}` }));
+  const ids = (events: StateEvent[]) => view(run(events), 99_000).bench.map((u) => u.unitId);
+
+  // The log never records sales, so units past the ninth must have gone somewhere.
+  it("forgets the oldest unconfirmed unit when a tenth arrives", () => {
+    expect(ids(buy(11))).toEqual(["DA_U3", "DA_U4", "DA_U5", "DA_U6", "DA_U7", "DA_U8", "DA_U9", "DA_U10", "DA_U11"]);
+  });
+
+  it("never forgets a unit the user confirmed or entered", () => {
+    expect(ids([
+      ...buy(2),
+      { type: "manual", at: 2000, action: { kind: "confirm", key: "b1" } },
+      { type: "manual", at: 2001, action: { kind: "addBench", unitId: "DA_Mine", star: 2 } },
+      ...buy(9, 3),
+    ])).toEqual(["DA_U1", "DA_Mine", "DA_U5", "DA_U6", "DA_U7", "DA_U8", "DA_U9", "DA_U10", "DA_U11"]);
+    const entered: StateEvent[] = Array.from({ length: 10 }, (_, i) => (
+      { type: "manual", at: i, action: { kind: "addBench", unitId: `DA_M${i}`, star: 1 } }));
+    expect(ids(entered)).toHaveLength(10);
+  });
+
+  it("counts units that left the board too, as the newest", () => {
+    const bench = ids([planning(1), fileBoard(2, piece("DA_Left")), ...buy(9), planning(2000), fileBoard(2001)]);
+    expect(bench).toHaveLength(9);
+    expect(bench[0]).toBe("DA_U2");
+    expect(bench.at(-1)).toBe("DA_Left");
+  });
+});
+
 describe("bench: manual entry", () => {
   const bought = (): StateEvent[] => [
     { type: "purchase", at: 1000, unitId: "DA_Varus19" },

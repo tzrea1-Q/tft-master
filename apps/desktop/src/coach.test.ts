@@ -1,10 +1,10 @@
-import type { CoachView, LlmSettingsView, ServerMessage } from "@tft-master/core";
+import { AUTO_QUESTION, type CoachView, type LlmSettingsView, type ServerMessage } from "@tft-master/core";
 import type { GameDatabase } from "@tft-master/data";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { AUTO_QUESTION, Coach } from "./coach.ts";
+import { Coach } from "./coach.ts";
 import { SettingsStore, type KeyCipher } from "./llm-settings.ts";
 import { Session } from "./session.ts";
 
@@ -17,8 +17,8 @@ const db: GameDatabase = {
   }],
   traits: [],
   items: [
-    { id: "DA_Sword", tencentId: "1", name: "长剑", type: "1", description: "", recipe: [] },
-    { id: "DA_Edge", tencentId: "2", name: "利刃", type: "2", description: "", recipe: ["DA_Sword", "DA_Sword"] },
+    { id: "DA_Sword", tencentId: "1", name: "长剑", image: "", type: "1", description: "", recipe: [] },
+    { id: "DA_Edge", tencentId: "2", name: "利刃", image: "", type: "2", description: "", recipe: ["DA_Sword", "DA_Sword"] },
   ],
   augments: [],
 };

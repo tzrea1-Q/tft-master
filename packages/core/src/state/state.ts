@@ -48,6 +48,9 @@ export type StateEvent =
 /** Screen-recognition readings older than this are not used (issue 21). */
 export const SCREEN_READING_TTL_MS = 5000;
 
+/** Bench slots in the game. */
+export const BENCH_SLOTS = 9;
+
 type Stat = "gold" | "level";
 
 export interface Resolved<T> {
@@ -242,12 +245,26 @@ function manual(state: GameState, action: ManualAction): GameState {
   }
 }
 
+/**
+ * The log records purchases but never sales, so without manual entry the bench
+ * would only grow. Past nine units the oldest unconfirmed ones must be gone.
+ */
+function capBench(state: GameState): GameState {
+  let excess = state.bench.length - BENCH_SLOTS;
+  if (excess <= 0) return state;
+  return { ...state, bench: state.bench.filter((u) => u.status === "confirmed" || excess-- <= 0) };
+}
+
 export function reduce(state: GameState, event: StateEvent): GameState {
+  return capBench(apply(state, event));
+}
+
+function apply(state: GameState, event: StateEvent): GameState {
   switch (event.type) {
     case "gameEnd":
       return { ...state, ended: true };
     case "phase":
-      if (state.ended && event.phase === "draft") return reduce(initialState(), event);
+      if (state.ended && event.phase === "draft") return apply(initialState(), event);
       return {
         ...state,
         phase: event.phase,
