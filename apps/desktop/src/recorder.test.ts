@@ -63,14 +63,14 @@ describe("Recorder", () => {
     session.manual({ kind: "addBench", unitId: "DA_Bee99", star: 2 });
     const answer: CoachView = {
       id: 7, label: "1-2", question: "接下来怎么打？", status: "streaming", text: "", directive: null, reasons: [],
-      expand: null, problems: [], rewritten: false, error: null, firstTokenSeconds: null, totalSeconds: null,
+      expand: null, problems: [], rewritten: false, quick: false, error: null, firstTokenSeconds: null, totalSeconds: null,
     };
     session.setCoach(answer);
-    session.setCoach({ ...answer, status: "done", directive: "存钱", reasons: ["利息"] });
+    session.setCoach({ ...answer, status: "done", directive: "存钱", reasons: ["利息"], quick: true, firstTokenSeconds: 16, totalSeconds: 18 });
     const gameId = recorder.currentGameId!;
     const frame = store.frame(gameId, "1-2")!;
     expect(frame.coach).toEqual([
-      expect.objectContaining({ id: 7, question: "接下来怎么打？", directive: "存钱", reasons: ["利息"] }),
+      expect.objectContaining({ id: 7, question: "接下来怎么打？", directive: "存钱", reasons: ["利息"], quick: true, firstTokenSeconds: 16, totalSeconds: 18 }),
     ]);
     expect(frame.state.bench).toEqual([expect.objectContaining({ unitId: "DA_Bee99", star: 2 })]);
     expect(store.events(gameId).map((e) => e.kind)).toEqual(["phase", "phase", "manual"]);

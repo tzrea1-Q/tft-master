@@ -56,6 +56,8 @@ export function App({ hello, state, coach, settings, connected, send, wide = fal
   const question = view && advice ? uncertainTarget(view.bench, advice) : null;
   const act = (action: ManualAction) => send({ type: "manual", action });
 
+  const canAsk = connected && settings?.configured === true;
+
   const ready = state !== null;
   useLayoutEffect(() => {
     const mount = root.current?.parentElement;
@@ -65,7 +67,8 @@ export function App({ hello, state, coach, settings, connected, send, wide = fal
   const match = <>
     <div class="scroll">
       <CoachPanel coach={coach} settings={settings} units={units} round={view?.round?.label ?? null}
-        onSettings={() => setPage("settings")} />
+        onSettings={() => setPage("settings")}
+        onRetry={canAsk && coach ? () => send({ type: "ask", question: coach.question }) : null} />
       {question && <div class="question">
         <span>买过的{unitName(question.unitId, byId.get(question.unitId))}还在吗？</span>
         <button disabled={!connected} onClick={() => act({ kind: "confirm", key: question.key })}>还在</button>
@@ -73,7 +76,7 @@ export function App({ hello, state, coach, settings, connected, send, wide = fal
       </div>}
       {!wide && view && best && <LineupProgress match={best} view={view} byId={byId} />}
     </div>
-    <Composer enabled={connected && settings?.configured === true} send={send} />
+    <Composer enabled={canAsk} send={send} />
   </>;
   const lineup = <div class="scroll"><LineupPage view={view} advice={advice} byId={byId} /></div>;
   const pieces = <div class="scroll"><PiecesPage view={view} catalog={catalog} byId={byId}
