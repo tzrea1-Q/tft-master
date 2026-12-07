@@ -2,7 +2,7 @@
 // page (desktop window or phone) needs no pinyin dictionary.
 
 import type { Catalog, CatalogUnit } from "@tft-master/core";
-import type { GameDatabase } from "@tft-master/data";
+import type { GameDatabase, Library } from "@tft-master/data";
 import { pinyin } from "pinyin-pro";
 
 const ART = "https://game.gtimg.cn/images/lol/act/img/tft/";
@@ -12,8 +12,8 @@ const syllables = (name: string, pattern?: "first") =>
     .join("")
     .toLowerCase();
 
-export function buildCatalog(db: GameDatabase | null): Catalog {
-  if (!db) return { version: null, units: [], items: [] };
+export function buildCatalog(db: GameDatabase | null, library: Library | null): Catalog {
+  if (!db) return { version: null, units: [], items: [], augments: {}, library: null };
   const traitName = new Map(db.traits.map((t) => [t.id, t.name]));
   const seen = new Set<string>();
   const units: CatalogUnit[] = [];
@@ -35,5 +35,10 @@ export function buildCatalog(db: GameDatabase | null): Catalog {
   units.sort((a, b) => a.cost - b.cost || a.pinyin.localeCompare(b.pinyin));
   // Databases cached by an older version may have no item images yet.
   const items = db.items.map(({ id, name, image }) => ({ id, name, image: image ? `${ART}equip/${image}` : null }));
-  return { version: db.version.version, units, items };
+  const asked = new Set(library?.lineups.flatMap((l) => l.needsAugment));
+  const augments = Object.fromEntries(db.augments.filter((a) => asked.has(a.id)).map((a) => [a.id, a.name]));
+  return {
+    version: db.version.version, units, items, augments,
+    library: library && { lineups: library.lineups.length, own: library.own, problems: library.problems, strengthDate: library.strengthDate },
+  };
 }

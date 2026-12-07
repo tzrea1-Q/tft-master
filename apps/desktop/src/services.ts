@@ -3,12 +3,12 @@
 // plain-Node dev server (serve.ts), which has no Electron.
 
 import { fromGameFiles } from "@tft-master/core";
-import { parseLineups, seasonConfig, syncDatabase } from "@tft-master/data";
+import { loadLibrary, seasonConfig, syncDatabase, type Library } from "@tft-master/data";
 import { LiveGameFiles } from "@tft-master/gamefiles";
 import { GameRecordStore } from "@tft-master/record";
 import { vocabulary } from "@tft-master/vision/hud";
 import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { Coach } from "./coach.ts";
 import { SettingsStore, type KeyCipher } from "./llm-settings.ts";
 import { Recorder } from "./recorder.ts";
@@ -82,15 +82,23 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
   });
   if (server.lanUrls.length) log(`Second screen: ${server.lanUrls.join(" or ")}`);
 
-  if (opts.cacheDir) {
-    void syncDatabase({ cacheDir: opts.cacheDir })
-      .then(({ db, source, lineupsRaw }) => {
-        const lineups = lineupsRaw ? parseLineups(lineupsRaw) : [];
+  const { cacheDir } = opts;
+  if (cacheDir) {
+    const guidesDir = join(opts.settingsDir, "guides");
+    mkdirSync(guidesDir, { recursive: true });
+    void syncDatabase({ cacheDir })
+      .then(async ({ db, source, lineupsRaw }) => {
         const season = seasonConfig(db.version.season);
-        session.setData(db, lineups, season);
-        coach.setData(db, lineups);
+        const use = (library: Library) => {
+          session.setData(db, library, season);
+          coach.setData(db, library.lineups);
+        };
+        const from = { db, lineupsRaw, guidesDir };
+        // The statistics may take a while, or not come at all.
+        use(await loadLibrary({ ...from, cacheDir: null }));
         screen.setVocabulary(vocabulary(db, season));
         log(`Database loaded from ${source} (${db.version.version})`);
+        use(await loadLibrary({ ...from, cacheDir }));
       })
       .catch((error: unknown) => log(`Database unavailable: ${String(error)}`));
   }

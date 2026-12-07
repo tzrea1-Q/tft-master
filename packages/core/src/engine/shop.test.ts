@@ -27,10 +27,17 @@ const season: EngineSeason = {
     },
     targetFrom: 0.5, rollFrom: 0.5, stapleIn: 1, lowHealth: 30,
     levels: [{ round: "2-1", level: 4 }, { round: "4-1", level: 7 }],
+    tempos: {
+      reroll5: { name: "", rollAt: 5, slow: true, levels: [{ round: "2-1", level: 5 }] },
+      reroll6: { name: "", rollAt: 6, slow: true, levels: [] },
+      reroll7: { name: "", rollAt: 7, slow: true, levels: [] },
+      fast8: { name: "", rollAt: 7, levels: [{ round: "3-2", level: 7 }] },
+      fast9: { name: "", rollAt: 9, levels: [] },
+    },
   },
 };
 const lineup: EngineLineup = {
-  id: "1", name: "摇滚", levels: { early: "4", middle: "7", final: "8" },
+  id: "1", name: "摇滚", tempo: "fast8",
   units: [{ unitId: "DA_Ace19", star: 2, items: [], carry: true }, { unitId: "DA_Cora19", star: 3, items: [], carry: false }],
 };
 const piece = (unitId: string, star = 1): Piece => ({ unitId, star, items: [] });
@@ -140,6 +147,21 @@ describe("economy advice", () => {
   it("spends at the locked lineup's level and at low health", () => {
     expect(advice({ level: 7, lockedId: "1" })).toBe("等级到了，可以搜牌");
     expect(advice({ health: 30 })).toBe("只剩 30 血，先花钱补强，别再存利息");
+  });
+
+  it("levels by the lineup being built", () => {
+    expect(advice({ label: "3-2" })).toBe("利息已满，超过 50 的金币可以花");
+    expect(advice({ label: "3-2", lockedId: "1" })).toBe("升 5 级，花 4 金");
+  });
+
+  it("rolls slowly for three stars, then levels as usual", () => {
+    const slow: EngineLineup = { ...lineup, tempo: "reroll5", units: [{ unitId: "DA_Dax19", star: 3, items: [], carry: true }] };
+    const text = (p: Partial<Position>) =>
+      economyAdvice(position({ label: "4-1", level: 5, lockedId: "1", ...p }), { have: 6, need: 10 }, [slow], season)?.text;
+    expect(text({ gold: 56 })).toBe("先不升级，超过 50 的金币用来搜三星");
+    expect(text({ gold: 40 })).toBe("先不升级，存到 50 金再慢慢搜三星");
+    expect(text({ gold: 40, health: 20 })).toBe("只剩 20 血，先花钱补强，别再存利息");
+    expect(text({ gold: 40, board: [piece("DA_Dax19", 3)] })).toBe("升 6 级，花 4 金");
   });
 
   it("says nothing without gold and level, or once knocked out", () => {

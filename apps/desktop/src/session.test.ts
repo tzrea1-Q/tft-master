@@ -1,5 +1,5 @@
 import type { ServerMessage } from "@tft-master/core";
-import type { GameDatabase } from "@tft-master/data";
+import { parseGuide, type GameDatabase } from "@tft-master/data";
 import { describe, expect, it } from "vitest";
 import { buildCatalog } from "./catalog.ts";
 import { parseArgs } from "./replay.ts";
@@ -21,14 +21,11 @@ const db: GameDatabase = {
   items: [{ id: "DA_Edge", tencentId: "1", name: "无尽之刃", image: "da_edge.png", type: "2", description: "", recipe: [] }],
   augments: [],
 };
-const lineups = [{ id: "7", name: "测试阵容", units: [
-  { unitId: "DA_Ahri19", star: 2, items: [], carry: true },
-  { unitId: "DA_Gnar19", star: 2, items: [], carry: false },
-] }];
+const lineups = [parseGuide({ id: "7", name: "测试阵容", units: [{ unit: "DA_Ahri19", carry: true }, { unit: "DA_Gnar19" }] }, db)];
 
 describe("buildCatalog", () => {
   it("lists shop units with pinyin keys, english key and portrait URL", () => {
-    const catalog = buildCatalog(db);
+    const catalog = buildCatalog(db, null);
     expect(catalog.version).toBe("16.23");
     expect(catalog.units.map((u) => u.id)).toEqual(["DA_Gnar19", "DA_Ahri19"]);
     expect(catalog.units[1]).toEqual({
@@ -63,7 +60,7 @@ describe("Session", () => {
     const before = got.at(-1);
     expect(before?.type === "state" && before.advice.matches).toEqual([]);
 
-    session.setData(db, lineups);
+    session.setData(db, { lineups, own: 0, problems: [], strengthDate: null });
     const hello = got.findLast((m) => m.type === "hello");
     expect(hello?.type === "hello" && hello.catalog.units).toHaveLength(2);
     const after = got.at(-1);

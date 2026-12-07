@@ -37,6 +37,16 @@ describe("advise", () => {
   }));
   const now = { ...view(initialState(), 0), board: { units: [{ unitId: "DA_1", star: 1, items: [] }], source: "file" as const, round: 1, current: true } };
 
+  it("keeps a lineup that needs an augment out of the matches until it is locked", () => {
+    const needy = lineups.map((l) => (l.id === "1" ? { ...l, needsAugment: ["DA_Aug"] } : l));
+    const without = advise(now, db, needy);
+    expect(without.matches.map((m) => m.lineupId)).not.toContain("1");
+    expect(without.withAugment).toEqual([{ lineupId: "1", name: "1", augmentIds: ["DA_Aug"] }]);
+    const locked = advise({ ...now, lockedLineup: "1" }, db, needy);
+    expect(locked.matches[0]?.lineupId).toBe("1");
+    expect(locked.withAugment).toEqual([]);
+  });
+
   it("puts the locked lineup before better matches", () => {
     expect(advise(now, db, lineups).matches[0]).toMatchObject({ lineupId: "1", ratio: 1 });
     const locked = advise({ ...now, lockedLineup: "4" }, db, lineups);

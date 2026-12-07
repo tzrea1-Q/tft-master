@@ -35,6 +35,20 @@ export interface Catalog {
   version: string | null;
   units: CatalogUnit[];
   items: CatalogItem[];
+  /** Names of the augments lineups ask for, by id. */
+  augments: Record<string, string>;
+  library: LibraryView | null;
+}
+
+/** The strategy library, as the settings page shows it. */
+export interface LibraryView {
+  lineups: number;
+  /** How many of them are the user's own. */
+  own: number;
+  /** Files or lineups of the user's that could not be used, and why. */
+  problems: string[];
+  /** The day of the statistics. */
+  strengthDate: string | null;
 }
 
 /** Deterministic engine output for the current board (S4). The LLM coach comes in S6. */
@@ -50,6 +64,8 @@ export interface Advice {
   economy: EconomyAdvice | null;
   /** What the first match still needs. */
   needs: UnitNeed[];
+  /** Lineups left out of `matches` because they need an augment, for a player who has it. */
+  withAugment: { lineupId: string; name: string; augmentIds: string[] }[];
 }
 
 export type ServerMessage =

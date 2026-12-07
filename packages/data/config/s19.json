@@ -438,7 +438,7 @@
     ]
   },
   "strategy": {
-    "note": "Our own rules of thumb, not official. shop.rules: the first rule that holds decides a slot; facts are defined in packages/core/src/engine/season.ts. levels: the usual round to reach each level by.",
+    "note": "Our own rules of thumb, not official. shop.rules: the first rule that holds decides a slot; facts are defined in packages/core/src/engine/season.ts. levels: the usual round to reach each level by; tempos: the same for a lineup that is settled on (issue 23).",
     "shop": {
       "rules": [
         { "all": ["enough"], "buy": false, "word": "已够" },
@@ -467,6 +467,13 @@
       { "round": "3-2", "level": 6 },
       { "round": "4-1", "level": 7 },
       { "round": "4-5", "level": 8 }
-    ]
+    ],
+    "tempos": {
+      "reroll5": { "name": "低费追三星", "rollAt": 5, "slow": true, "levels": [{ "round": "2-1", "level": 4 }, { "round": "2-5", "level": 5 }] },
+      "reroll6": { "name": "6 级追三星", "rollAt": 6, "slow": true, "levels": [{ "round": "2-1", "level": 4 }, { "round": "2-5", "level": 5 }, { "round": "3-2", "level": 6 }] },
+      "reroll7": { "name": "7 级追三星", "rollAt": 7, "slow": true, "levels": [{ "round": "2-1", "level": 4 }, { "round": "2-5", "level": 5 }, { "round": "3-2", "level": 6 }, { "round": "3-5", "level": 7 }] },
+      "fast8": { "name": "速升 8 级", "rollAt": 8, "levels": [{ "round": "2-1", "level": 4 }, { "round": "2-5", "level": 5 }, { "round": "3-2", "level": 6 }, { "round": "3-6", "level": 7 }, { "round": "4-2", "level": 8 }] },
+      "fast9": { "name": "速升 9 级", "rollAt": 9, "levels": [{ "round": "2-1", "level": 4 }, { "round": "2-5", "level": 5 }, { "round": "3-2", "level": 6 }, { "round": "3-6", "level": 7 }, { "round": "4-2", "level": 8 }, { "round": "5-2", "level": 9 }] }
+    }
   }
 }

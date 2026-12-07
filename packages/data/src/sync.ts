@@ -131,7 +131,8 @@ export async function syncDatabase(opts: {
       .catch(() => undefined);
     if (cached) {
       db = cached;
-      if (lineupsRaw !== undefined && sameVersionLineups === undefined) {
+      // They are republished within a version.
+      if (lineupsRaw !== undefined && lineupsRaw !== sameVersionLineups) {
         await atomicWrite(join(cachePath, lineupFile), lineupsRaw);
       }
     } else {

@@ -27,4 +27,10 @@ describe("matchLineups", () => {
     const top = matchLineups(["DA_Eve19"], lineups, 3);
     expect(top.map((m) => m.lineupId)).toEqual(["103", "104", "102"]);
   });
+
+  it("prefers the stronger of two that match equally", () => {
+    const strength = { grade: "weak" as const, avgRank: 3, games: 1, date: "" };
+    const top = matchLineups(["DA_Eve19"], lineups.map((l) => (l.id === "104" ? { ...l, strength } : l)), 3);
+    expect(top.map((m) => m.lineupId)).toEqual(["103", "102", "104"]);
+  });
 });

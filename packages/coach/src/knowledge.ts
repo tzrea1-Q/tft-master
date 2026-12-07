@@ -74,6 +74,8 @@ function engineSection(config: SeasonConfig | null): string[] {
   return lines;
 }
 
+const GRADES = { strong: "偏强", even: "中等", weak: "偏弱" };
+
 export function buildKnowledge(
   db: GameDatabase,
   lineups: readonly Lineup[],
@@ -121,8 +123,11 @@ export function buildKnowledge(
   const unitName = (id: string) => db.units.find((u) => u.id === id)?.name ?? id;
   const augmentName = (id: string) => db.augments.find((a) => a.id === id)?.name ?? id;
   const NOTES: [keyof Lineup["notes"], string][] = [
+    ["core", "核心"],
     ["unlock", "解锁"],
     ["early", "前期"],
+    ["middle", "中期"],
+    ["late", "后期"],
     ["rolling", "D牌节奏"],
     ["items", "装备"],
     ["augments", "海克斯"],
@@ -138,10 +143,18 @@ export function buildKnowledge(
       })
       .join("、");
     const lines = [
-      `### [攻略#${l.id}] ${l.name}（评级 ${l.quality}，作者 ${l.author}，更新 ${l.updatedAt}）`,
+      `### [攻略#${l.id}] ${l.name}（${[l.quality && `评级 ${l.quality}`, l.author && `作者 ${l.author}`, l.updatedAt && `更新 ${l.updatedAt}`].filter(Boolean).join("，")}）`,
       `- 成型：${board}`,
-      `- 等级节奏：前期 ${l.levels.early ?? "None"} / 中期 ${l.levels.middle ?? "None"} / 成型 ${l.levels.final ?? "None"}`,
+      `- 节奏：${config?.strategy.tempos[l.tempo].name ?? l.tempo}`,
     ];
+    if (l.boards.early.length) lines.push(`- 前期过渡：${l.boards.early.map(unitName).join("、")}`);
+    if (l.boards.middle.length) lines.push(`- 中期过渡：${l.boards.middle.map(unitName).join("、")}`);
+    const { enter } = l;
+    const conditions = [...enter.units.map(unitName), ...enter.items.map((id) => itemName(db, id)), ...enter.augments.map((id) => `海克斯「${augmentName(id)}」`)];
+    if (conditions.length || enter.text) lines.push(`- 适合玩的开局：${[enter.text && cut(enter.text, 200), conditions.join("、")].filter(Boolean).join("；")}`);
+    if (l.needsAugment.length) lines.push(`- 必须有海克斯：${l.needsAugment.map(augmentName).join(" 或 ")}，没有就不要玩`);
+    if (l.components.length) lines.push(`- 选秀散件优先级：${l.components.map((id) => itemName(db, id)).join(" > ")}`);
+    if (l.strength) lines.push(`- 国服统计（${l.strength.date}，${l.strength.games} 局）：在同类节奏的阵容里${GRADES[l.strength.grade]}`);
     const { recommended, alternatives } = l.augments;
     if (recommended.length || alternatives.length) {
       lines.push(`- 推荐海克斯：${recommended.map(augmentName).join("、")}；可替换：${alternatives.map(augmentName).join("、")}`);
@@ -170,7 +183,7 @@ export function renderKnowledge(k: Knowledge): string {
   return [
     "# 知识包（数据库 + 攻略库样本 + 引擎假设）",
     "",
-    `> 来源标注：[DB-弈子] [DB-羁绊] [DB-装备] [DB-海克斯] = ${k.source}；[攻略#id] = 腾讯官方阵容推荐；[假设] = 未经核实的引擎参数。`,
+    `> 来源标注：[DB-弈子] [DB-羁绊] [DB-装备] [DB-海克斯] = ${k.source}；[攻略#id] = 阵容攻略（腾讯官方推荐，或玩家自己收录的）；[假设] = 未经核实的引擎参数。`,
     "",
     "## 1. 弈子 [DB-弈子]",
     "",

@@ -28,7 +28,7 @@ function fixture(selfPuuid: string | null = players[0]!.PUUID) {
   const frame: Frame = {
     gameId, roundIndex: 1, label: "2-1", at: 2,
     state: { health: 90, standing: 2, round: null, gold: null, level: null, xp: null, shop: null, lockedLineup: null, board: null, bench: [] },
-    advice: { matches: [], traits: [], targetUnitIds: ["ExampleUnit"], shop: null, economy: null, needs: [] },
+    advice: { matches: [], traits: [], targetUnitIds: ["ExampleUnit"], shop: null, economy: null, needs: [], withAugment: [] },
     coach: [{
       id: 1, question: "What now?", status: "done", directive: "Save gold",
       reasons: ["Build economy"], expand: null, problems: [], rewritten: false, error: null,

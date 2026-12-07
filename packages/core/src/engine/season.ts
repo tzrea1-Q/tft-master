@@ -1,6 +1,8 @@
 // The slice of the season's hand-maintained numbers and rules the engine reads.
 // Structurally compatible with @tft-master/data's SeasonConfig.
 
+import type { Tempo } from "./lineups.ts";
+
 export interface EngineSeason {
   /** Percent per cost 1..5 that one shop slot rolls it, by player level. */
   shopOdds: { byLevel: Readonly<Record<string, readonly number[]>> };
@@ -66,6 +68,19 @@ export interface Strategy {
   stapleIn: number;
   /** At this health or less, survive first. */
   lowHealth: number;
-  /** Player level to have by a round, in order. */
-  levels: readonly { round: string; level: number }[];
+  /** Player level to have by a round, in order, while no lineup is settled on. */
+  levels: readonly LevelGoal[];
+  tempos: Readonly<Record<Tempo, TempoRule>>;
+}
+
+export interface LevelGoal { round: string; level: number }
+
+export interface TempoRule {
+  /** For the UI. */
+  name: string;
+  /** The level to roll at. */
+  rollAt: number;
+  /** Roll with the gold above full interest, and stay at that level, until the carries have three stars. */
+  slow?: boolean;
+  levels: readonly LevelGoal[];
 }

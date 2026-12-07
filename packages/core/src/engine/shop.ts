@@ -6,7 +6,7 @@ import type { EngineDb } from "./db.ts";
 import type { EngineLineup, LineupMatch } from "./lineups.ts";
 import { matchLineups } from "./lineups.ts";
 import { unitOdds, type UnitOdds } from "./odds.ts";
-import type { EngineSeason, SlotFact, SlotRule } from "./season.ts";
+import type { EngineSeason, SlotFact, SlotRule, TempoRule } from "./season.ts";
 import { countTraits } from "./traits.ts";
 
 export interface Position {
@@ -64,11 +64,21 @@ export function targetLineup(p: Position, lineups: readonly EngineLineup[], from
   return lineups.find((l) => l.id === id) ?? null;
 }
 
+/** How to level and roll for the lineup being built; null while none is, or once its cheap carries have three stars. */
+export function tempoRule(p: Position, lineups: readonly EngineLineup[], season: EngineSeason): TempoRule | null {
+  const target = targetLineup(p, lineups, season.strategy.rollFrom);
+  const rule = target?.tempo && season.strategy.tempos[target.tempo];
+  if (!rule) return null;
+  const owned = ownedCopies(p.board, p.bench);
+  const done = rule.slow && target.units.every((u) => !u.carry || u.star < 3 || (owned.get(u.unitId) ?? 0) >= copies(3));
+  return done ? null : rule;
+}
+
 /** Whether to spend rather than save: the lineup's level is reached, or the player is about to lose. */
 export function isRolling(p: Position, lineups: readonly EngineLineup[], season: EngineSeason): boolean {
   if (p.health !== null && p.health <= season.strategy.lowHealth) return true;
-  const at = targetLineup(p, lineups, season.strategy.rollFrom)?.levels?.middle;
-  return p.level !== null && at !== undefined && p.level >= Number(at);
+  const rule = tempoRule(p, lineups, season);
+  return rule !== null && !rule.slow && p.level !== null && p.level >= rule.rollAt;
 }
 
 export function interest(gold: number, season: EngineSeason): number {

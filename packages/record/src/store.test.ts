@@ -13,7 +13,7 @@ const view = (label: string, units: string[]): StateView => ({
 });
 const frame = (gameId: number, roundIndex: number, label: string, extra: Partial<Frame> = {}): Frame => ({
   gameId, roundIndex, label, at: roundIndex * 1000, state: view(label, ["DA_Bee99"]),
-  advice: { matches: [], traits: [], targetUnitIds: [], shop: null, economy: null, needs: [] }, raw: null, coach: [], ...extra,
+  advice: { matches: [], traits: [], targetUnitIds: [], shop: null, economy: null, needs: [], withAugment: [] }, raw: null, coach: [], ...extra,
 });
 
 describe("GameRecordStore", () => {
