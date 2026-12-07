@@ -28,6 +28,9 @@ function entry(c: CoachView): CoachEntry {
     problems: c.problems,
     rewritten: c.rewritten,
     error: c.error,
+    quick: c.quick,
+    firstTokenSeconds: c.firstTokenSeconds,
+    totalSeconds: c.totalSeconds,
   };
 }
 

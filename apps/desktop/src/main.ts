@@ -11,8 +11,10 @@ function createWindow(url: string): BrowserWindow {
   const win = new BrowserWindow({
     width: 420,
     height: 760,
+    minWidth: 360,
+    minHeight: 480,
     title: "TFT Master",
-    backgroundColor: "#14161c",
+    backgroundColor: "#12181b",
     show: false,
     webPreferences: {
       contextIsolation: true,
@@ -20,6 +22,9 @@ function createWindow(url: string): BrowserWindow {
       sandbox: true,
     },
   });
+  // Electron's default File/Edit menu has nothing for the player. (On macOS the
+  // application menu provides copy and paste, so it stays.)
+  if (process.platform !== "darwin") win.removeMenu();
   win.once("ready-to-show", () => win.show());
   void win.loadURL(url);
   return win;
