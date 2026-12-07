@@ -8,7 +8,7 @@ export interface ReplayOptions {
 }
 
 export async function* replay(
-  rec: Recording,
+  rec: Pick<Recording, "events">,
   { speed = 1, signal, sleep }: ReplayOptions = {},
 ): AsyncGenerator<TimelineEvent> {
   if (!(speed > 0)) throw new RangeError("replay speed must be positive");

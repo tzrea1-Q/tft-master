@@ -21,10 +21,11 @@ B 只卡 M2，不卡 M1。B 采到的新对局可以随时放进 A 的回放 fix
 | **S1 对局文件与回放** ✅（2026-12-05，代码在 `packages/gamefiles`；回合编号如 2-1 尚未推算，留给 S3） | 解析 `TFTEoGStats.json`（只取自己的数据）与 `TFT.log`（阶段标记、买入事件，UTC 转本地时间）；**回放适配器**按时间线重放 `data/games/<局>/`；**匿名化工具**负责生成可以提交的 fixture，抹掉其他玩家的名字和 PUUID | 回放第 2 局得到的每个备战阶段的场上弈子，与 `.scratch/tft-agent/tools/analysis/game_timeline.py` 的输出逐帧一致；fixture 里只剩自己的数据 |
 | **S2 数据库同步** ✅（2026-12-05，见 `packages/data`；7 级商店概率有分歧，待游戏内复核） | 拉取 `chess/race/job/equip/hex.js`，归一化成弈子、羁绊、装备、海克斯模型，按版本缓存到用户数据目录（不进仓库）；从官方阵容 JSON 抽出**解锁条件**；建立 S19 的商店概率与卡池配置，并**核实数值**，来源写进配置 | 离线时用缓存也能启动；扎克、薇恩、派克的解锁条件可以查到；配置里写明每个数值的来源 |
 | **S3 状态模型** ✅（2026-12-05，`packages/core/src/state`；回合编号也在这里推算） | 三层来源合并（[21](../.scratch/tft-agent/issues/21-game-state-model.md)）：同一阶段内录入优先、跨阶段取较新来源；备战席标「已确认 / 推断 / 去向未知」；过期规则 | 单元测试覆盖 21 号票的全部规则，包括「德莱文 2★ 场上消失 → 去向未知」这个真实案例 |
-| **S4 引擎 v0** | 羁绊计数、阵容匹配（前 3 名）、散件合成与「给谁」（受 `chessRole` 定位约束）、**动作合法性校验**（装备槽已满、弈子不在、星级算错） | 校验器能拦下 22 号票里不思考模式犯的错（给满装的薇恩加装备）；在 10 个回归局面上，引擎输出与 07 上下文包里的「引擎输出」一致 |
-| **S5 UI A** | 把 [录入原型](../.scratch/tft-agent/prototypes/entry-ux-prototype.html) 的 A 布局移植成正式组件；通过 WebSocket 接收状态；买入提示逐条 ✓/✗；**一键删除已卖出的弈子**；第二屏用同一页面 | 回放第 2 局时，界面随阶段推进刷新；完成 T1 确认买入约 2 秒、T2 补录约 5 秒 |
-| **S6 教练** | 把 [run_eval.py](../.scratch/tft-agent/prototypes/llm-eval-22/run_eval.py) 的检索切片和系统提示移植到 `packages/coach`；流式输出；BYOK 设置界面，key 用 safeStorage 加密保存（开发时读 `~/.config/tft-master/llm.env`）；LLM 建议先过 S4 的校验器；**`pnpm eval`** 在 10 个局面上复现 22 号票的数字 | `pnpm eval` 报告 deepseek-flash 思考模式的延迟和格式合规，与 [research/22](../.scratch/tft-agent/research/22-llm-eval.md) 同一量级；校验器命中次数会记录下来 |
-| **S7 对局记录** | 用 SQLite 每个备战阶段存一帧（[12](../.scratch/tft-agent/issues/12-review-and-game-record.md)）：合并后的状态、原始快照、助手输出、日志事件；支持匿名化导出 | 回放一局后能按阶段取回任意一帧；导出文件里没有其他玩家的身份信息 |
+| **S4 引擎 v0** ✅（2026-12-05，`packages/core/src/engine`） | 羁绊计数、阵容匹配（前 3 名）、散件合成与「给谁」（受 `chessRole` 定位约束）、**动作合法性校验**（装备槽已满、弈子不在、星级算错） | 校验器能拦下 22 号票里不思考模式犯的错（给满装的薇恩加装备）；在 10 个回归局面上，引擎输出与 07 上下文包里的「引擎输出」一致 |
+| **S5 UI A** ✅（2026-12-05，`packages/web` + `apps/desktop/src/server.ts`；回放刷新已在 Chrome 里验证；T1/T2 用操作次数代替秒数测试，秒数待真人实测） | 把 [录入原型](../.scratch/tft-agent/prototypes/entry-ux-prototype.html) 的 A 布局移植成正式组件；通过 WebSocket 接收状态；买入提示逐条 ✓/✗；**一键删除已卖出的弈子**；第二屏用同一页面 | 回放第 2 局时，界面随阶段推进刷新；完成 T1 确认买入约 2 秒、T2 补录约 5 秒 |
+| **S6 教练** ✅（2026-12-05，`packages/coach` + `apps/desktop/src/coach.ts`；`pnpm eval` 结果见 [research/22](../.scratch/tft-agent/research/22-llm-eval.md) 的「S6 复测」） | 把 [run_eval.py](../.scratch/tft-agent/prototypes/llm-eval-22/run_eval.py) 的检索切片和系统提示移植到 `packages/coach`；流式输出；BYOK 设置界面，key 用 safeStorage 加密保存（开发时读 `~/.config/tft-master/llm.env`）；LLM 建议先过 S4 的校验器；**`pnpm eval`** 在 10 个局面上复现 22 号票的数字 | `pnpm eval` 报告 deepseek-flash 思考模式的延迟和格式合规，与 [research/22](../.scratch/tft-agent/research/22-llm-eval.md) 同一量级；校验器命中次数会记录下来 |
+| **S7 对局记录** ✅（2026-12-05，`packages/record` + `apps/desktop/src/recorder.ts`；导出用 `pnpm --filter @tft-master/record export-game`） | 用 SQLite 每个备战阶段存一帧（[12](../.scratch/tft-agent/issues/12-review-and-game-record.md)）：合并后的状态、原始快照、助手输出、日志事件；支持匿名化导出 | 回放一局后能按阶段取回任意一帧；导出文件里没有其他玩家的身份信息 |
+| **S8 实时对局文件** ✅（2026-12-05，S0–S7 之外补的切片：`packages/gamefiles/src/live.ts`） | 对局中跟随客户端写的 `TFT.log`（按字节偏移追读，只解码完整的行）和 `TFTEoGStats.json`（变化时重读，读到写了一半就下次再读），快照等到对应的备战阶段日志行之后再交给状态模型；每次读都是打开、读完、关闭。Windows 默认跟随 `%LOCALAPPDATA%\TFT\Saved\Logs`，`--live-dir` 可改；`--coach-auto` 让回放时也自动提问 | 模拟客户端按时间写出第 2 局的文件，实时来源得到的每个回合的场上与回放一致 |
 
 **S0 完成后公开仓库** ✅（2026-12-05 已公开。历史扫描未发现玩家名、PUUID 和 key；提交作者邮箱改写为 GitHub noreply，为清除旧 PR 引用里的邮箱，仓库删除后同名重建；研究笔记按默认保留）：
 
@@ -39,6 +40,12 @@ B 只卡 M2，不卡 M1。B 采到的新对局可以随时放进 A 的回放 fix
   4. 向用户汇报以上结果，**等用户确认后**再执行 `gh repo edit tzrea1-Q/tft-master --visibility public --accept-visibility-change-consequences`。
 
 **M1 演示**：在 Mac 上回放第 2 局。界面逐阶段刷新，教练在约 10 秒内给出方向和理由，可以追问；结束后数据库里有完整的对局记录。到 M1 末，再在 Windows 上实机跑一局（需要 B 线的结论）。
+
+- ✅（2026-12-05，Mac）：`serve --replay game2 --speed 2 --coach-auto`，在 Chrome 里看了 1-1 到 2-4。每个备战阶段自动给出方向，多数在 6–8 秒内出指令（2-2 那次 28 秒，拖进了战斗阶段）；追问「下个阶段该升级还是D牌？」约 5 秒出答案；记录库里每个备战阶段一帧，教练回答都挂在提问的那一帧上。演示中发现并修复：选秀回合（x-4）会把 x-3 那一帧的回合编号改掉。
+- ✅（2026-12-06，Windows 实机）：用 CI 安装包实打 6 局，实时来源全程正常：158 个备战阶段每个都记下一帧（带原始快照），教练每个阶段都自动给出回答，无报错；3 次后台重写。实测发现并修复：
+  - 客户端在开局前和每局结束后都会把 `TFTEoGStats.json` 覆盖成一份空文件（下一局的 gameId，所有人名次和血量都是 -1、没有棋子）。原来它会被当成终局快照，把最后一帧和名次改成 -1（6 局里 5 局受影响）；现在跳过这种空文件，也不让它顶掉还在等待的终局快照。终局快照不再等备战阶段行（结束后不会再有）。
+  - 客户端会把「结束」日志行（上报 EOG 数据）重复写 1–3 次，现在只算一次。
+  - 观察：实战中 21/158 条指令超过 30 字（评测集 10/10 合格），后续收紧提示词时再看。
 
 ## 3. 建议的会话节奏
 

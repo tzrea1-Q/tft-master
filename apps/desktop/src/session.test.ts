@@ -1,0 +1,91 @@
+import type { ServerMessage } from "@tft-master/core";
+import type { GameDatabase } from "@tft-master/data";
+import { describe, expect, it } from "vitest";
+import { buildCatalog } from "./catalog.ts";
+import { parseArgs } from "./replay.ts";
+import { Session } from "./session.ts";
+
+const stats = { life: 1, armor: 1, spellBlock: 1, attack: 1, attackSpeed: 1, attackRange: 1, magic: 1, startMagic: 1 };
+const unit = (id: string, name: string, cost: number, traitIds: string[], image = "") => ({
+  id, chessId: "1", name, image, cost, inShop: cost <= 5, traitIds, role: "物理射手", stats,
+  skill: { name: "", description: "" },
+});
+const db: GameDatabase = {
+  version: { version: "16.23", season: "2026.S19", time: "t" },
+  units: [
+    unit("DA_Ahri19", "阿狸", 4, ["DA_A"], "da_19_ahri.png"),
+    unit("DA_Gnar19", "纳尔", 1, ["DA_A"]),
+    unit("DA_Summon19", "召唤物", 8, []),
+  ],
+  traits: [{ id: "DA_A", tencentId: "1", name: "甲", kind: "origin", description: "", levels: [{ count: 2, text: "" }] }],
+  items: [],
+  augments: [],
+};
+const lineups = [{ id: "7", name: "测试阵容", units: [
+  { unitId: "DA_Ahri19", star: 2, items: [], carry: true },
+  { unitId: "DA_Gnar19", star: 2, items: [], carry: false },
+] }];
+
+describe("buildCatalog", () => {
+  it("lists shop units with pinyin keys, english key and portrait URL", () => {
+    const catalog = buildCatalog(db);
+    expect(catalog.version).toBe("16.23");
+    expect(catalog.units.map((u) => u.id)).toEqual(["DA_Gnar19", "DA_Ahri19"]);
+    expect(catalog.units[1]).toEqual({
+      id: "DA_Ahri19", name: "阿狸", cost: 4, traits: ["甲"],
+      image: "https://game.gtimg.cn/images/lol/act/img/tft/champions/da_19_ahri.png",
+      initials: "al", pinyin: "ali", en: "ahri",
+    });
+    expect(catalog.units[0]?.image).toBeNull();
+  });
+});
+
+describe("Session", () => {
+  it("greets a subscriber with the catalog and the state, then pushes changes", () => {
+    const session = new Session({ now: () => 0 });
+    const got: ServerMessage[] = [];
+    session.subscribe((m) => got.push(m));
+    expect(got.map((m) => m.type)).toEqual(["hello", "state"]);
+
+    session.apply({ type: "phase", at: 1, phase: "draft" });
+    const last = got.at(-1);
+    expect(last?.type === "state" && last.view.round?.label).toBe("1-1");
+  });
+
+  it("adds engine advice once the database is loaded", () => {
+    const session = new Session({ now: () => 0 });
+    const got: ServerMessage[] = [];
+    session.subscribe((m) => got.push(m));
+    session.apply({ type: "fileBoard", at: 1, health: 100, standing: 1, board: [{ unitId: "DA_Gnar19", star: 1, items: [] }] });
+    const before = got.at(-1);
+    expect(before?.type === "state" && before.advice.matches).toEqual([]);
+
+    session.setData(db, lineups);
+    const hello = got.findLast((m) => m.type === "hello");
+    expect(hello?.type === "hello" && hello.catalog.units).toHaveLength(2);
+    const after = got.at(-1);
+    expect(after?.type === "state" && after.advice).toMatchObject({
+      matches: [{ lineupId: "7", ratio: 0.5, missing: ["DA_Ahri19"] }],
+      targetUnitIds: ["DA_Gnar19", "DA_Ahri19"],
+    });
+  });
+
+  it("stops pushing after unsubscribe", () => {
+    const session = new Session();
+    const got: ServerMessage[] = [];
+    session.subscribe((m) => got.push(m))();
+    session.manual({ kind: "confirmAll" });
+    expect(got).toHaveLength(2);
+  });
+});
+
+describe("parseArgs", () => {
+  it("reads the replay, speed, LAN and port flags", () => {
+    expect(parseArgs(["electron", ".", "--replay", "dir", "--speed", "20", "--lan", "--port", "8787"])).toEqual({
+      replay: "dir", speed: 20, coachAuto: false, liveDir: null, lan: true, port: 8787,
+    });
+    expect(parseArgs([])).toEqual({ replay: null, speed: 1, coachAuto: false, liveDir: null, lan: false, port: 0 });
+    expect(parseArgs(["--coach-auto", "--live-dir", "C:/logs"])).toMatchObject({ coachAuto: true, liveDir: "C:/logs" });
+    expect(parseArgs(["--speed", "-3", "--port", "99999"])).toMatchObject({ speed: 1, port: 0 });
+  });
+});

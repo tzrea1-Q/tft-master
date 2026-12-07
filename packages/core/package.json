@@ -13,6 +13,7 @@
   },
   "dependencies": {},
   "devDependencies": {
-    "@tft-master/gamefiles": "workspace:*"
+    "@tft-master/gamefiles": "workspace:*",
+    "@tft-master/data": "workspace:*"
   }
 }

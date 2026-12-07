@@ -1,0 +1,191 @@
+// Local SQLite storage of game records, on Node's built-in node:sqlite (works
+// in Electron 45's Node 24 and in Node 22 for development; no native module).
+
+import { DatabaseSync } from "node:sqlite";
+import type { CoachEntry, Frame, GameRow, RecordedEvent, RecordSource } from "./types.ts";
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS games (
+  id INTEGER PRIMARY KEY,
+  source TEXT NOT NULL,
+  started_at INTEGER NOT NULL,
+  ended_at INTEGER,
+  placement INTEGER,
+  last_label TEXT,
+  data_version TEXT,
+  self_puuid TEXT
+);
+CREATE TABLE IF NOT EXISTS frames (
+  game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  round_index INTEGER NOT NULL,
+  label TEXT,
+  at INTEGER NOT NULL,
+  state TEXT NOT NULL,
+  advice TEXT NOT NULL,
+  raw TEXT,
+  coach TEXT NOT NULL DEFAULT '[]',
+  PRIMARY KEY (game_id, round_index)
+);
+CREATE TABLE IF NOT EXISTS events (
+  id INTEGER PRIMARY KEY,
+  game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  at INTEGER NOT NULL,
+  round_index INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  data TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS events_game ON events(game_id, at);
+`;
+
+type Row = Record<string, unknown>;
+const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+const s = (v: unknown) => (v === null || v === undefined ? null : String(v));
+
+function toGame(r: Row): GameRow {
+  return {
+    id: Number(r.id),
+    source: r.source as RecordSource,
+    startedAt: Number(r.started_at),
+    endedAt: n(r.ended_at),
+    placement: n(r.placement),
+    lastLabel: s(r.last_label),
+    dataVersion: s(r.data_version),
+    selfPuuid: s(r.self_puuid),
+  };
+}
+
+function toFrame(r: Row): Frame {
+  return {
+    gameId: Number(r.game_id),
+    roundIndex: Number(r.round_index),
+    label: s(r.label),
+    at: Number(r.at),
+    state: JSON.parse(String(r.state)) as Frame["state"],
+    advice: JSON.parse(String(r.advice)) as Frame["advice"],
+    raw: s(r.raw),
+    coach: JSON.parse(String(r.coach)) as CoachEntry[],
+  };
+}
+
+export class GameRecordStore {
+  private readonly db: DatabaseSync;
+
+  /** Opens (and creates if needed) the record database; ":memory:" for tests. */
+  constructor(path: string) {
+    this.db = new DatabaseSync(path);
+    if (path !== ":memory:") this.db.exec("PRAGMA journal_mode = WAL");
+    this.db.exec("PRAGMA foreign_keys = ON");
+    this.db.exec(SCHEMA);
+  }
+
+  startGame(game: { source: RecordSource; startedAt: number; dataVersion?: string | null; selfPuuid?: string | null }): number {
+    const r = this.db
+      .prepare("INSERT INTO games (source, started_at, data_version, self_puuid) VALUES (?, ?, ?, ?)")
+      .run(game.source, game.startedAt, game.dataVersion ?? null, game.selfPuuid ?? null);
+    return Number(r.lastInsertRowid);
+  }
+
+  updateGame(
+    id: number,
+    patch: Partial<Pick<GameRow, "endedAt" | "placement" | "lastLabel" | "dataVersion" | "selfPuuid">>,
+  ): void {
+    const columns: Record<string, string> = {
+      endedAt: "ended_at",
+      placement: "placement",
+      lastLabel: "last_label",
+      dataVersion: "data_version",
+      selfPuuid: "self_puuid",
+    };
+    const keys = Object.keys(patch).filter((k) => k in columns) as (keyof typeof patch)[];
+    if (keys.length === 0) return;
+    this.db
+      .prepare(`UPDATE games SET ${keys.map((k) => `${columns[k]} = ?`).join(", ")} WHERE id = ?`)
+      .run(...keys.map((k) => patch[k] ?? null), id);
+  }
+
+  /** Inserts or replaces the frame of a planning phase. A null `raw` keeps the stored snapshot. */
+  saveFrame(frame: Frame): void {
+    this.db
+      .prepare(
+        `INSERT INTO frames (game_id, round_index, label, at, state, advice, raw, coach)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (game_id, round_index) DO UPDATE SET
+           label = excluded.label, state = excluded.state, advice = excluded.advice,
+           raw = COALESCE(excluded.raw, frames.raw), coach = excluded.coach`,
+      )
+      .run(
+        frame.gameId,
+        frame.roundIndex,
+        frame.label,
+        frame.at,
+        JSON.stringify(frame.state),
+        JSON.stringify(frame.advice),
+        frame.raw,
+        JSON.stringify(frame.coach),
+      );
+  }
+
+  addEvent(event: RecordedEvent): void {
+    this.db
+      .prepare("INSERT INTO events (game_id, at, round_index, kind, data) VALUES (?, ?, ?, ?, ?)")
+      .run(event.gameId, event.at, event.roundIndex, event.kind, JSON.stringify(event.data));
+  }
+
+  /** Newest first. */
+  games(): GameRow[] {
+    return (this.db.prepare("SELECT * FROM games ORDER BY started_at DESC, id DESC").all() as Row[]).map(toGame);
+  }
+
+  game(id: number): GameRow | null {
+    const r = this.db.prepare("SELECT * FROM games WHERE id = ?").get(id) as Row | undefined;
+    return r ? toGame(r) : null;
+  }
+
+  /** Frames of a game in round order. */
+  frames(gameId: number): Frame[] {
+    return (
+      this.db.prepare("SELECT * FROM frames WHERE game_id = ? ORDER BY round_index").all(gameId) as Row[]
+    ).map(toFrame);
+  }
+
+  /** One frame by planning-phase index or by round label such as "4-2". */
+  frame(gameId: number, round: number | string): Frame | null {
+    const r = (
+      typeof round === "number"
+        ? this.db.prepare("SELECT * FROM frames WHERE game_id = ? AND round_index = ?").get(gameId, round)
+        : this.db.prepare("SELECT * FROM frames WHERE game_id = ? AND label = ? ORDER BY round_index LIMIT 1").get(gameId, round)
+    ) as Row | undefined;
+    return r ? toFrame(r) : null;
+  }
+
+  events(gameId: number): RecordedEvent[] {
+    return (this.db.prepare("SELECT * FROM events WHERE game_id = ? ORDER BY at, id").all(gameId) as Row[]).map((r) => ({
+      gameId: Number(r.game_id),
+      at: Number(r.at),
+      roundIndex: Number(r.round_index),
+      kind: String(r.kind),
+      data: JSON.parse(String(r.data)) as unknown,
+    }));
+  }
+
+  deleteGame(id: number): void {
+    this.db.prepare("DELETE FROM games WHERE id = ?").run(id);
+  }
+
+  /** Runs `fn` in one transaction (many writes during a fast replay). */
+  transaction<T>(fn: () => T): T {
+    this.db.exec("BEGIN");
+    try {
+      const out = fn();
+      this.db.exec("COMMIT");
+      return out;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  close(): void {
+    this.db.close();
+  }
+}

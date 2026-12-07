@@ -11,7 +11,7 @@ import {
 } from "./index.ts";
 
 const game2 = fileURLToPath(new URL("../fixtures/game2", import.meta.url));
-const firstFile = "105428_TFTEoGStats.json";
+const firstFile = "105449_TFTEoGStats.json";
 const phaseLine = "[2026.12.05-23.59.00:000][ 78]Phase[ETFTPhaseType::PlanningDeparture]";
 const ids = ["fake-local-puuid-00001", "fake-opponent-puuid-02", "fake-opponent-puuid-03"];
 const names = ["FakeLocalName", "FakeOpponentTwo", "FakeOpponentThree"];
@@ -118,21 +118,22 @@ test("loads and formats the fixture board timeline in chronological order", () =
   const { events } = loadRecording(game2);
   expect(events.map(({ at }) => at)).toEqual(events.map(({ at }) => at).sort((a, b) => a - b));
   const boards = events.filter((event) => event.kind === "board");
-  expect(boards).toHaveLength(39);
-  expect(boards[0]).toMatchObject({ file: firstFile, at: Date.UTC(2026, 11, 5, 2, 54, 28) });
+  // The empty file the client writes before the game (everyone at -1) is skipped.
+  expect(boards).toHaveLength(38);
+  // Snapshots are dated at the end of the second their file name gives.
+  expect(boards[0]).toMatchObject({ file: firstFile, at: Date.UTC(2026, 11, 5, 2, 54, 49, 999) });
   const lines = boards.map((event) => formatBoard(event));
-  expect(lines).toHaveLength(39);
-  expect(lines[0]).toMatch(/^10:54:28 hp=/);
+  expect(lines[0]).toMatch(/^10:54:49 hp=100 rank=2 /);
 });
 
-test("orders snapshots across midnight, with log events first on ties", () => {
+test("orders snapshots across midnight, after log lines of the same second", () => {
   const dir = syntheticRecording();
   rmSync(join(dir, "final/TFTEoGStats.json"));
   const { events } = loadRecording(dir);
   expect(events.map(({ kind, at }) => [kind, at])).toEqual([
     ["phase", Date.UTC(2026, 11, 5, 23, 59)],
-    ["board", Date.UTC(2026, 11, 5, 23, 59)],
-    ["board", Date.UTC(2026, 11, 6, 0, 0, 1)],
+    ["board", Date.UTC(2026, 11, 5, 23, 59, 0, 999)],
+    ["board", Date.UTC(2026, 11, 6, 0, 0, 1, 999)],
   ]);
   const board = events.find((event) => event.kind === "board")!;
   expect(formatBoard(board)).toBe("23:59:00 hp=100 rank=1 n=0 | ");
@@ -162,10 +163,15 @@ test("replay scales waits and aborts a pending sleep", async () => {
 
 // S1 acceptance: replaying a recording yields, per planning phase, exactly the
 // board that the planning-era oracle (.scratch/tft-agent/tools/analysis/game_timeline.py)
-// prints. expected-timeline.txt was produced by that script on the fixture.
+// prints. expected-timeline.txt was produced by that script on the fixture; the
+// oracle also prints the client's empty pre-game file, which the loader skips.
 test.each(["game1", "game2"])("replayed %s matches the game_timeline.py oracle", (game) => {
   const dir = fileURLToPath(new URL(`../fixtures/${game}`, import.meta.url));
-  const expected = readFileSync(join(dir, "expected-timeline.txt"), "utf8").trimEnd().split("\n");
+  const expected = readFileSync(join(dir, "expected-timeline.txt"), "utf8")
+    .trimEnd()
+    .split("\n")
+    .filter((line) => !/ hp=-1 rank=-1 n=0 \| $/.test(line));
+  expect(expected).toHaveLength(game === "game1" ? 27 : 38);
   const lines = loadRecording(dir)
     .events.filter((event) => event.kind === "board")
     .map((event) => formatBoard(event));

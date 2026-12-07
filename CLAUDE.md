@@ -6,12 +6,12 @@ PC 国服云顶之弈的开源对局助手。**做什么**看 [docs/mvp-spec.md]
 
 pnpm workspace（Node ≥22.12，pnpm 11）：
 
-- `apps/desktop`：Electron 主进程，esbuild 打成 `dist/main.cjs`，窗口加载 `packages/web` 的构建产物；所有 workspace 依赖都是 devDependencies（打包时已经 bundle 进去）。
-- `packages/web`：Web UI（Vite），桌面窗口与第二屏共用。
-- `packages/gamefiles`：对局文件来源。解析 `TFTEoGStats.json`（对外只给自己的 `OwnSnapshot`）和 `TFT.log`，识别本机玩家，回放录制目录，匿名化工具（`pnpm --filter @tft-master/gamefiles anonymize <原始录制> <输出目录>`）。可提交的 fixture 在 `packages/gamefiles/fixtures/`，只能由匿名化工具生成。
-- `packages/core`：状态模型（`src/state`：`reduce(state, event)` 折叠各来源事件，`view(state, now)` 按 21 号票的优先级和过期规则给出当前状态；`fromGameFiles` 把对局文件事件转成状态事件）与引擎。`packages/data`：数据库同步（腾讯静态数据按版本缓存到用户数据目录，离线回退到缓存）与每赛季人工配置（`config/s19.json`：商店概率、卡池、经验、解锁条件，每个数值带来源和状态）。`packages/coach`：LLM 教练。库包直接以 TS 源码导出（`exports: ./src/index.ts`），不单独构建。
+- `apps/desktop`：Electron 主进程，esbuild 打成 `dist/main.cjs`；所有 workspace 依赖都是 devDependencies（打包时已经 bundle 进去）。主进程持有一局的 `Session`（状态模型 + 引擎建议），起一个本地 HTTP + WebSocket 服务（`server.ts`，默认只听 127.0.0.1，`--lan` 打开第二屏；每次启动生成 token，页面 URL 带 `?t=`），窗口和第二屏都加载这个服务上的 `packages/web` 构建产物。`--replay <录制目录> --speed N` 回放一局录制（加 `--coach-auto` 才在回放时自动提问）；不回放时在 Windows 上跟随 `%LOCALAPPDATA%\TFT\Saved\Logs`，`--live-dir <目录>` 可改。
+- `packages/web`：Web UI（Vite + Preact），桌面窗口与第二屏共用。页面只渲染服务端推来的状态、只发 `ManualAction`，自己不改状态。消息格式在 `packages/core/src/protocol`。
+- `packages/gamefiles`：对局文件来源。解析 `TFTEoGStats.json`（对外只给自己的 `OwnSnapshot`）和 `TFT.log`，识别本机玩家，回放录制目录，实时跟随客户端写的对局文件（`LiveGameFiles`：轮询，每次读都是打开、读完、关闭），匿名化工具（`pnpm --filter @tft-master/gamefiles anonymize <原始录制> <输出目录>`）。可提交的 fixture 在 `packages/gamefiles/fixtures/`，只能由匿名化工具生成。
+- `packages/core`：状态模型（`src/state`：`reduce(state, event)` 折叠各来源事件，`view(state, now)` 按 21 号票的优先级和过期规则给出当前状态；`fromGameFiles` 把对局文件事件转成状态事件）与引擎（`src/engine`：`countTraits`、`matchLineups`、`itemPlan`、`validate`；引擎只依赖结构化的 `EngineDb`，不依赖 `packages/data`。`regression.test.ts` 在本地对照 07 上下文包的「引擎输出」，CI 里自动跳过）。`packages/data`：数据库同步（腾讯静态数据按版本缓存到用户数据目录，离线回退到缓存）与每赛季人工配置（`config/s19.json`：商店概率、卡池、经验、解锁条件，每个数值带来源和状态）。`packages/coach`：LLM 教练（22 号票）：`buildKnowledge` 把数据库和官方阵容渲染成知识包，`slice` 按局面检索，`renderSituation` 把状态渲染成与 07 上下文包同格式的局面，`streamChat` 是 fetch 直连的 OpenAI 兼容流式客户端，`checkAdvice` 从回答里抽出动作过引擎校验，`answer` 串起来（引擎命中硬问题时后台重写一次）。桌面端的 `coach.ts` 每个备战阶段自动问一次（回放时不自动问），并处理追问；BYOK 设置在 `llm-settings.ts`，key 用 safeStorage 加密存在用户数据目录。`packages/record`：对局记录（12 号票），基于 Node 内置的 `node:sqlite`：每个备战阶段一帧（合并状态、对局文件原始快照、教练回答），外加日志事件和录入；桌面端的 `recorder.ts` 订阅 Session 自动记录每一局（回放产生的记录标为 replay），存到用户数据目录的 `records.sqlite`。`exportGame` 单局导出时把对手改成「对手 1–7」、自己默认「我」，写出前扫描残留身份信息，命中就中止。库包直接以 TS 源码导出（`exports: ./src/index.ts`），不单独构建。
 
-命令：`pnpm test`（vitest，测试放在 `src/**/*.test.ts`）、`pnpm lint`、`pnpm typecheck`、`pnpm build`、`pnpm dev`（构建并启动桌面端）、`pnpm --filter @tft-master/desktop smoke`（启动后确认窗口渲染出 UI 即退出）。CI 见 `.github/workflows/ci.yml`：macOS 跑测试，Windows 打 NSIS 安装包、静默安装并做冒烟启动。
+命令：`pnpm test`（vitest，测试放在 `src/**/*.test.{ts,tsx}`，组件测试文件头加 `// @vitest-environment happy-dom`）、`pnpm lint`、`pnpm typecheck`、`pnpm build`、`pnpm dev`（构建并启动桌面端）、`pnpm --filter @tft-master/desktop smoke`（启动后确认窗口渲染出 UI 即退出）、`pnpm --filter @tft-master/desktop serve -- --replay ../../packages/gamefiles/fixtures/game2 --speed 20`（不启动 Electron，在浏览器里看回放；先 `pnpm --filter @tft-master/web build`）、`pnpm --filter @tft-master/record export-game --db <records.sqlite> [--list] [--game <id>] [--keep-self]`（列出或匿名化导出对局记录）、`pnpm eval [--no-thinking] [--only 08,09]`（真实调用 LLM 跑 07 的 01–10 号局面，结果写到 `data/eval/`）。CI 见 `.github/workflows/ci.yml`：macOS 跑测试，Windows 打 NSIS 安装包、静默安装并做冒烟启动。
 
 ## 语言
 
@@ -33,7 +33,7 @@ pnpm workspace（Node ≥22.12，pnpm 11）：
 
 ## 质量门
 
-回归评测集在 `.scratch/tft-agent/prototypes/agent-advice-07/packs/`（仅本地），包括 07 的 10 个真实局面，以及 19 号票采集的 6 个带商店的局面（11–16，由 `build_shop_situations.py` 生成）。改动教练、检索或提示词后，重跑评测，与 [research/22](.scratch/tft-agent/research/22-llm-eval.md) 的基线比较。默认模型是 deepseek-flash 思考模式；用户已决定不用 v4-pro。
+回归评测集在 `.scratch/tft-agent/prototypes/agent-advice-07/packs/`（仅本地）：07 的 10 个真实局面（01–10，`pnpm eval` 默认跑这些），以及 19 号票采集的带商店的局面（11 起，由 `build_shop_situations.py` 生成，用 `pnpm eval --only 11,12,…` 跑）。改动教练、检索或提示词后，跑 `pnpm eval`，与 [research/22](.scratch/tft-agent/research/22-llm-eval.md) 的基线比较。默认模型是 deepseek-flash 思考模式；用户已决定不用 v4-pro。
 
 ## 仓库
 

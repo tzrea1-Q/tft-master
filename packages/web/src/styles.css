@@ -1,0 +1,104 @@
+:root {
+  color-scheme: dark;
+  --bg: #14161c;
+  --panel: #1d2029;
+  --panel2: #262a35;
+  --line: #333949;
+  --text: #e8eaf0;
+  --mute: #a8aec0;
+  --acc: #8b7cf6;
+  --ok: #3ecf8e;
+  --warn: #f5a524;
+  --bad: #f0616d;
+  --c1: #9aa4b2;
+  --c2: #3fb950;
+  --c3: #3b82f6;
+  --c4: #a855f7;
+  --c5: #f5b301;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.45 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.assistant { width: 100%; max-width: 480px; margin: auto; background: var(--panel); }
+button, input { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 6px; }
+button { background: var(--panel2); padding: 4px 9px; min-height: 34px; cursor: pointer; }
+button:hover, input:focus { border-color: var(--acc); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+button.pri, button[aria-pressed="true"] { background: var(--acc); border-color: var(--acc); color: #12101d; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset:disabled { opacity: .7; }
+header, footer { padding: 8px 14px; }
+header.row { align-items: baseline; gap: 8px; }
+.connection { margin-left: auto; color: var(--mute); font-size: 12px; }
+footer { font-size: 12px; color: var(--mute); overflow-wrap: anywhere; user-select: text; }
+footer:empty { display: none; }
+
+.dir { padding: 12px 14px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, #2a2550, #1d2029); }
+.dir .line { font-size: 16px; font-weight: 700; margin: 2px 0; }
+.dir .why { font-size: 12px; color: #c9c4f5; margin-top: 6px; }
+.dir .toggle { font-size: 12px; color: #c9c4f5; margin-top: 4px; }
+.sec { position: relative; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.sec h2 { margin: 0 0 6px; font-size: 13px; color: var(--mute); font-weight: 600; }
+.section-head, .pend, .search, .tabs, .row { display: flex; align-items: center; gap: 6px; }
+.section-head { justify-content: space-between; }
+.row, .tabs { flex-wrap: wrap; }
+.pend { padding: 6px 8px; background: #2b2618; border: 1px solid #5c4a17; border-radius: 8px; margin: 4px 0; }
+.pend .prompt { flex: 1; }
+.pend > button:first-of-type { color: var(--ok); }
+.remove, .pend > button:last-of-type { color: var(--bad); }
+.muted { font-size: 12px; color: var(--mute); }
+
+.u {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 6px;
+  background: var(--panel2);
+  font-size: 12px;
+  position: relative;
+  overflow-wrap: anywhere;
+}
+.u img { width: 24px; height: 24px; flex: none; border-radius: 4px; object-fit: cover; }
+.u .st { color: var(--c5); font-size: 10px; letter-spacing: -1px; }
+.u.c1 { border-color: var(--c1); }
+.u.c2 { border-color: var(--c2); }
+.u.c3 { border-color: var(--c3); }
+.u.c4 { border-color: var(--c4); }
+.u.c5 { border-color: var(--c5); }
+.u.tgt::after { content: "🎯"; position: absolute; top: -7px; right: -4px; font-size: 10px; }
+.bench-unit { display: flex; align-items: center; gap: 3px; border: 1px solid var(--line); border-radius: 7px; padding: 2px; max-width: 100%; }
+.bench-unit.unknown { border: 1px dashed var(--warn); }
+.pop {
+  position: absolute;
+  right: 14px;
+  z-index: 2;
+  background: #0f1116;
+  border: 1px solid var(--acc);
+  border-radius: 8px;
+  padding: 6px;
+  display: flex;
+  gap: 4px;
+  box-shadow: 0 6px 20px #000a;
+}
+
+.drawer { background: #171920; padding: 10px 14px; }
+.search input { min-width: 0; flex: 1; background: #0f1116; padding: 6px 8px; font-size: 16px; }
+.tabs { margin: 8px 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; max-height: 230px; overflow: auto; padding: 7px 5px 2px; }
+
+.coach, .coach-expand { margin: 6px 0; overflow-wrap: anywhere; }
+.coach-expand { white-space: pre-wrap; }
+.coach-status { display: flex; align-items: center; gap: 8px; }
+.coach-tag { display: inline-block; padding: 2px 6px; border-radius: 6px; background: var(--panel2); font-size: 12px; }
+.coach-problems { color: var(--warn); list-style: none; padding: 0; margin: 4px 0; }
+.coach-error { color: var(--bad); }
+.llm-settings { display: grid; gap: 8px; }
+.llm-settings input:not([type="checkbox"]) { display: block; width: 100%; background: var(--bg); padding: 6px 8px; }
+.llm-settings button { justify-self: start; }
