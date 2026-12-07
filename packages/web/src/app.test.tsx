@@ -8,7 +8,7 @@ afterEach(cleanup);
 
 const ahri = { id: "DA_Ahri19", name: "阿狸", initials: "al", pinyin: "ali", en: "ahri", cost: 1, traits: ["法师"], image: null };
 const garen = { id: "Garen", name: "盖伦", initials: "gl", pinyin: "gailun", en: "garen", cost: 2, traits: ["斗士"], image: null };
-const hello: Extract<ServerMessage, { type: "hello" }> = { type: "hello", catalog: { version: "16.23", units: [ahri, garen] }, secondScreenUrl: null };
+const hello: Extract<ServerMessage, { type: "hello" }> = { type: "hello", catalog: { version: "16.23", units: [ahri, garen], items: [] }, secondScreenUrl: null };
 const equipped = { unitId: garen.id, star: 1, items: ["Sword"] };
 const fox = { unitId: ahri.id, star: 1, items: [] };
 
