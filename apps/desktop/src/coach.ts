@@ -1,9 +1,9 @@
 // The coach in the main process (issue 22, S6): asks the LLM once per planning
 // phase ("接下来怎么打？") and on every follow-up question, streams the answer
 // to every page, flags what the engine rejects at once and has the model
-// rewrite once in the background.
+// rewrite once in the background. A slow model is cut short (DEADLINES).
 
-import { answer, buildKnowledge, parseAdvice, renderSituation, type Knowledge, type SituationInput } from "@tft-master/coach";
+import { answer, buildKnowledge, DEADLINES, parseAdvice, renderSituation, type Deadlines, type Knowledge, type SituationInput } from "@tft-master/coach";
 import { AUTO_QUESTION, type ClientMessage, type CoachView, type StateEvent } from "@tft-master/core";
 import { seasonConfig, type GameDatabase, type Lineup } from "@tft-master/data";
 import type { LlmSettings, SettingsStore } from "./llm-settings.ts";
@@ -15,6 +15,7 @@ export interface CoachOptions {
   /** False while replaying a recording: no automatic (paid) questions. */
   autoAskAllowed: boolean;
   fetch?: typeof fetch;
+  deadlines?: Deadlines;
   now?: () => number;
   formatTime?: (at: number) => string;
   log?: (line: string) => void;
@@ -101,6 +102,7 @@ export class Coach {
       expand: null,
       problems: [],
       rewritten: false,
+      quick: false,
       error: null,
       firstTokenSeconds: null,
       totalSeconds: null,
@@ -141,6 +143,7 @@ export class Coach {
         holdings: { board: record.view.board, bench: record.view.bench },
         ...(this.opts.fetch ? { fetch: this.opts.fetch } : {}),
         signal: controller.signal,
+        deadlines: this.opts.deadlines ?? DEADLINES,
         onText: (stage, text) => {
           if (stage !== "first") return;
           publish({
@@ -150,16 +153,19 @@ export class Coach {
             firstTokenSeconds: view.firstTokenSeconds ?? (this.now() - t0) / 1000,
           });
         },
-        onFirst: (run, willRewrite) =>
+        onFirst: (run, willRewrite, quick) => {
+          if (quick) this.opts.log?.(`Coach: no answer in time, answered without thinking (${question === AUTO_QUESTION ? "automatic" : "follow-up"})`);
           publish({
             status: willRewrite ? "rewriting" : "done",
+            quick,
             text: run.chat.text,
             ...run.parsed,
             problems: run.check.problems.map(({ code, message }) => ({ code, message })),
             totalSeconds: willRewrite ? null : (this.now() - t0) / 1000,
-          }),
+          });
+        },
       });
-      if (result.rewrite) {
+      if (view.status === "rewriting") {
         const shown = result.shown;
         publish({
           status: "done",

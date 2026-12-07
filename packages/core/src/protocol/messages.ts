@@ -76,6 +76,8 @@ export interface CoachView {
   problems: { code: string; message: string }[];
   /** The shown answer is a rewrite after the engine objected to the first one. */
   rewritten: boolean;
+  /** Thinking took too long, so this is the quicker answer given without it. */
+  quick: boolean;
   error: string | null;
   /** Seconds from the question to the first answer token, and to the end. */
   firstTokenSeconds: number | null;

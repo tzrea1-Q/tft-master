@@ -2,16 +2,36 @@
 // the model's answer, check it against the engine, and if the engine finds a
 // hard problem, show the first answer flagged while the model rewrites once.
 // Used by the desktop app and by `pnpm eval`, so both measure the same thing.
+//
+// Deadlines keep one slow answer from eating a planning phase (about 35 s in real
+// games). Thinking usually starts answering within 14 s but has taken 66 s. If no
+// answer text has come by `quickAfterMs`, the same question is also sent without
+// thinking (about 2 s); whichever starts answering first is shown and the other is
+// cancelled, so the shown answer never changes under the player.
 
 import type { Holdings } from "@tft-master/core";
 import type { GameDatabase } from "@tft-master/data";
 import { checkFormat, parseAdvice, rewriteRequest } from "./advice.ts";
 import { checkAdvice, mustRewrite } from "./check.ts";
 import type { Knowledge } from "./knowledge.ts";
-import { streamChat, type ChatResult, type LlmConfig } from "./llm.ts";
+import { LlmError, streamChat, type ChatResult, type LlmConfig } from "./llm.ts";
 import { buildMessages, type ChatMessage } from "./prompt.ts";
 import { slice } from "./slice.ts";
 import type { AdviceCheck, FormatCheck, ParsedAdvice } from "./types.ts";
+
+export interface Deadlines {
+  /** Also ask without thinking if no answer text has come by then. */
+  quickAfterMs: number;
+  /** Cancel everything then; a first answer waiting for its rewrite is kept. */
+  giveUpAfterMs: number;
+}
+
+/** Quick answers land inside the 20 s budget of research/22; no planning phase seen lasted over 50 s. */
+export const DEADLINES: Deadlines = { quickAfterMs: 15_000, giveUpAfterMs: 45_000 };
+
+export class CoachTimeoutError extends Error {
+  override name = "CoachTimeoutError";
+}
 
 export interface AnswerRun {
   chat: ChatResult;
@@ -22,7 +42,9 @@ export interface AnswerRun {
 
 export interface Answer {
   first: AnswerRun;
-  /** Present when the first answer had a hard problem. */
+  /** The first answer came from the request without thinking, sent because thinking was slow. */
+  quick: boolean;
+  /** Present when the first answer had a hard problem and the rewrite arrived. */
   rewrite: AnswerRun | null;
   /** The run to show: the rewrite if it has no hard problem left, else the first. */
   shown: AnswerRun;
@@ -39,10 +61,12 @@ export interface AnswerInput {
   holdings: Holdings;
   fetch?: typeof fetch;
   signal?: AbortSignal;
+  /** None: wait for the model as long as it takes. */
+  deadlines?: Deadlines;
   /** Answer text streamed so far for the given stage. */
   onText?: (stage: "first" | "rewrite", textSoFar: string) => void;
   /** The first answer is complete and checked; a rewrite may follow. */
-  onFirst?: (run: AnswerRun, willRewrite: boolean) => void;
+  onFirst?: (run: AnswerRun, willRewrite: boolean, quick: boolean) => void;
 }
 
 async function run(input: AnswerInput, messages: ChatMessage[], stage: "first" | "rewrite"): Promise<AnswerRun> {
@@ -55,28 +79,98 @@ async function run(input: AnswerInput, messages: ChatMessage[], stage: "first" |
       input.onText?.(stage, text);
     },
   });
+  if (!chat.text.trim()) throw new LlmError("模型没有给出回答", null);
   const parsed = parseAdvice(chat.text);
   return { chat, parsed, format: checkFormat(chat.text), check: checkAdvice(parsed, input.holdings, input.db) };
 }
 
+const anySignal = (...signals: (AbortSignal | undefined)[]) =>
+  AbortSignal.any(signals.filter((s) => s !== undefined));
+
+/** The first answer, hedged with a request without thinking once `quickAfterMs` has passed. */
+function runFirst(input: AnswerInput, messages: ChatMessage[]): Promise<{ first: AnswerRun; quick: boolean }> {
+  const { deadlines } = input;
+  if (!deadlines || !input.config.thinking) {
+    return run(input, messages, "first").then((first) => ({ first, quick: false }));
+  }
+  return new Promise((resolve, reject) => {
+    const attempts: { quick: boolean; cancel: AbortController }[] = [];
+    let winner: (typeof attempts)[number] | null = null;
+    let running = 0;
+
+    const start = (quick: boolean) => {
+      const attempt = { quick, cancel: new AbortController() };
+      attempts.push(attempt);
+      running++;
+      const onText: AnswerInput["onText"] = (stage, text) => {
+        if (!winner) {
+          winner = attempt;
+          clearTimeout(timer);
+          for (const other of attempts) if (other !== attempt) other.cancel.abort();
+        }
+        if (winner === attempt) input.onText?.(stage, text);
+      };
+      const config = quick ? { ...input.config, thinking: false } : input.config;
+      run({ ...input, config, signal: anySignal(input.signal, attempt.cancel.signal), onText }, messages, "first").then(
+        (first) => {
+          if (winner === attempt) resolve({ first, quick });
+        },
+        (error: unknown) => {
+          running--;
+          // The loser's cancellation is not news; a failure matters once nothing else can answer.
+          if (winner ? winner !== attempt : running > 0) return;
+          clearTimeout(timer);
+          reject(error);
+        },
+      );
+    };
+
+    const timer = setTimeout(() => start(true), deadlines.quickAfterMs);
+    start(false);
+  });
+}
+
 export async function answer(input: AnswerInput): Promise<Answer> {
+  const { deadlines } = input;
+  if (!deadlines) return ask(input, input.signal);
+  const giveUp = new AbortController();
+  const timer = setTimeout(() => giveUp.abort(), deadlines.giveUpAfterMs);
+  try {
+    return await ask({ ...input, signal: anySignal(input.signal, giveUp.signal) }, input.signal);
+  } catch (error) {
+    if (giveUp.signal.aborted && !input.signal?.aborted) {
+      throw new CoachTimeoutError(`${deadlines.giveUpAfterMs / 1000} 秒内没有答完`);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** `cancelled`: the caller's own signal, as opposed to the final deadline. */
+async function ask(input: AnswerInput, cancelled: AbortSignal | undefined): Promise<Answer> {
   const sliceText = slice(input.situation, input.knowledge);
   const messages = buildMessages(sliceText, input.situation);
-  const first = await run(input, messages, "first");
+  const { first, quick } = await runFirst(input, messages);
   const willRewrite = mustRewrite(first.check);
-  input.onFirst?.(first, willRewrite);
+  input.onFirst?.(first, willRewrite, quick);
   let rewrite: AnswerRun | null = null;
   if (willRewrite) {
-    rewrite = await run(
-      input,
-      [
-        ...messages,
-        { role: "assistant", content: first.chat.text },
-        { role: "user", content: rewriteRequest(first.check.problems) },
-      ],
-      "rewrite",
-    );
+    try {
+      rewrite = await run(
+        quick ? { ...input, config: { ...input.config, thinking: false } } : input,
+        [
+          ...messages,
+          { role: "assistant", content: first.chat.text },
+          { role: "user", content: rewriteRequest(first.check.problems) },
+        ],
+        "rewrite",
+      );
+    } catch (error) {
+      // The first answer, flagged with its problems, is still worth showing.
+      if (cancelled?.aborted) throw error;
+    }
   }
   const shown = rewrite && !mustRewrite(rewrite.check) ? rewrite : first;
-  return { first, rewrite, shown, contextChars: sliceText.length + input.situation.length };
+  return { first, quick, rewrite, shown, contextChars: sliceText.length + input.situation.length };
 }
