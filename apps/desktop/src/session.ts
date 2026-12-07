@@ -15,6 +15,7 @@ import {
   type GameState,
   type LlmSettingsView,
   type ManualAction,
+  type ScreenStatus,
   type ServerMessage,
   type StateEvent,
   type StateView,
@@ -60,6 +61,7 @@ export class Session {
   private purchases: { at: number; unitId: string }[] = [];
   private coach: CoachView | null = null;
   private settings: Omit<LlmSettingsView, "editable"> | null = null;
+  private screen: ScreenStatus | null = null;
   private readonly subscribers = new Set<Subscriber>();
   private readonly eventListeners = new Set<(event: StateEvent) => void>();
   private readonly now: () => number;
@@ -84,6 +86,15 @@ export class Session {
   }
 
   apply(event: StateEvent): void {
+    if (event.type === "screen") {
+      // The screen is read every second or two and mostly says what it said before.
+      const before = JSON.stringify(this.view());
+      const next = reduce(this.state, event);
+      const same = JSON.stringify(view(next, this.now())) === before;
+      this.state = next;
+      if (!same) this.publish(event);
+      return;
+    }
     // Mirrors `reduce`: the first carousel after the end-of-game stats starts a new game.
     if (this.state.ended && event.type === "phaseEnd" && event.phase === "draft") {
       this.boards = [];
@@ -98,8 +109,21 @@ export class Session {
       else this.boards.push({ at: event.at, round, health: event.health, board: event.board });
     }
     if (event.type === "purchase") this.purchases.push({ at: event.at, unitId: event.unitId });
-    this.broadcast(this.snapshot());
+    this.publish(event);
+  }
+
+  private publish(event: StateEvent): void {
+    this.refresh();
     for (const l of this.eventListeners) l(event);
+  }
+
+  /** Sends the state again: what the screen said may have expired. */
+  refresh(): void {
+    this.broadcast(this.snapshot());
+  }
+
+  view(): StateView {
+    return view(this.state, this.now());
   }
 
   manual(action: ManualAction): void {
@@ -113,7 +137,7 @@ export class Session {
   }
 
   record(): GameRecord {
-    const v = view(this.state, this.now());
+    const v = this.view();
     return { view: v, advice: this.advice(v), boards: [...this.boards], purchases: [...this.purchases] };
   }
 
@@ -127,12 +151,17 @@ export class Session {
     for (const s of this.subscribers) s.send(this.settingsFor(s));
   }
 
+  setScreen(screen: ScreenStatus): void {
+    this.screen = screen;
+    for (const s of this.subscribers) s.send({ type: "screen", screen: { ...screen, editable: s.local } });
+  }
+
   hello(): ServerMessage {
     return { type: "hello", catalog: this.catalog, secondScreenUrls: this.secondScreenUrls };
   }
 
   snapshot(): ServerMessage {
-    const v = view(this.state, this.now());
+    const v = this.view();
     return { type: "state", view: v, advice: this.advice(v) };
   }
 
@@ -144,6 +173,7 @@ export class Session {
     listener(this.snapshot());
     if (this.coach) listener({ type: "coach", coach: this.coach });
     if (this.settings) listener(this.settingsFor(sub));
+    if (this.screen) listener({ type: "screen", screen: { ...this.screen, editable: sub.local } });
     return () => this.subscribers.delete(sub);
   }
 

@@ -15,7 +15,7 @@ const db: GameDatabase = {
   units: [
     unit("DA_Ahri19", "阿狸", 4, ["DA_A"], "da_19_ahri.png"),
     unit("DA_Gnar19", "纳尔", 1, ["DA_A"]),
-    unit("DA_Summon19", "召唤物", 8, []),
+    unit("DA_Summon19", "召唤物", 0, []),
   ],
   traits: [{ id: "DA_A", tencentId: "1", name: "甲", kind: "origin", description: "", levels: [{ count: 2, text: "" }] }],
   items: [{ id: "DA_Edge", tencentId: "1", name: "无尽之刃", image: "da_edge.png", type: "2", description: "", recipe: [] }],

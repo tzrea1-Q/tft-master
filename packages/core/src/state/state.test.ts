@@ -221,6 +221,37 @@ describe("gold and level", () => {
   });
 });
 
+describe("screen readings", () => {
+  const reading = (at: number, stage: string | null): StateEvent => ({
+    type: "screen", at, stage, gold: 34, level: 6, xp: { have: 12, need: 36 },
+    shop: [{ kind: "unit", unitId: "DA_Kaisa19" }, { kind: "empty" }, { kind: "other" }, { kind: "empty" }, { kind: "empty" }],
+  });
+  const start: StateEvent = { type: "phaseEnd", at: 1000, phase: "draft" }; // into 1-2
+
+  it("gives the XP and the shop", () => {
+    const v = view(run([start, reading(2000, "1-2")]), 3000);
+    expect(v.xp).toEqual({ have: 12, need: 36 });
+    expect(v.shop?.[0]).toEqual({ kind: "unit", unitId: "DA_Kaisa19" });
+    expect(view(run([start, reading(2000, "1-2")]), 7001)).toMatchObject({ xp: null, shop: null });
+  });
+
+  it("ignores a reading of another round, but not one whose round could not be read", () => {
+    expect(view(run([start, reading(2000, "2-1")]), 3000).gold).toBeNull();
+    expect(view(run([start, reading(2000, null)]), 3000).gold?.value).toBe(34);
+  });
+
+  it("holds into combat, but not past the income at the start of planning", () => {
+    const inCombat = [start, reading(2000, "1-2"), combat(2500)];
+    expect(view(run(inCombat), 3000).gold?.value).toBe(34);
+    expect(view(run([...inCombat, planning(3000)]), 3100)).toMatchObject({ gold: null, shop: null });
+  });
+
+  it("gives no XP for a level the user corrected", () => {
+    const v = view(run([start, reading(2000, "1-2"), { type: "manual", at: 2100, action: { kind: "setLevel", value: 7 } }]), 3000);
+    expect(v).toMatchObject({ level: { value: 7, source: "manual" }, xp: null });
+  });
+});
+
 describe("bench reconciliation against the board", () => {
   it("keeps the bench across planning phases", () => {
     const state = run([

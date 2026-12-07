@@ -10,5 +10,7 @@ export {
   type ClientMessage,
   type CoachView,
   type LlmSettingsView,
+  type ScreenStatus,
+  type ScreenStatusView,
   type ServerMessage,
 } from "./messages.ts";

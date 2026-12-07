@@ -148,6 +148,29 @@ describe("Coach answers", () => {
     expect(lastCoach(local)).toEqual(lastCoach(remote));
   });
 
+  it("prepares the answer from the gold seen in combat, and keeps it when income changes that", async () => {
+    const { session, coach, asked, local } = setup({ env: ENV, answers: ["【指令】升级\n【理由】\n1. a"] });
+    const look = (gold: number) => session.apply({
+      type: "screen", at: 0, gold, level: 3, xp: null, shop: [{ kind: "unit", unitId: "DA_Bee99" }],
+    });
+    session.apply({ type: "phaseEnd", at: 0, phase: "draft" });
+    look(7);
+    fight(session, 1000);
+    await settle();
+    expect(asked[0]).toContain("- 金币：7（屏幕识别，备战开始前，还会加上回合收入）");
+    expect(asked[0]).not.toContain("## 商店");
+
+    planning(session, 2000);
+    look(12);
+    await settle();
+    expect(asked).toHaveLength(1);
+    expect(lastCoach(local)).toMatchObject({ directive: "升级", label: "1-3" });
+
+    await coach.ask("买谁？");
+    expect(asked[1]).toContain("- 金币：12（屏幕识别）");
+    expect(asked[1]).toContain("## 商店（屏幕识别）\n\n1. 蜜蜂");
+  });
+
   it("asks again when the player bought something during the combat", async () => {
     const { session, asked, local } = setup({ env: ENV, answers: ["【指令】旧\n【理由】\n1. a", "【指令】新\n【理由】\n1. b"] });
     session.apply({ type: "phaseEnd", at: 0, phase: "draft" });

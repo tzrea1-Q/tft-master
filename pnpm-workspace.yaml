@@ -7,6 +7,10 @@ packages:
 allowBuilds:
   esbuild: true
   electron-winstaller: false
+  # Ships prebuilt binaries as optional packages.
+  koffi: false
+  # Only a version-scheme check.
+  protobufjs: false
 
 overrides:
   # app-builder-lib 26.18 uses ElectronDownloadCacheMode, which @electron/get

@@ -1,8 +1,19 @@
 import { useState } from "preact/hooks";
-import type { ClientMessage, LlmSettingsView } from "@tft-master/core";
+import type { ClientMessage, LlmSettingsView, ScreenStatusView } from "@tft-master/core";
 
-export function SettingsPage({ settings, connected, secondScreenUrls, version, send }: {
+const SCREEN: Record<ScreenStatusView["state"], string> = {
+  off: "已关闭",
+  starting: "正在启动…",
+  reading: "正在识别",
+  noHud: "游戏在前台，但现在看不到商店",
+  away: "游戏不在前台，暂停识别",
+  error: "识别出错",
+  unsupported: "",
+};
+
+export function SettingsPage({ settings, screen, connected, secondScreenUrls, version, send }: {
   settings: LlmSettingsView | null;
+  screen: ScreenStatusView | null;
   connected: boolean;
   secondScreenUrls: string[];
   version: string | null;
@@ -35,6 +46,13 @@ export function SettingsPage({ settings, connected, secondScreenUrls, version, s
       <div class="actions"><button class="primary" disabled={!connected}>保存</button>
         {saved && <span class="muted" role="status">已保存</span>}</div>
     </form> : <section class="block"><p class="muted">教练设置只能在电脑上修改。</p></section>}
+    {screen?.editable && screen.state !== "unsupported" && <section class="block settings">
+      <header><h2>屏幕识别</h2><span class={screen.state === "error" ? "error" : "muted"} role="status">{SCREEN[screen.state]}</span></header>
+      <label class="check"><input type="checkbox" checked={screen.enabled} disabled={!connected}
+        onChange={(event) => send({ type: "setScreen", enabled: event.currentTarget.checked })} /> 自动读取金币、等级和商店</label>
+      {screen.error && <p class="error">{screen.error}</p>}
+      <p class="muted">只在游戏窗口位于前台时看屏幕上的回合数和底栏，读完即丢，不保存截图。</p>
+    </section>}
     <section class="block">
       {secondScreenUrls.length > 0 && <>
         <p>手机打开这个地址<br /><span class="url">{secondScreenUrls[0]}</span></p>

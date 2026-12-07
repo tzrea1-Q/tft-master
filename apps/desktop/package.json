@@ -23,12 +23,17 @@
     "@tft-master/data": "workspace:*",
     "@tft-master/gamefiles": "workspace:*",
     "@tft-master/record": "workspace:*",
+    "@tft-master/vision": "workspace:*",
     "@tft-master/web": "workspace:*",
+    "onnxruntime-web": "1.31.1",
     "@types/ws": "^8.18.2",
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "pinyin-pro": "^3.29.5",
     "ws": "^8.23.1"
+  },
+  "dependencies": {
+    "koffi": "3.4.1"
   }
 }

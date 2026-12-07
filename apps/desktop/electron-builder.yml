@@ -6,12 +6,18 @@ extraMetadata:
   name: tft-master
 directories:
   output: release
-# Everything the app needs is bundled into dist/ by scripts/build.mjs,
-# so no node_modules are packaged (all workspace deps are devDependencies).
+# Everything the app needs is bundled into dist/ by scripts/build.mjs, so the only
+# node module packaged is koffi, which is native (the one production dependency).
 files:
   - dist/**/*
   - package.json
+  - "!node_modules/koffi/{doc,vendor,lib}/**"
 asar: true
+# onnxruntime loads its WebAssembly by path.
+asarUnpack:
+  - dist/ocr/**
+# koffi ships prebuilt.
+npmRebuild: false
 win:
   target: nsis
   artifactName: TFT-Master-Setup-${version}.${ext}

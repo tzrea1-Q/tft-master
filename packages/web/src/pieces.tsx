@@ -83,6 +83,13 @@ export function PiecesPage({ view, catalog, byId, targets, disabled, act }: Piec
   return <fieldset disabled={disabled}>
     {drawer ? <Drawer key={drawer} destination={drawer} board={board} catalog={catalog} targets={targets} act={act}
       close={() => setDrawer(null)} /> : <>
+      {view?.shop && <section class="block" aria-label="商店">
+        <header><h2>商店</h2><span class="muted">{view.xp && `经验 ${view.xp.have}/${view.xp.need}，`}屏幕识别</span></header>
+        <ol class="units named shop">{view.shop.map((slot, i) => <li key={i}>{slot.kind === "unit" ? <>
+          <Portrait id={slot.unitId} unit={byId.get(slot.unitId)} />
+          <span class="label">{unitName(slot.unitId, byId.get(slot.unitId))}</span>
+        </> : <span class="label">{slot.kind === "empty" ? "空" : "其他"}</span>}</li>)}</ol>
+      </section>}
       <section class="block">
         <header><h2>场上</h2>
           <span class="muted">{view?.board && (!view.board.current ? "几回合前" : view.board.source === "manual" ? "手动录入"

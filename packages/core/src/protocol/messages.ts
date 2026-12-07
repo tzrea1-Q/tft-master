@@ -56,7 +56,8 @@ export type ServerMessage =
     }
   | { type: "state"; view: StateView; advice: Advice }
   | { type: "coach"; coach: CoachView | null }
-  | { type: "settings"; llm: LlmSettingsView };
+  | { type: "settings"; llm: LlmSettingsView }
+  | { type: "screen"; screen: ScreenStatusView };
 
 /** The LLM coach's answer for the current planning phase or the last follow-up question. */
 export interface CoachView {
@@ -98,9 +99,24 @@ export interface LlmSettingsView {
   autoAsk: boolean;
 }
 
+/** Screen recognition, as the settings page shows it. */
+export interface ScreenStatus {
+  enabled: boolean;
+  /**
+   * "reading": the HUD is being read. "noHud": the game is in front without it (carousel, augments, loading).
+   * "away": another window is in front. "unsupported": not on Windows.
+   */
+  state: "off" | "starting" | "reading" | "noHud" | "away" | "error" | "unsupported";
+  error: string | null;
+}
+
+/** Only the desktop window may turn it on or off. */
+export type ScreenStatusView = ScreenStatus & { editable: boolean };
+
 export type ClientMessage =
   | { type: "manual"; action: ManualAction }
   | { type: "ask"; question: string }
+  | { type: "setScreen"; enabled: boolean }
   | {
       type: "setLlm";
       baseUrl: string;
@@ -182,6 +198,8 @@ export function parseClientMessage(text: string): ClientMessage | null {
       const question = m.question.trim();
       return question && [...question].length <= MAX_QUESTION_CHARS ? { type: "ask", question } : null;
     }
+    case "setScreen":
+      return typeof m.enabled === "boolean" ? { type: "setScreen", enabled: m.enabled } : null;
     case "setLlm": {
       const text = (v: unknown, max: number) => typeof v === "string" && v.trim().length > 0 && v.length <= max;
       if (!text(m.baseUrl, 300) || !text(m.model, 100) || typeof m.thinking !== "boolean" || typeof m.autoAsk !== "boolean") {

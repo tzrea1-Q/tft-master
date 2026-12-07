@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/preact";
 import { afterEach, expect, test, vi } from "vitest";
-import { AUTO_QUESTION, type BenchUnit, type ClientMessage, type CoachView, type LlmSettingsView, type Piece,
+import { AUTO_QUESTION, type BenchUnit, type ClientMessage, type CoachView, type LlmSettingsView, type Piece, type ScreenStatusView,
   type ServerMessage } from "@tft-master/core";
 import { App } from "./app.tsx";
 
@@ -32,7 +32,7 @@ function state(label = "2-1", units: Piece[] = [equipped], bench: BenchUnit[] = 
     type: "state",
     view: {
       round: { label, index: 1, phase: "planning", phaseAt: 0 },
-      health: 95, standing: 3, gold: null, level: null,
+      health: 95, standing: 3, gold: null, level: null, xp: null, shop: null,
       board: { units, current: true, round: 1, source: "file" }, bench,
     },
     advice: { matches, traits: [], targetUnitIds: [] },
@@ -45,7 +45,7 @@ const benchUnit = (key: string, status: BenchUnit["status"], unitId = ahri.id): 
 
 function setup(props: Partial<Parameters<typeof App>[0]> = {}) {
   const send = vi.fn<(message: ClientMessage) => void>();
-  const all = { hello, state: state(), coach: null, settings, connected: true, send, ...props };
+  const all = { hello, state: state(), coach: null, settings, screen: null, connected: true, send, ...props };
   const result = render(<App {...all} />);
   return { ...result, send, update: (next: Partial<typeof all>) => result.rerender(<App {...all} {...next} />) };
 }
@@ -288,6 +288,30 @@ test("saves settings with an optional key and clears it on save", () => {
   expect(screen.getByLabelText<HTMLInputElement>("API Key").value).toBe("");
 });
 
+test("shows the shop and XP read off the screen", () => {
+  const { update } = setup({ wide: true });
+  expect(screen.queryByRole("region", { name: "商店" })).toBeNull();
+  const now = state();
+  update({ wide: true, state: { ...now, view: { ...now.view, xp: { have: 12, need: 36 },
+    shop: [{ kind: "unit", unitId: ahri.id }, { kind: "empty" }, { kind: "other" }] } } });
+  const shop = screen.getByRole("region", { name: "商店" });
+  expect(within(shop).getAllByRole("listitem").map((li) => li.querySelector(".label")!.textContent)).toEqual(["阿狸", "空", "其他"]);
+  expect(within(shop).getByText(/经验 12\/36/)).toBeTruthy();
+});
+
+test("turns screen recognition on and off, and says what it is doing", () => {
+  const reading: ScreenStatusView = { enabled: true, state: "reading", error: null, editable: true };
+  const { send, update } = setup({ screen: reading });
+  click("设置");
+  expect(screen.getByText("正在识别")).toBeTruthy();
+  fireEvent.click(screen.getByLabelText("自动读取金币、等级和商店"));
+  expect(send).toHaveBeenCalledWith({ type: "setScreen", enabled: false });
+  update({ screen: { ...reading, state: "error", error: "BitBlt failed" } });
+  expect(screen.getByText("BitBlt failed")).toBeTruthy();
+  update({ screen: { ...reading, editable: false } });
+  expect(screen.queryByText("屏幕识别")).toBeNull();
+});
+
 // --- Shell ---
 
 test("shows own units, coach and lineups side by side in a wide window", () => {
@@ -307,7 +331,7 @@ test("sets data-ready after rendering the first state", () => {
   mount.id = "app";
   document.body.append(mount);
   try {
-    const props = { hello, coach: null, settings: null, connected: true, send: vi.fn() };
+    const props = { hello, coach: null, settings: null, screen: null, connected: true, send: vi.fn() };
     const { rerender } = render(<App {...props} state={null} />, { container: mount });
     expect(mount.dataset.ready).toBeUndefined();
     rerender(<App {...props} state={state()} />);

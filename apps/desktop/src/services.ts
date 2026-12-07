@@ -3,15 +3,17 @@
 // plain-Node dev server (serve.ts), which has no Electron.
 
 import { fromGameFiles } from "@tft-master/core";
-import { parseLineups, syncDatabase } from "@tft-master/data";
+import { parseLineups, seasonConfig, syncDatabase } from "@tft-master/data";
 import { LiveGameFiles } from "@tft-master/gamefiles";
 import { GameRecordStore } from "@tft-master/record";
+import { vocabulary } from "@tft-master/vision/hud";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { Coach } from "./coach.ts";
 import { SettingsStore, type KeyCipher } from "./llm-settings.ts";
 import { Recorder } from "./recorder.ts";
 import { replayInto } from "./replay.ts";
+import { ScreenWatch, type ScreenProcess } from "./screen/watch.ts";
 import { startServer, type RunningServer } from "./server.ts";
 import { Session } from "./session.ts";
 
@@ -35,6 +37,8 @@ export interface ServicesOptions {
   envFile: string | null;
   /** SQLite file for the game record; null records nothing (smoke test). */
   recordPath: string | null;
+  /** Starts the process that reads the screen; absent where that cannot be done. */
+  startScreen?: (() => ScreenProcess) | null;
   log?: (line: string) => void;
 }
 
@@ -64,12 +68,17 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
   const recorder = store
     ? new Recorder({ session, store, source: opts.replay ? "replay" : "live", log })
     : null;
+  // A replay is not what is on the screen.
+  const screen = new ScreenWatch({ session, start: opts.replay ? null : (opts.startScreen ?? null), settingsDir: opts.settingsDir, log });
   const server = await startServer({
     session,
     staticDir: opts.staticDir,
     lan: opts.lan,
     port: opts.port,
-    onClient: (message, ctx) => coach.handle(message, ctx),
+    onClient: (message, ctx) => {
+      if (message.type !== "setScreen") coach.handle(message, ctx);
+      else if (ctx.local) screen.setEnabled(message.enabled);
+    },
   });
   if (server.lanUrls.length) log(`Second screen: ${server.lanUrls.join(" or ")}`);
 
@@ -79,6 +88,7 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
         const lineups = lineupsRaw ? parseLineups(lineupsRaw) : [];
         session.setData(db, lineups);
         coach.setData(db, lineups);
+        screen.setVocabulary(vocabulary(db, seasonConfig(db.version.season)));
         log(`Database loaded from ${source} (${db.version.version})`);
       })
       .catch((error: unknown) => log(`Database unavailable: ${String(error)}`));
@@ -121,6 +131,7 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
     stop: async () => {
       abort.abort();
       live?.stop();
+      screen.stop();
       coach.stop();
       recorder?.stop();
       await server.close();

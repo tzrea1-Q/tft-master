@@ -25,6 +25,12 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: OCR model (downloaded by the build)
+        uses: actions/cache@v6
+        with:
+          path: data/cache/ocr
+          key: ocr-${{ hashFiles('apps/desktop/scripts/ocr-model.mjs') }}
+          enableCrossOsArchive: true
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
@@ -43,6 +49,12 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: OCR model (downloaded by the build)
+        uses: actions/cache@v6
+        with:
+          path: data/cache/ocr
+          key: ocr-${{ hashFiles('apps/desktop/scripts/ocr-model.mjs') }}
+          enableCrossOsArchive: true
       - run: pnpm build
       - run: pnpm --filter @tft-master/desktop package:win
       - name: Install silently and launch the installed app
@@ -56,9 +68,10 @@ jobs:
           $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'TFT Master.exe' | Select-Object -First 1
           if (-not $exe) { throw 'installed app not found' }
           Write-Host "Launching $($exe.FullName) --smoke-test"
-          $app = Start-Process -FilePath $exe.FullName -ArgumentList '--smoke-test' -Wait -PassThru
+          $app = Start-Process -FilePath $exe.FullName -ArgumentList '--smoke-test' -Wait -PassThru -RedirectStandardOutput smoke.log -RedirectStandardError smoke.err
+          Get-Content smoke.log, smoke.err -Encoding utf8
           if ($app.ExitCode -ne 0) { throw "smoke test failed with exit code $($app.ExitCode)" }
-          Write-Host 'Installed app opened a window and rendered the UI'
+          Write-Host 'Installed app opened a window, rendered the UI and can read the screen'
       - uses: actions/upload-artifact@v7
         with:
           name: windows-installer
