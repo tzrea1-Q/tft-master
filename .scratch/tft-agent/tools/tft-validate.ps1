@@ -404,6 +404,7 @@ Write-Host ""
 Write-Host "Running. Minimize the small 'TFT Validate' window and play." -ForegroundColor Green
 Write-Host "During a match press $hkName a few times WHILE THE GAME IS IN FRONT (e.g. at 2-1, 3-2, 4-1)." -ForegroundColor Green
 Write-Host "Each press saves a screenshot and should pop the helper window to the front; Alt-Tab back to the game." -ForegroundColor Green
+if ($hkName -ne 'Ctrl+Alt+S') { Write-Host "NOTE: Ctrl+Alt+S is taken by another program. The hotkey for this run is: $hkName" -ForegroundColor Yellow }
 if ($isAdmin) { Write-Host "NOTE: this PowerShell is elevated. Ticket 19 still needs one match run WITHOUT 'Run as administrator'." -ForegroundColor Yellow }
 Write-Host "You can keep this running for several matches. Stop with Ctrl+C here ~30s after the last match ends." -ForegroundColor Green
 Write-Host ""

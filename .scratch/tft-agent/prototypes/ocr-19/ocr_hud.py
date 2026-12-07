@@ -22,7 +22,7 @@ THREADS = int(sys.argv[sys.argv.index('--threads') + 1]) if '--threads' in sys.a
 # a 3024x1964 window), so another size is k = h / 2160, x measured from the center. 16:9 sizes are plain linear scaling.
 # WINDOWED: a windowed game's screenshot includes the title bar and border; screenshot size -> client (left, top, w, h).
 # The app should ask Windows for the client rectangle instead of this table.
-WINDOWED = {(3028, 2011): (2, 45, 3024, 1964)}
+WINDOWED = {(3028, 2011): (2, 45, 3024, 1964), (3028, 2018): (2, 52, 3024, 1964), (3029, 2018): (2, 52, 3025, 1964)}
 CARD_X = [1098, 1502, 1906, 2310, 2714]
 ROIS = {'level': (680, 1768, 800, 1820), 'xp': (915, 1768, 1035, 1820), 'gold': (1990, 1765, 2125, 1828), 'stage': (1515, 8, 1640, 64)}
 for i, x in enumerate(CARD_X):
