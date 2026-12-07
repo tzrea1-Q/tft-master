@@ -1,10 +1,10 @@
-import type { CoachView, LlmSettingsView, ServerMessage } from "@tft-master/core";
+import { AUTO_QUESTION, type CoachView, type LlmSettingsView, type ServerMessage } from "@tft-master/core";
 import type { GameDatabase } from "@tft-master/data";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { AUTO_QUESTION, Coach } from "./coach.ts";
+import { Coach } from "./coach.ts";
 import { SettingsStore, type KeyCipher } from "./llm-settings.ts";
 import { Session } from "./session.ts";
 
@@ -17,8 +17,8 @@ const db: GameDatabase = {
   }],
   traits: [],
   items: [
-    { id: "DA_Sword", tencentId: "1", name: "长剑", type: "1", description: "", recipe: [] },
-    { id: "DA_Edge", tencentId: "2", name: "利刃", type: "2", description: "", recipe: ["DA_Sword", "DA_Sword"] },
+    { id: "DA_Sword", tencentId: "1", name: "长剑", image: "", type: "1", description: "", recipe: [] },
+    { id: "DA_Edge", tencentId: "2", name: "利刃", image: "", type: "2", description: "", recipe: ["DA_Sword", "DA_Sword"] },
   ],
   augments: [],
 };
@@ -177,5 +177,36 @@ describe("Coach answers", () => {
     session.subscribe((m) => got.push(m));
     await coach.ask("问");
     expect(lastCoach(got)).toMatchObject({ status: "error", error: "HTTP 402: quota" });
+  });
+
+  // A provider that never answers, except without thinking when `quick` is given.
+  async function slow(quick: string | null) {
+    const session = new Session({ now: () => 0 });
+    const dir = tempDir();
+    writeFileSync(join(dir, "llm.env"), ENV);
+    const coach = new Coach({
+      session,
+      store: new SettingsStore(dir, null, join(dir, "llm.env")),
+      autoAskAllowed: false,
+      deadlines: { quickAfterMs: 10, giveUpAfterMs: 60 },
+      fetch: ((_url: string, init: RequestInit) =>
+        quick !== null && "thinking" in JSON.parse(String(init.body))
+          ? Promise.resolve(new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: quick } }] })}\n\ndata: [DONE]\n\n`))
+          : new Promise((_, reject) => init.signal!.addEventListener("abort", () => reject(init.signal!.reason as Error)))
+      ) as unknown as typeof fetch,
+    });
+    coach.setData(db, []);
+    const got: ServerMessage[] = [];
+    session.subscribe((m) => got.push(m));
+    await coach.ask("问");
+    return lastCoach(got);
+  }
+
+  it("shows a quick answer when thinking is slow", async () => {
+    expect(await slow("【指令】存钱\n【理由】\n1. 利息")).toMatchObject({ status: "done", directive: "存钱", quick: true });
+  });
+
+  it("says so when no answer comes in time", async () => {
+    expect(await slow(null)).toMatchObject({ status: "error", error: "0.06 秒内没有答完", quick: false });
   });
 });

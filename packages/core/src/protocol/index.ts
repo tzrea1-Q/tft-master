@@ -1,9 +1,11 @@
-export { advise, NO_ADVICE } from "./advice.ts";
+export { advise, NO_ADVICE, uncertainTarget } from "./advice.ts";
 export {
+  AUTO_QUESTION,
   MAX_QUESTION_CHARS,
   parseClientMessage,
   type Advice,
   type Catalog,
+  type CatalogItem,
   type CatalogUnit,
   type ClientMessage,
   type CoachView,

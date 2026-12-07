@@ -5,7 +5,7 @@ import type { Catalog, CatalogUnit } from "@tft-master/core";
 import type { GameDatabase } from "@tft-master/data";
 import { pinyin } from "pinyin-pro";
 
-const PORTRAITS = "https://game.gtimg.cn/images/lol/act/img/tft/champions/";
+const ART = "https://game.gtimg.cn/images/lol/act/img/tft/";
 
 const syllables = (name: string, pattern?: "first") =>
   pinyin(name, { toneType: "none", type: "array", ...(pattern ? { pattern } : {}) })
@@ -13,7 +13,7 @@ const syllables = (name: string, pattern?: "first") =>
     .toLowerCase();
 
 export function buildCatalog(db: GameDatabase | null): Catalog {
-  if (!db) return { version: null, units: [] };
+  if (!db) return { version: null, units: [], items: [] };
   const traitName = new Map(db.traits.map((t) => [t.id, t.name]));
   const seen = new Set<string>();
   const units: CatalogUnit[] = [];
@@ -25,12 +25,14 @@ export function buildCatalog(db: GameDatabase | null): Catalog {
       name: u.name,
       cost: u.cost,
       traits: u.traitIds.map((id) => traitName.get(id) ?? id),
-      image: u.image ? PORTRAITS + u.image : null,
+      image: u.image ? `${ART}champions/${u.image}` : null,
       initials: syllables(u.name, "first"),
       pinyin: syllables(u.name),
       en: u.id.replace(/^DA_/, "").replace(/\d+$/, "").toLowerCase(),
     });
   }
   units.sort((a, b) => a.cost - b.cost || a.pinyin.localeCompare(b.pinyin));
-  return { version: db.version.version, units };
+  // Databases cached by an older version may have no item images yet.
+  const items = db.items.map(({ id, name, image }) => ({ id, name, image: image ? `${ART}equip/${image}` : null }));
+  return { version: db.version.version, units, items };
 }

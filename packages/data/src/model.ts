@@ -40,6 +40,8 @@ export interface Item {
   id: string;
   tencentId: string;
   name: string;
+  /** Icon file name under game.gtimg.cn/images/lol/act/img/tft/equip/; "" if absent. */
+  image: string;
   type: string;
   description: string;
   recipe: string[];

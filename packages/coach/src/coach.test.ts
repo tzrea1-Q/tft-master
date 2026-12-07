@@ -16,7 +16,7 @@ const db = {
     stats: { life: 0, armor: 0, spellBlock: 0, attack: 0, attackSpeed: 0, attackRange: 0, magic: 0, startMagic: 0 },
     skill: { name: "", description: "" },
   })),
-  items: [{ id: "item", tencentId: "", type: "", name: "木剑", description: "<b>攻击</b><br />提高", recipe: ["wood", "iron"] }],
+  items: [{ id: "item", tencentId: "", type: "", name: "木剑", description: "<b>攻击</b><br />提高", image: "", recipe: ["wood", "iron"] }],
   augments: [],
 } satisfies GameDatabase;
 
@@ -48,7 +48,7 @@ it("validates concrete actions once and ignores expansion and item descriptions"
   expect(result.actions.map((action) => action.kind)).toEqual(["giveItem", "sell", "field", "copiesToStar"]);
   expect(result.problems.map((problem) => problem.code)).toEqual(["itemSlotsFull", "unitNotOwned"]);
   const replacement = checkAdvice(parseAdvice("【指令】拿木剑，给甲换掉铁剑。"), { board: null, bench: [] }, {
-    ...db, items: [...db.items, { id: "other", tencentId: "", type: "", name: "铁剑", description: "", recipe: [] }],
+    ...db, items: [...db.items, { id: "other", tencentId: "", type: "", name: "铁剑", description: "", image: "", recipe: [] }],
   });
   expect(replacement.actions).toEqual([{ kind: "giveItem", unitId: "a", itemId: "item" }]);
 });

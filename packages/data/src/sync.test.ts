@@ -13,7 +13,8 @@ const file = (data: unknown, version = header.version) =>
 const trait = (id: string) =>
   ({ characterid: id, traitId: "99", name: id, introduce: "Test trait", level: { 5: " Five", 2: "Two" } });
 const item = (id: string, formula = "") =>
-  ({ englishName: id, equipId: id, name: id, type: "2", effect: "Test effect", formula });
+  ({ englishName: id, equipId: id, name: id, type: "2", effect: "Test effect", formula,
+    imagePath: `https://game.gtimg.cn/images/lol/act/img/tft/equip/${id.toLowerCase()}.png` });
 
 const chess = file([{
   hero_EN_name: "DA_19_TestSprite", chessId: "78", displayName: "Test Sprite", price: "2",
@@ -83,15 +84,16 @@ it("writes raw files and a latest pointer, then starts offline with the same dat
   expect(await loadCachedDatabase(cacheDir)).toEqual(cached);
 });
 
-it("rebuilds a cached database written before units carried portraits", async () => {
+it.each(["units", "items"] as const)("rebuilds a cached database written before %s carried images", async (kind) => {
   const cacheDir = await cacheDirectory();
   const online = await syncDatabase({ cacheDir, fetch: network() });
   const path = join(online.cachePath, "database.json");
-  const old = JSON.parse(await readFile(path, "utf8")) as { units: Record<string, unknown>[] };
-  for (const unit of old.units) delete unit.image;
+  const old = JSON.parse(await readFile(path, "utf8")) as Record<typeof kind, Record<string, unknown>[]>;
+  for (const entry of old[kind]) delete entry.image;
   await writeFile(path, JSON.stringify(old));
   const again = await syncDatabase({ cacheDir, fetch: network() });
   expect(unitById(again.db, "DA_TestSprite19")?.image).toBe("da_19_testsprite.png");
+  expect(again.db.items[1]?.image).toBe("da_testcrown.png");
   expect(await loadCachedDatabase(cacheDir)).toEqual({ ...again, source: "cache" });
 });
 

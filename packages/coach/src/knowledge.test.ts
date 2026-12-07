@@ -22,7 +22,7 @@ const trait = (id: string, name: string, kind: "origin" | "class", counts: numbe
   levels: counts.map((count) => ({ count, text: `${count}个时生效` })),
 });
 const item = (id: string, name: string, type: string, recipe: string[] = []) =>
-  ({ id, tencentId: "1", name, type, description: `${name}效果`, recipe });
+  ({ id, tencentId: "1", name, image: "", type, description: `${name}效果`, recipe });
 
 const db: GameDatabase = {
   version: { version: "1.0", season: "2099.S99", time: "t" },
