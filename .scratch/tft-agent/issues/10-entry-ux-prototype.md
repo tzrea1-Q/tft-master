@@ -27,3 +27,4 @@ Blocked by: 09, 13, 15
 ## Comments
 
 - （2026-12-04）已认领。原型资产：[prototypes/entry-ux-prototype.html](../prototypes/entry-ux-prototype.html)（单文件，浏览器双击打开；`?variant=A|B|C` 或底部切换条 / ← → 切换）。三种结构不同的助手窗口：A 指令卡片流 + 快选抽屉；B 棋盘镜像 + 原位编辑；C 键盘命令条。数据为真实 S19 弈子（腾讯 chess.js）与用户首局真实时间线（26 个备战阶段、37 次买入事件）；金币/商店/指令为模拟。内置 T1/T2/T3 计时任务。已在 headless Chrome 冒烟测试三种变体的 T1/T2 流程无报错。等待用户试用并给出判断。
+- （2026-12-06）Windows 实测 6 局后改版：158 个备战阶段里手动录入 0 次、追问 0 次，用户反馈「各类信息和操作挤在同一个对话框中」。用户从三版草图（[prototypes/assistant-ui-prototype.html](../prototypes/assistant-ui-prototype.html)）里选了 A「指令优先」，并同意取消「买入提示逐条 ✓/✗、全部 ✓」，改为只在影响目标阵容时问一句。录入抽屉保留，挪到「棋子」页。
