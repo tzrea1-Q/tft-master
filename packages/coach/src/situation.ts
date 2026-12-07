@@ -57,7 +57,7 @@ export function renderSituation(input: SituationInput, db: GameDatabase, opts: {
       .map((purchase) => `${opts.formatTime(purchase.at)} ${name(purchase.unitId)}`).join("；")}`,
     "", "## 引擎输出（确定性计算）", "", "当前羁绊（场上不同弈子计数）：",
     ...advice.traits.map((trait) => `- ${trait.name} ${trait.count}（档位 ${trait.tiers.join("/")}，已激活 ${trait.active || "无"}）`),
-    "", "与官方阵容的匹配度（场上弈子 ∩ 成型弈子 / 成型弈子数）：",
+    "", "与攻略阵容的匹配度（场上弈子 ∩ 成型弈子 / 成型弈子数）：",
     ...advice.matches.map((match) =>
       `- [攻略#${match.lineupId}] ${match.name}：${Math.round(match.ratio * 100)}%；已有 ${match.have.map(name).join("、") || "无"}；缺 ${match.missing.map(name).join("、")}`),
     ...(locked ? ["", `玩家已锁定目标阵容 [攻略#${locked.lineupId}] ${locked.name}，按它规划；要换先说明理由。`] : []),

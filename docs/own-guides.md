@@ -1,0 +1,41 @@
+# 自己的攻略
+
+把 JSON 文件放进攻略文件夹，助手下次启动时就会用上，优先于官方阵容。内容只在本机读取。
+
+- Windows：`%APPDATA%\TFT Master\guides`
+- 开发用的 `serve`：`~/.cache/tft-master/guides`
+
+「设置」页会显示读到了几套，以及哪些用不了、为什么。
+
+```json
+{
+  "guides": [
+    {
+      "id": "9001",
+      "name": "我的阿狸",
+      "tempo": "fast8",
+      "units": [
+        { "unit": "阿狸", "star": 2, "items": ["朔极之矛", "珠光护手"], "carry": true },
+        { "unit": "盖伦" }
+      ],
+      "boards": { "early": ["莉莉娅", "凯南"], "middle": [] },
+      "components": ["女神之泪", "无用大棒"],
+      "augments": { "recommended": ["玻璃大炮"], "alternatives": [] },
+      "enter": { "text": "开局有眼泪或大棒" },
+      "notes": { "core": "……", "early": "……", "middle": "……", "late": "……" }
+    }
+  ]
+}
+```
+
+| 字段 | 说明 |
+|---|---|
+| `id` | 必填，数字，不能重复。和官方阵容的编号相同时会替换它 |
+| `name`、`units` | 必填。弈子、装备、海克斯写游戏里的中文名或 ID。`star` 默认 2，`carry` 是主 C |
+| `tempo` | `reroll5`、`reroll6`、`reroll7`（几级追三星）、`fast8`、`fast9`。不写就按主 C 的费用推断 |
+| `boards` | 前期、中期的过渡弈子 |
+| `components` | 选秀优先拿的散件，最想要的在前 |
+| `needsAugment` | 没有就不该玩的海克斯，有其中一个即可。写了就不会自动推荐，要在「阵容」页锁定 |
+| `enter` | 适合玩的开局：`text` 用一句话说，或用 `items`、`units`、`augments` 列出来 |
+| `notes` | 打法，教练会看：`core`、`early`、`middle`、`late`，以及 `rolling`、`unlock`、`items`、`augments`、`positioning`、`matchups` |
+| `quality`、`author`、`updatedAt` | 可选，教练会看 |

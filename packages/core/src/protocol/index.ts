@@ -9,6 +9,7 @@ export {
   type CatalogUnit,
   type ClientMessage,
   type CoachView,
+  type LibraryView,
   type LlmSettingsView,
   type ScreenStatus,
   type ScreenStatusView,

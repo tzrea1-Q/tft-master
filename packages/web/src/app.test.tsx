@@ -11,7 +11,7 @@ const ahri = { id: "DA_Ahri19", name: "阿狸", initials: "al", pinyin: "ali", e
 const garen = { id: "DA_Garen19", name: "盖伦", initials: "gl", pinyin: "gailun", en: "garen", cost: 2, traits: ["斗士"], image: null };
 const sword = { id: "DA_Sword", name: "长剑", image: "https://example.test/sword.png" };
 const hello: Extract<ServerMessage, { type: "hello" }> = {
-  type: "hello", catalog: { version: "16.23", units: [ahri, garen], items: [sword] }, secondScreenUrls: [],
+  type: "hello", catalog: { version: "16.23", units: [ahri, garen], items: [sword], augments: { DA_Rhyme: "狂斧" }, library: null }, secondScreenUrls: [],
 };
 const equipped = { unitId: garen.id, star: 1, items: [sword.id] };
 const fox = { unitId: ahri.id, star: 1, items: [] };
@@ -35,7 +35,7 @@ function state(label = "2-1", units: Piece[] = [equipped], bench: BenchUnit[] = 
       health: 95, standing: 3, gold: null, level: null, xp: null, shop: null, lockedLineup: null,
       board: { units, current: true, round: 1, source: "file" }, bench,
     },
-    advice: { matches, traits: [], targetUnitIds: [], shop: null, economy: null, needs: [] },
+    advice: { matches, traits: [], targetUnitIds: [], shop: null, economy: null, needs: [], withAugment: [] },
   };
 }
 
@@ -93,7 +93,7 @@ test("says it is connecting instead of showing stale vitals", () => {
 });
 
 test("waits for a game without asking anything of the player", () => {
-  const { update } = setup({ state: { ...state(), view: { ...state().view, round: null, board: null }, advice: { matches: [], traits: [], targetUnitIds: [], shop: null, economy: null, needs: [] } } });
+  const { update } = setup({ state: { ...state(), view: { ...state().view, round: null, board: null }, advice: { matches: [], traits: [], targetUnitIds: [], shop: null, economy: null, needs: [], withAugment: [] } } });
   expect(screen.getByText("等待对局")).toBeTruthy();
   update({ state: state() });
   expect(screen.getByText("等待教练")).toBeTruthy();
@@ -308,6 +308,22 @@ function shopState(): State {
     },
   };
 }
+
+test("lets a player who has the augment lock a lineup that needs it", () => {
+  const now = state();
+  const { send } = setup({ state: { ...now, advice: { ...now.advice, withAugment: [{ lineupId: "9", name: "【奥拉夫专属】6主宰", augmentIds: ["DA_Rhyme"] }] } } });
+  click("阵容");
+  expect(screen.getByText("狂斧")).toBeTruthy();
+  click("锁定奥拉夫专属");
+  expect(send).toHaveBeenCalledWith({ type: "manual", action: { kind: "lockLineup", lineupId: "9" } });
+});
+
+test("says how big the library is and what is wrong with the user's own guides", () => {
+  setup({ hello: { ...hello, catalog: { ...hello.catalog, library: { lineups: 30, own: 2, problems: ["a.json：不是 JSON"], strengthDate: "2099-01-02" } } } });
+  click("设置");
+  expect(screen.getByText("攻略 30 套，其中 2 套是你自己的；强度统计到 2099-01-02")).toBeTruthy();
+  expect(screen.getByText("a.json：不是 JSON")).toBeTruthy();
+});
 
 test("says what to buy from the shop, with the numbers on a tap", () => {
   const { update } = setup();

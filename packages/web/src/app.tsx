@@ -81,11 +81,11 @@ export function App({ hello, state, coach, settings, screen, connected, send, wi
     </div>
     <Composer enabled={canAsk} send={send} />
   </>;
-  const lineup = <div class="scroll"><LineupPage view={view} advice={advice} byId={byId} disabled={!connected} act={act} /></div>;
+  const lineup = <div class="scroll"><LineupPage view={view} advice={advice} byId={byId} augments={catalog?.augments ?? {}} disabled={!connected} act={act} /></div>;
   const pieces = <div class="scroll"><PiecesPage view={view} catalog={catalog} byId={byId}
     targets={new Set(advice?.targetUnitIds)} disabled={!connected || !state} act={act} /></div>;
   const config = <div class="scroll"><SettingsPage settings={settings} screen={screen} connected={connected} send={send}
-    secondScreenUrls={hello?.secondScreenUrls ?? []} version={catalog?.version ?? null} /></div>;
+    secondScreenUrls={hello?.secondScreenUrls ?? []} version={catalog?.version ?? null} library={catalog?.library ?? null} /></div>;
 
   const columns = wide && page !== "settings";
   const current: Page = columns ? "match" : page;

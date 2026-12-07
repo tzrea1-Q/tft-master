@@ -5,7 +5,7 @@ import {
 import type { BenchUnit, StateView } from "../state/index.ts";
 import type { Advice } from "./messages.ts";
 
-export const NO_ADVICE: Advice = { matches: [], traits: [], targetUnitIds: [], shop: null, economy: null, needs: [] };
+export const NO_ADVICE: Advice = { matches: [], traits: [], targetUnitIds: [], shop: null, economy: null, needs: [], withAugment: [] };
 
 const CANDIDATES = 3;
 
@@ -18,7 +18,10 @@ function candidates(unitIds: string[], lineups: readonly EngineLineup[], lockedI
 }
 
 /** What the engine makes of a state view. Without the season's numbers it says nothing about gold. */
-export function advise(view: StateView, db: EngineDb, lineups: readonly EngineLineup[], season: EngineSeason | null = null): Advice {
+export function advise(view: StateView, db: EngineDb, library: readonly EngineLineup[], season: EngineSeason | null = null): Advice {
+  // Nothing shows which augments the player took, so those that hang on one wait to be locked.
+  const gated = (l: EngineLineup) => l.id !== view.lockedLineup && !!l.needsAugment?.length;
+  const lineups = library.filter((l) => !gated(l));
   const board = view.board?.units ?? [];
   const unitIds = board.map((p) => p.unitId);
   const matches = candidates(unitIds, lineups, view.lockedLineup);
@@ -42,6 +45,7 @@ export function advise(view: StateView, db: EngineDb, lineups: readonly EngineLi
     shop: season && view.shop && shopAdvice(view.shop, { ...position, reserve: economy?.price ?? 0 }, db, lineups, season),
     economy,
     needs: season && lineup ? lineupNeeds(lineup, position, db, season) : [],
+    withAugment: library.filter(gated).map((l) => ({ lineupId: l.id, name: l.name, augmentIds: l.needsAugment! })),
   };
 }
 

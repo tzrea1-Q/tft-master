@@ -53,7 +53,7 @@ describe.runIf(existsSync(packs) && existsSync(cache))("engine output matches th
       equip: read("equip"),
       hex: read("hex"),
     });
-    const lineups = parseLineups(readFileSync(`${cache}/lineup_s19.json`, "utf8"));
+    const lineups = parseLineups(readFileSync(`${cache}/lineup_s19.json`, "utf8"), db);
     const boards = loadRecording(game2).events.flatMap((e) =>
       e.kind === "board" && e.snapshot.health >= 0 ? [e] : [],
     );

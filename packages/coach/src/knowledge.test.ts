@@ -53,15 +53,18 @@ const lineups: Lineup[] = [
       { unitId: "DA_Bee99", star: 2, items: ["DA_Edge"], carry: true },
       { unitId: "DA_Moth99", star: 1, items: [], carry: false },
     ],
-    boards: { early: [], middle: [] }, unlockUnitIds: ["DA_Moth99"],
+    boards: { early: ["DA_Ant99"], middle: [] }, unlockUnitIds: ["DA_Moth99"],
     levels: { early: "4", final: "8" },
     augments: { recommended: ["DA_Gold"], alternatives: [] },
+    tempo: "fast8", enter: { items: ["DA_Sword"], units: ["DA_Ant99"], augments: ["DA_Gold"], text: "连胜开局" }, needsAugment: ["DA_Gold"],
+    components: ["DA_Glove", "DA_Sword"], strength: { grade: "strong", avgRank: 2.5, games: 5000, date: "2099-01-02" },
     notes: { early: "<p>前期连胜</p>", matchups: "怕控制" },
   },
   {
     id: "8", name: "【护卫】", quality: "A", author: "", updatedAt: "",
     units: [{ unitId: "DA_Ant99", star: 2, items: [], carry: false }],
     boards: { early: [], middle: [] }, unlockUnitIds: [], levels: {}, augments: { recommended: [], alternatives: [] }, notes: {},
+    tempo: "reroll5", enter: { items: [], units: [], augments: [] }, needsAugment: [], components: [],
   },
 ];
 
@@ -94,7 +97,12 @@ describe("buildKnowledge", () => {
     expect(k.lineups.get("7")).toEqual([
       "### [攻略#7] 【飞羽】4飞羽（评级 S，作者 某作者，更新 2099-01-01）",
       "- 成型：蜜蜂2★[利刃](主C)、飞蛾1★",
-      "- 等级节奏：前期 4 / 中期 None / 成型 8",
+      "- 节奏：fast8",
+      "- 前期过渡：蚂蚁",
+      "- 适合玩的开局：连胜开局；蚂蚁、长剑、海克斯「金币雨」",
+      "- 必须有海克斯：金币雨，没有就不要玩",
+      "- 选秀散件优先级：手套 > 长剑",
+      "- 国服统计（2099-01-02，5000 局）：在同类节奏的阵容里偏强",
       "- 推荐海克斯：金币雨；可替换：",
       "- 需解锁弈子：飞蛾",
       "- 前期：前期连胜",
@@ -139,7 +147,7 @@ describe.runIf(existsSync(cache) && existsSync(packs))("against the 07 packs (lo
   const load = () => {
     const read = (f: string) => parseTencentJs(readFileSync(`${cache}/${f}.js`, "utf8"));
     const real = normalize({ chess: read("chess"), race: read("race"), job: read("job"), equip: read("equip"), hex: read("hex") });
-    return buildKnowledge(real, parseLineups(readFileSync(`${cache}/lineup_s19.json`, "utf8")), seasonConfig(real.version.season));
+    return buildKnowledge(real, parseLineups(readFileSync(`${cache}/lineup_s19.json`, "utf8"), real), seasonConfig(real.version.season));
   };
 
   it("renders the database and lineup sections like build_p07.py did", () => {
@@ -149,12 +157,14 @@ describe.runIf(existsSync(cache) && existsSync(packs))("against the 07 packs (lo
       lines.slice(lines.findIndex((l) => l.startsWith(`## ${n}.`)), lines.findIndex((l) => l.startsWith(`## ${n + 1}.`)));
     // Traits and items are identical. Units and lineups differ only where the
     // prototype could not resolve an id (it printed the raw id) or listed both
-    // same-named Akali rows; we resolve every id and keep one row per name.
+    // same-named Akali rows; we resolve every id and keep one row per name. Its
+    // levels were those of the boards, not when to level, and its stars lacked some (issue 23).
     expect(section(ours, 3)).toEqual(section(theirs, 3));
-    const unresolved = (l: string) => /DA_\w+19/.test(l);
+    const unresolved = (l: string) => /DA_\w+19|等级节奏/.test(l);
     const theirLineups = section(theirs, 4).filter((l) => !unresolved(l));
-    const ourLineups = new Set(section(ours, 4));
-    expect(theirLineups.filter((l) => !ourLineups.has(l))).toEqual([]);
+    const noStars = (l: string) => l.replace(/\d★/g, "");
+    const ourLineups = new Set(section(ours, 4).map(noStars));
+    expect(theirLineups.filter((l) => !ourLineups.has(noStars(l)))).toEqual([]);
   });
 
   it("slices situation 08 to its candidate lineups and the Vayne item question", () => {

@@ -1,3 +1,5 @@
+import type { Strength, Tempo } from "@tft-master/core";
+import type { GameDatabase } from "./model.ts";
 import { DataFormatError, normalizeUnitId, object, parseLenientJson } from "./tencent.ts";
 
 export interface LineupUnit {
@@ -9,8 +11,12 @@ export interface LineupUnit {
 
 /** Free-text guidance of a lineup, keyed by topic. Tencent's text: cached locally, never committed. */
 export interface LineupNotes {
+  /** What it wins by. */
+  core?: string;
   unlock?: string;
   early?: string;
+  middle?: string;
+  late?: string;
   rolling?: string;
   items?: string;
   augments?: string;
@@ -31,7 +37,27 @@ export interface Lineup {
   levels: { early?: string; middle?: string; final?: string };
   /** Augment ids. */
   augments: { recommended: string[]; alternatives: string[] };
+  tempo: Tempo;
+  /** What makes it playable: item, unit and augment ids, or in words. */
+  enter: { items: string[]; units: string[]; augments: string[]; text?: string };
+  /** One of `enter.augments` is a must. */
+  needsAugment: string[];
+  /** Components to take from the carousel, the most wanted first. */
+  components: string[];
   notes: LineupNotes;
+  strength?: Strength | null;
+}
+
+const REROLL: Record<number, Tempo> = { 1: "reroll5", 2: "reroll6", 3: "reroll7" };
+
+/** How a lineup is played goes by what its carries cost; the official levels are only those of its boards. */
+export function inferTempo(units: readonly LineupUnit[], db: GameDatabase): Tempo {
+  const cost = (u: LineupUnit) => db.units.find((x) => x.id === u.unitId)?.cost ?? 0;
+  const carries = units.filter((u) => u.carry);
+  const cheap = Math.max(0, ...carries.map(cost));
+  const reroll = carries.every((u) => u.star === 3) ? REROLL[cheap] : undefined;
+  const legends = units.filter((u) => cost(u) >= 5).length;
+  return reroll ?? (legends >= 4 && legends * 2 >= units.length ? "fast9" : "fast8");
 }
 
 const NOTE_FIELDS: [keyof LineupNotes, string][] = [
@@ -54,7 +80,9 @@ const heroIds = (board: unknown) =>
     return type === "hero" && typeof id === "string" && id ? [normalizeUnitId(id)] : [];
   });
 
-export function parseLineupsWithReport(raw: string): { lineups: Lineup[]; skipped: number } {
+const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== "") : []);
+
+export function parseLineupsWithReport(raw: string, db: GameDatabase): { lineups: Lineup[]; skipped: number } {
   const { lineup_list: list } = object(parseLenientJson(raw), "Lineup file");
   if (!Array.isArray(list)) throw new DataFormatError("lineup_list: expected an array");
 
@@ -66,6 +94,7 @@ export function parseLineupsWithReport(raw: string): { lineups: Lineup[]; skippe
       if (typeof entry.detail !== "string") throw new DataFormatError("detail: expected a string");
       const detail = object(parseLenientJson(entry.detail), "Lineup detail");
       const units: LineupUnit[] = [];
+      const threeStar = idList(detail.level_3_heros).map(normalizeUnitId);
       if (Array.isArray(detail.hero_location)) {
         for (const value of detail.hero_location as unknown[]) {
           const hero = object(value, "hero_location entry");
@@ -73,9 +102,10 @@ export function parseLineupsWithReport(raw: string): { lineups: Lineup[]; skippe
           if (typeof hero.hero_id !== "string" || !hero.hero_id.trim()) {
             throw new DataFormatError("hero_id: expected a nonempty string");
           }
-          const star = Number(String(hero.numStar ?? "").trim() || "1");
+          const unitId = normalizeUnitId(hero.hero_id);
+          const star = threeStar.includes(unitId) ? 3 : Number(String(hero.numStar ?? "").trim() || "1");
           units.push({
-            unitId: normalizeUnitId(hero.hero_id),
+            unitId,
             star: Number.isFinite(star) ? star : 1,
             items: typeof hero.equipment_id === "string"
               ? hero.equipment_id.split(",").map((id) => id.trim()).filter(Boolean)
@@ -102,9 +132,19 @@ export function parseLineupsWithReport(raw: string): { lineups: Lineup[]; skippe
         ? (entry.lineupauthor_data as Record<string, unknown>)
         : {};
 
+      const name = String(detail.line_name ?? "");
+      const conditions = detail.playable_conditions && typeof detail.playable_conditions === "object"
+        ? (detail.playable_conditions as Record<string, unknown>)
+        : {};
+      const enter = {
+        items: strings(conditions.equipids),
+        units: strings(conditions.heroids).map(normalizeUnitId),
+        augments: strings(conditions.buffids),
+      };
+
       lineups.push({
         id: String(entry.id ?? ""),
-        name: String(detail.line_name ?? ""),
+        name,
         quality: String(entry.quality ?? ""),
         author: typeof authorData.name === "string" ? authorData.name : "",
         updatedAt: typeof entry.update_time === "string" ? entry.update_time : "",
@@ -115,6 +155,10 @@ export function parseLineupsWithReport(raw: string): { lineups: Lineup[]; skippe
           : [],
         levels,
         augments: { recommended: idList(hexbuff.recomm), alternatives: idList(hexbuff.replace) },
+        tempo: inferTempo(units, db),
+        enter,
+        needsAugment: name.includes("强化专属") ? enter.augments : [],
+        components: idList(detail.equipment_order),
         notes,
       });
     } catch (error) {
@@ -125,6 +169,6 @@ export function parseLineupsWithReport(raw: string): { lineups: Lineup[]; skippe
   return { lineups, skipped };
 }
 
-export function parseLineups(raw: string): Lineup[] {
-  return parseLineupsWithReport(raw).lineups;
+export function parseLineups(raw: string, db: GameDatabase): Lineup[] {
+  return parseLineupsWithReport(raw, db).lineups;
 }

@@ -21,7 +21,7 @@ import {
   type StateEvent,
   type StateView,
 } from "@tft-master/core";
-import type { GameDatabase } from "@tft-master/data";
+import type { GameDatabase, Library } from "@tft-master/data";
 import { buildCatalog } from "./catalog.ts";
 
 type Listener = (message: ServerMessage) => void;
@@ -58,7 +58,7 @@ export class Session {
   private db: GameDatabase | null = null;
   private lineups: readonly EngineLineup[] = [];
   private season: EngineSeason | null = null;
-  private catalog: Catalog = buildCatalog(null);
+  private catalog: Catalog = buildCatalog(null, null);
   private boards: BoardRecord[] = [];
   private purchases: { at: number; unitId: string }[] = [];
   private coach: CoachView | null = null;
@@ -79,11 +79,11 @@ export class Session {
   }
 
   /** Database and strategy lineups arrived (or changed): resend the catalog and advice. */
-  setData(db: GameDatabase, lineups: readonly EngineLineup[], season: EngineSeason | null = null): void {
+  setData(db: GameDatabase, library: Library, season: EngineSeason | null = null): void {
     this.season = season;
     this.db = db;
-    this.lineups = lineups;
-    this.catalog = buildCatalog(db);
+    this.lineups = library.lineups;
+    this.catalog = buildCatalog(db, library);
     this.broadcast(this.hello());
     this.broadcast(this.snapshot());
   }

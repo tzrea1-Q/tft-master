@@ -37,7 +37,7 @@ const config: LlmConfig = { baseUrl: env.baseUrl, apiKey: env.apiKey, model, thi
 
 const read = (f: string) => parseTencentJs(readFileSync(join(cache, `${f}.js`), "utf8"));
 const db = normalize({ chess: read("chess"), race: read("race"), job: read("job"), equip: read("equip"), hex: read("hex") });
-const knowledge = buildKnowledge(db, parseLineups(readFileSync(join(cache, "lineup_s19.json"), "utf8")), seasonConfig(db.version.season));
+const knowledge = buildKnowledge(db, parseLineups(readFileSync(join(cache, "lineup_s19.json"), "utf8"), db), seasonConfig(db.version.season));
 
 const label = `${model}${thinking ? "" : "-nothink"}`;
 const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "").replace("T", "-");

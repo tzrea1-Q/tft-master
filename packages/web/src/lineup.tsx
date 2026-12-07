@@ -1,6 +1,6 @@
 // How close the board is to the lineups the engine matched.
 
-import type { Advice, CatalogUnit, ManualAction, StateView } from "@tft-master/core";
+import type { Advice, Catalog, CatalogUnit, ManualAction, StateView } from "@tft-master/core";
 import { lineupName, oddsText } from "./format.ts";
 import { Portrait, unitName } from "./unit.tsx";
 
@@ -55,14 +55,31 @@ function Needs({ advice, level, byId }: { advice: Advice; level: number | undefi
   </details>;
 }
 
-export function LineupPage({ view, advice, byId, disabled, act }: {
+/** For a player who took an augment that a lineup hangs on: the assistant cannot see that. */
+function WithAugment({ advice, augments, disabled, act }: {
+  advice: Advice; augments: Catalog["augments"]; disabled: boolean; act: (action: ManualAction) => void;
+}) {
+  if (!advice.withAugment.length) return null;
+  return <details class="block more">
+    <summary>拿到专属海克斯了？</summary>
+    <ul class="exclusive">{advice.withAugment.map(({ lineupId, name, augmentIds }) => <li key={lineupId}>
+      <span><b>{augmentIds.map((id) => augments[id] ?? id).join(" / ")}</b> <span class="muted">{lineupName(name).short}</span></span>
+      <button class="lock" aria-label={`锁定${lineupName(name).short}`} disabled={disabled}
+        onClick={() => act({ kind: "lockLineup", lineupId })}>锁定</button>
+    </li>)}</ul>
+  </details>;
+}
+
+export function LineupPage({ view, advice, byId, augments, disabled, act }: {
   view: StateView | undefined;
   advice: Advice | undefined;
+  augments: Catalog["augments"];
   byId: ReadonlyMap<string, CatalogUnit>;
   disabled: boolean;
   act: (action: ManualAction) => void;
 }) {
-  if (!view || !advice?.matches.length) return <section class="block"><p class="muted">上场弈子后，这里会列出最接近的阵容。</p></section>;
+  const exclusive = view && advice && <WithAugment advice={advice} augments={augments} disabled={disabled} act={act} />;
+  if (!view || !advice?.matches.length) return <><section class="block"><p class="muted">上场弈子后，这里会列出最接近的阵容。</p></section>{exclusive}</>;
   const traits = advice.traits.filter((trait) => trait.active > 0);
   return <>
     {advice.matches.map((match, index) => {
@@ -80,6 +97,7 @@ export function LineupPage({ view, advice, byId, disabled, act }: {
         {index === 0 && <Needs advice={advice} level={view.level?.value} byId={byId} />}
       </section>;
     })}
+    {exclusive}
     {traits.length > 0 && <section class="block">
       <header><h2>已激活羁绊</h2></header>
       <ul class="traits">{traits.map((trait) => {
