@@ -71,7 +71,7 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
     port: opts.port,
     onClient: (message, ctx) => coach.handle(message, ctx),
   });
-  if (server.lanUrl) log(`Second screen: ${server.lanUrl}`);
+  if (server.lanUrls.length) log(`Second screen: ${server.lanUrls.join(" or ")}`);
 
   if (opts.cacheDir) {
     void syncDatabase({ cacheDir: opts.cacheDir })

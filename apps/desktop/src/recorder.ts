@@ -15,7 +15,7 @@ export interface RecorderOptions {
 }
 
 /** Log and manual events worth keeping; board snapshots live in the frames. */
-const EVENT_KINDS = new Set<StateEvent["type"]>(["phase", "purchase", "starUp", "gameEnd", "manual"]);
+const EVENT_KINDS = new Set<StateEvent["type"]>(["phaseEnd", "purchase", "starUp", "gameEnd", "manual"]);
 
 function entry(c: CoachView): CoachEntry {
   return {
@@ -91,7 +91,7 @@ export class Recorder {
 
   private onEvent(event: StateEvent): void {
     const { store } = this.opts;
-    const newGame = event.type === "phase" && event.phase === "draft" && this.ended;
+    const newGame = event.type === "phaseEnd" && event.phase === "draft" && this.ended;
     if (this.gameId === null || newGame) {
       this.gameId = store.startGame({
         source: this.opts.source,
@@ -122,7 +122,6 @@ export class Recorder {
       store.updateGame(gameId, {
         endedAt: event.at,
         placement: record.view.standing,
-        lastLabel: round?.label ?? null,
       });
     }
 
@@ -143,7 +142,8 @@ export class Recorder {
       raw,
       coach: [...(this.coach.get(roundIndex)?.values() ?? [])],
     });
-    store.updateGame(gameId, { lastLabel: round.label });
+    // Only a round that came to combat counts: the log opens one more after the player's last.
+    if (round.phase === "combat" && (record.view.health ?? 1) > 0) store.updateGame(gameId, { lastLabel: round.label });
   }
 
   private onCoach(c: CoachView): void {

@@ -1,6 +1,6 @@
 import type { GameDatabase } from "@tft-master/data";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { answer, CoachTimeoutError, DEADLINES } from "./answer.ts";
+import { answer, CoachTimeoutError, DEADLINES, deadlinesFor } from "./answer.ts";
 import { buildKnowledge } from "./knowledge.ts";
 
 const stats = { life: 1, armor: 1, spellBlock: 1, attack: 1, attackSpeed: 1, attackRange: 1, magic: 1, startMagic: 1 };
@@ -111,6 +111,13 @@ describe("answer deadlines", () => {
     promise.catch(() => undefined); // asserted below; never an unhandled rejection
     return { promise, calls, texts };
   }
+
+  // Thinking answers within 14 s nine times out of ten; a quick answer takes up to 4 s.
+  it.each([[22, 9], [32, 15], [52, 27]])("leaves time to act in a planning phase of %i s", (seconds, toAct) => {
+    const d = deadlinesFor(seconds * 1000);
+    expect(seconds - d.quickAfterMs / 1000 - 4).toBeGreaterThanOrEqual(toAct);
+    expect(d.giveUpAfterMs).toBe(seconds * 1000);
+  });
 
   it("leaves a thinking answer that starts in time alone", async () => {
     const { promise, calls } = start();

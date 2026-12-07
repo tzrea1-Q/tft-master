@@ -85,7 +85,8 @@ export function PiecesPage({ view, catalog, byId, targets, disabled, act }: Piec
       close={() => setDrawer(null)} /> : <>
       <section class="block">
         <header><h2>场上</h2>
-          <span class="muted">{view?.board && (!view.board.current ? "上一阶段" : view.board.source === "file" ? "自动读取" : "手动录入")}</span>
+          <span class="muted">{view?.board && (!view.board.current ? "几回合前" : view.board.source === "manual" ? "手动录入"
+            : view.round?.phase === "planning" ? "上一场战斗时" : "自动读取")}</span>
         </header>
         {board.length ? <ul class="rows">{board.map((piece, index) => {
           const key = `board:${index}`;

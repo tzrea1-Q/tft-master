@@ -4,7 +4,7 @@
 import type { Piece, StateEvent } from "./state.ts";
 
 export type GameFileEvent =
-  | { kind: "phase"; at: number; phase: "planning" | "combat" | "draft" }
+  | { kind: "phaseEnd"; at: number; phase: "planning" | "combat" | "draft" }
   | { kind: "purchase"; at: number; unitId: string }
   | { kind: "starUp"; at: number; unitId: string; star: number }
   | { kind: "gameEnd"; at: number }
@@ -16,8 +16,8 @@ export type GameFileEvent =
 
 export function fromGameFiles(event: GameFileEvent): StateEvent[] {
   switch (event.kind) {
-    case "phase":
-      return [{ type: "phase", at: event.at, phase: event.phase }];
+    case "phaseEnd":
+      return [{ type: "phaseEnd", at: event.at, phase: event.phase }];
     case "purchase":
       return [{ type: "purchase", at: event.at, unitId: event.unitId }];
     case "starUp":

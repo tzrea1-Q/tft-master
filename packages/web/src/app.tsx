@@ -27,8 +27,8 @@ type Page = keyof typeof PAGES;
 
 function StatusBar({ view, connected }: { view: StateView | undefined; connected: boolean }) {
   const label = view?.round?.label;
-  // Until the first player combat everyone is tied, so the placement says nothing.
-  const placed = label && !/^1-|^2-1$/.test(label);
+  // Everyone is tied until the first player combat (2-1), and the game file shows its result one round later.
+  const placed = label && !/^1-|^2-[12]$/.test(label);
   return <header class="status">
     <strong>{label ?? "TFT Master"}</strong>
     {view?.round && <span class="phase">{PHASES[view.round.phase]}</span>}
@@ -82,7 +82,7 @@ export function App({ hello, state, coach, settings, connected, send, wide = fal
   const pieces = <div class="scroll"><PiecesPage view={view} catalog={catalog} byId={byId}
     targets={new Set(advice?.targetUnitIds)} disabled={!connected || !state} act={act} /></div>;
   const config = <div class="scroll"><SettingsPage settings={settings} connected={connected} send={send}
-    secondScreenUrl={hello?.secondScreenUrl ?? null} version={catalog?.version ?? null} /></div>;
+    secondScreenUrls={hello?.secondScreenUrls ?? []} version={catalog?.version ?? null} /></div>;
 
   const columns = wide && page !== "settings";
   const current: Page = columns ? "match" : page;

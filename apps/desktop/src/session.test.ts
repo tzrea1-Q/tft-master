@@ -50,9 +50,9 @@ describe("Session", () => {
     session.subscribe((m) => got.push(m));
     expect(got.map((m) => m.type)).toEqual(["hello", "state"]);
 
-    session.apply({ type: "phase", at: 1, phase: "draft" });
+    session.apply({ type: "phaseEnd", at: 1, phase: "draft" });
     const last = got.at(-1);
-    expect(last?.type === "state" && last.view.round?.label).toBe("1-1");
+    expect(last?.type === "state" && last.view.round?.label).toBe("1-2");
   });
 
   it("adds engine advice once the database is loaded", () => {

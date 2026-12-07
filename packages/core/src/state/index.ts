@@ -1,5 +1,5 @@
 export { fromGameFiles, type GameFileEvent } from "./from-game-files.ts";
-export { BENCH_SLOTS, initialState, reduce, SCREEN_READING_TTL_MS, view } from "./state.ts";
+export { BENCH_SLOTS, initialState, nextPlanningLabel, planningSeconds, reduce, SCREEN_READING_TTL_MS, view } from "./state.ts";
 export type {
   BenchStatus,
   BenchUnit,

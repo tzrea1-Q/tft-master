@@ -30,7 +30,7 @@ export interface LiveSourceOptions {
   now?: () => number;
 }
 
-/** The client writes the snapshot within ~2 s of the planning-phase log line (research/13). */
+/** The client writes the snapshot within ~2 s of the log line that ends the planning phase (issue 19). */
 const PHASE_WAIT_MS = 3000;
 /** Keep at most this much log text for identifying the local player. */
 const MAX_LOG_TEXT = 32 * 1024 * 1024;
@@ -56,7 +56,7 @@ export class LiveGameFiles {
   private eogStamp = "";
   private pending: Pending | null = null;
   private self: string | null = null;
-  private lastPlanningAt = -Infinity;
+  private lastPlanningEnd = -Infinity;
   /** Start of the current or last game (first event after the previous end); null before any. */
   private gameStart: number | null = null;
   private gameEnded = false;
@@ -168,7 +168,7 @@ export class LiveGameFiles {
       this.gameStart = e.at;
       this.gameEnded = false;
     }
-    if (e.kind === "phase" && e.phase === "planning") this.lastPlanningAt = e.at;
+    if (e.kind === "phaseEnd" && e.phase === "planning") this.lastPlanningEnd = e.at;
     this.opts.onEvent(e);
   }
 
@@ -200,10 +200,10 @@ export class LiveGameFiles {
     }
     if (!this.pending) return;
 
-    // Let the planning-phase line this snapshot belongs to arrive first. After
-    // the game's end no planning line follows.
+    // Let the line that ends this snapshot's planning phase arrive first. None
+    // follows after the game's end.
     const waited = this.now() - this.pending.at;
-    const early = this.lastPlanningAt < this.pending.at - PHASE_WAIT_MS && waited < PHASE_WAIT_MS;
+    const early = this.lastPlanningEnd < this.pending.at - PHASE_WAIT_MS && waited < PHASE_WAIT_MS;
     if (early && !this.gameEnded) return;
 
     const { stats } = this.pending;

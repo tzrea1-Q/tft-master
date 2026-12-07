@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
 import { replayInto } from "./replay.ts";
-import { startServer, type RunningServer } from "./server.ts";
+import { lanAddresses, startServer, type RunningServer } from "./server.ts";
 import { Session } from "./session.ts";
 
 const game2 = fileURLToPath(new URL("../../../packages/gamefiles/fixtures/game2", import.meta.url));
@@ -55,6 +55,26 @@ const until = async (check: () => boolean) => {
 const labels = (messages: ServerMessage[]) =>
   messages.flatMap((m) => (m.type === "state" && m.view.round?.label ? [m.view.round.label] : []));
 
+describe("second-screen addresses", () => {
+  const nic = (address: string, internal = false) =>
+    [{ address, internal, family: "IPv4" as const, netmask: "", mac: "", cidr: null }];
+
+  // The Windows machine of issue 19: proxy software put its adapter first, and no phone can open it.
+  it("leaves out proxy, VPN, self-assigned and public addresses", () => {
+    expect(lanAddresses({
+      Meta: nic("198.18.0.1"), Tailscale: nic("100.101.1.1"), 以太网: nic("169.254.3.4"), WLAN: nic("192.168.0.7"),
+      ppp0: nic("8.8.4.4"), lo: nic("127.0.0.1", true),
+    })).toEqual(["192.168.0.7"]);
+  });
+
+  it("puts real adapters before virtual ones", () => {
+    expect(lanAddresses({
+      "vEthernet (WSL)": nic("172.28.0.1"), "VMware Network Adapter VMnet8": nic("192.168.56.1"), 以太网: nic("10.0.0.5"),
+    })).toEqual(["10.0.0.5", "192.168.56.1", "172.28.0.1"]);
+    expect(lanAddresses({})).toEqual([]);
+  });
+});
+
 describe("local server", () => {
   it("serves the page and refuses sockets without the token", async () => {
     const { server } = await setup();
@@ -71,10 +91,10 @@ describe("local server", () => {
     expect(messages[0]?.type).toBe("hello");
 
     await replayInto(session, game2, { speed: Infinity });
-    await until(() => labels(messages).at(-1) === "6-5");
+    await until(() => labels(messages).includes("6-5"));
 
     const seen = [...new Set(labels(messages))];
-    expect(seen.slice(0, 5)).toEqual(["1-1", "1-2", "1-3", "1-4", "2-1"]);
+    expect(seen.slice(0, 5)).toEqual(["1-2", "1-3", "1-4", "2-1", "2-2"]);
     expect(seen).toContain("4-7");
     const last = messages.at(-1);
     expect(last?.type === "state" && last.view.board?.units.length).toBeGreaterThan(0);

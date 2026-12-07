@@ -15,7 +15,7 @@ export interface GameRow {
   endedAt: number | null;
   /** Final placement 1–8, from the last game file. */
   placement: number | null;
-  /** Round label of the last planning phase seen, e.g. "6-5". */
+  /** Round label of the last combat, e.g. "6-5". */
   lastLabel: string | null;
   /** Tencent data version used for advice, e.g. "16.23". */
   dataVersion: string | null;
@@ -50,7 +50,7 @@ export interface Frame {
   /** Merged own state at the end of the phase (or now, for the current one). */
   state: StateView;
   advice: Advice;
-  /** TFTEoGStats.json text written at this phase start; null if none was captured. */
+  /** TFTEoGStats.json text written as this phase ended; null if none was captured. */
   raw: string | null;
   coach: CoachEntry[];
 }
@@ -59,7 +59,7 @@ export interface RecordedEvent {
   gameId: number;
   at: number;
   roundIndex: number;
-  /** "phase" | "purchase" | "starUp" | "gameEnd" | "manual". */
+  /** "phaseEnd" (called "phase" before S11, same data) | "purchase" | "starUp" | "gameEnd" | "manual". */
   kind: string;
   data: unknown;
 }

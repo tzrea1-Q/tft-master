@@ -32,12 +32,13 @@ export type Phase = "planning" | "combat" | "draft";
 export interface Board {
   units: Piece[];
   source: "file" | "manual";
-  /** Planning round (count of planning phases) the board was taken in. */
+  /** Planning round (count of planning phases) the board belongs to. The game file's is the one that round ended with. */
   round: number;
 }
 
 export type StateEvent =
-  | { type: "phase"; at: number; phase: Phase }
+  /** `phase` just ended; the state works out which one comes next. */
+  | { type: "phaseEnd"; at: number; phase: Phase }
   | { type: "gameEnd"; at: number }
   | { type: "fileBoard"; at: number; health: number; standing: number; board: Piece[] }
   | { type: "purchase"; at: number; unitId: string }
@@ -68,6 +69,10 @@ export interface GameState {
   /** Planning phases seen so far; 0 before the first. */
   round: number;
   phase: Phase | null;
+  /** When the current phase began. */
+  phaseAt: number | null;
+  /** Round whose final board the game file has given. */
+  fileRound: number;
   /** Null until the opening carousel has been seen. */
   label: RoundLabel | null;
   /** The client posted end-of-game stats; the next carousel starts a new game. */
@@ -86,10 +91,10 @@ export interface GameState {
 export interface StateView {
   health: number | null;
   standing: number | null;
-  round: { index: number; label: string | null; phase: Phase } | null;
+  round: { index: number; label: string | null; phase: Phase; phaseAt: number } | null;
   gold: Resolved<number> | null;
   level: Resolved<number> | null;
-  /** `current` is false once a newer planning phase started without a fresh board. */
+  /** `current` is false when a planning phase went by without a fresh board. */
   board: (Board & { current: boolean }) | null;
   bench: BenchUnit[];
 }
@@ -98,6 +103,8 @@ export function initialState(): GameState {
   return {
     round: 0,
     phase: null,
+    phaseAt: null,
+    fileRound: 0,
     label: null,
     ended: false,
     board: null,
@@ -196,16 +203,62 @@ function starUp(state: GameState, unitId: string, star: number): GameState {
   return onBoard ? next : addBench(next, unitId, star, "inferred");
 }
 
-/**
- * Next round label. Stage 1 is carousel 1-1, then 1-2..1-4. Every later stage is
- * x-1..x-3, carousel x-4, then x-5..x-7. Checked against two recorded games.
- */
-function advanceLabel(label: RoundLabel | null, phase: Phase): RoundLabel | null {
-  if (phase === "combat") return label;
-  if (phase === "draft") return label ? { ...label, step: label.step + 1 } : { stage: 1, step: 1 };
-  if (!label) return null;
+/** Every stage from the second on has its carousel at x-4. Checked against twelve recorded games. */
+const isCarousel = (label: RoundLabel) => label.stage > 1 && label.step === 4;
+
+/** Stage 1 is carousel 1-1, then 1-2..1-4; every later stage is x-1..x-7. */
+function nextLabel(label: RoundLabel): RoundLabel {
   const last = label.stage === 1 ? 4 : 7;
   return label.step >= last ? { stage: label.stage + 1, step: 1 } : { ...label, step: label.step + 1 };
+}
+
+/** The planning phase that follows the given round, e.g. 2-5 after 2-3. */
+export function nextPlanningLabel(label: string | null): string | null {
+  if (!label) return null;
+  const [stage, step] = label.split("-").map(Number);
+  let next = nextLabel({ stage: stage!, step: step! });
+  if (isCarousel(next)) next = nextLabel(next);
+  return `${next.stage}-${next.step}`;
+}
+
+/**
+ * How long a planning phase lasts, from the log line that starts it: fixed per
+ * round, and about 2 s more than the countdown on screen (twelve recorded games).
+ */
+export function planningSeconds(label: string | null): number {
+  if (label === "1-2") return 6;
+  if (label === "1-3") return 18;
+  if (label === "1-4" || label?.endsWith("-7")) return 22;
+  // Augments are chosen in these.
+  if (label === "2-1" || label === "3-2" || label === "4-2") return 52;
+  return 32;
+}
+
+/** Planning ends in combat; combat in the next planning phase, or in the carousel; a carousel in planning. */
+function endPhase(state: GameState, ended: Phase, at: number): GameState {
+  const enter = (phase: Phase, label: RoundLabel | null): GameState => ({
+    ...state,
+    phase,
+    phaseAt: at,
+    label,
+    // A planning phase whose start was missed counts when it ends.
+    round: phase === "planning" || (phase === "combat" && state.phase !== "planning") ? state.round + 1 : state.round,
+  });
+  const { label } = state;
+  switch (ended) {
+    case "planning":
+      return enter("combat", label);
+    case "combat": {
+      const next = label && nextLabel(label);
+      return next && isCarousel(next) ? enter("draft", next) : enter("planning", next);
+    }
+    case "draft":
+      // The first thing seen of a game is the end of its opening carousel, 1-1.
+      if (state.phase === null) return enter("planning", { stage: 1, step: 2 });
+      // Without a label the end of combat before this carousel was taken for the start of planning.
+      if (!label) return state.phase === "planning" ? { ...state, phaseAt: at } : enter("planning", null);
+      return enter("planning", { ...label, step: 5 });
+  }
 }
 
 function manual(state: GameState, action: ManualAction): GameState {
@@ -263,22 +316,18 @@ function apply(state: GameState, event: StateEvent): GameState {
   switch (event.type) {
     case "gameEnd":
       return { ...state, ended: true };
-    case "phase":
+    case "phaseEnd":
       if (state.ended && event.phase === "draft") return apply(initialState(), event);
-      return {
-        ...state,
-        phase: event.phase,
-        round: event.phase === "planning" ? state.round + 1 : state.round,
-        label: advanceLabel(state.label, event.phase),
-      };
+      return endPhase(state, event.phase, event.at);
     case "fileBoard": {
-      const withStats = { ...state, health: event.health, standing: event.standing };
-      // Within one planning phase manual entry outranks the file; across phases the newer wins.
-      if (state.board?.source === "manual" && state.board.round === state.round) return withStats;
-      return {
-        ...reconcile(withStats, event.board),
-        board: { units: event.board, source: "file", round: state.round },
-      };
+      // The client writes the board as a planning phase ends, so this is what the
+      // player took into combat. It also writes when somebody is knocked out.
+      const final = state.phase === "combat" && state.fileRound !== state.round;
+      const round = state.phase === "planning" ? state.round - 1 : state.round;
+      const next = { ...state, health: event.health, standing: event.standing, fileRound: final ? state.round : state.fileRound };
+      // What the user entered this round is newer than anything but the round's final board.
+      if (state.board?.source === "manual" && state.board.round === state.round && !final) return next;
+      return { ...reconcile(next, event.board), board: { units: event.board, source: "file", round } };
     }
     case "purchase":
       return addBench(state, event.unitId, 1, "inferred");
@@ -305,12 +354,15 @@ function resolve(state: GameState, stat: Stat, now: number): Resolved<number> | 
 }
 
 export function view(state: GameState, now: number): StateView {
-  const board = state.board && { ...state.board, current: state.board.round === state.round };
+  // While planning, the board the last combat was fought with is the latest there is.
+  const latest = state.phase === "planning" ? state.round - 1 : state.round;
+  const board = state.board && { ...state.board, current: state.board.round >= latest };
   return {
     round: state.phase && {
       index: state.round,
       label: state.label && `${state.label.stage}-${state.label.step}`,
       phase: state.phase,
+      phaseAt: state.phaseAt!,
     },
     health: state.health,
     standing: state.standing,

@@ -4,7 +4,7 @@
 
 import type { Advice, BenchUnit, Phase, Piece, Problem, Resolved, Action } from "@tft-master/core";
 
-/** One planning phase's own board as recorded in the game files. */
+/** The own board one planning phase ended with, from the game files. */
 export interface BoardRecord {
   /** Epoch ms. */
   at: number;
@@ -17,7 +17,7 @@ export interface SituationInput {
   /** Round label such as "5-2", or null before the opening carousel. */
   label: string | null;
   phase: Phase | null;
-  /** Current own board; `at` is when the game file was written, null for manual boards. */
+  /** Latest own board; `at` is when the game file was written, null for manual boards. */
   board: { units: Piece[]; source: "file" | "manual"; at: number | null } | null;
   health: number | null;
   standing: number | null;

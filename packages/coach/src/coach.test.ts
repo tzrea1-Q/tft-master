@@ -36,7 +36,7 @@ it("renders the board, sources and item options", () => {
     history: [], purchases: [], advice: { traits: [], matches: [], targetUnitIds: [] },
     options: { kind: "item", ids: ["item"] }, question: "给谁？",
   }, db, { formatTime: () => "01:02:03" });
-  expect(text).toContain("- 场上弈子（来自对局文件，01:02:03 备战阶段开始时）：甲2★[木剑]");
+  expect(text).toContain("- 场上弈子（来自对局文件，01:02:03 进入战斗时）：甲2★[木剑]");
   expect(text).toContain("- 金币：0（屏幕识别）");
   expect(text).toContain("- 备战席：乙1★（推断）");
   expect(text).toContain("- **木剑** [DB-装备]：攻击 提高（合成：wood + iron）");
@@ -51,6 +51,48 @@ it("validates concrete actions once and ignores expansion and item descriptions"
     ...db, items: [...db.items, { id: "other", tencentId: "", type: "", name: "铁剑", description: "", image: "", recipe: [] }],
   });
   expect(replacement.actions).toEqual([{ kind: "giveItem", unitId: "a", itemId: "item" }]);
+});
+
+describe("handing over items a unit wears", () => {
+  const named = (names: string[], prefix: string) => names.map((name, i) => ({ id: `${prefix}${i}`, name }));
+  const unit = db.units[0]!;
+  const item = db.items[0]!;
+  const game: GameDatabase = {
+    ...db,
+    units: named(["佐伊", "吉格斯", "薇恩"], "u").map((u) => ({ ...unit, ...u })),
+    items: named(["大天使之杖", "蓝霸符", "鬼索的狂暴之刃", "巨人杀手", "巨人腰带"], "i").map((i) => ({ ...item, ...i, recipe: [] })),
+  };
+  const holdings = { board: { units: [
+    { unitId: "u0", star: 2, items: ["i0", "i1"] }, // 佐伊：大天使之杖、蓝霸符
+    { unitId: "u1", star: 1, items: ["i2", "i3"] }, // 吉格斯：鬼索的狂暴之刃、巨人杀手
+    { unitId: "u2", star: 1, items: [] },
+  ] }, bench: [] };
+  const taken = (line: string) => checkAdvice(parseAdvice(`【指令】存钱\n【理由】\n- ${line}`), holdings, game)
+    .actions.flatMap((a) => (a.kind === "takeItem" ? [`${a.unitId}${a.itemId}`] : []));
+
+  // Phrases the model used in real games.
+  it.each([
+    ["佐伊的大天使转给薇恩", ["u0i0"]],
+    ["把蓝霸符+大天使拆给吉格斯", ["u0i0", "u0i1"]],
+    ["羊刀从吉格斯换给薇恩，升8搜扎克", ["u1i2"]],
+    ["拆佐伊的蓝霸符给薇恩", ["u0i1"]],
+    ["佐伊身上的大天使之杖正是核心，装备可以直接转交[攻略#1]", ["u0i0"]],
+    ["大天使是三件套之一，佐伊身上那件直接换下来给她", ["u0i0"]],
+    ["存钱升8，把佐伊两件套转给薇恩", ["u0i0", "u0i1"]],
+  ])("catches %s", (line, expected) => expect(taken(line)).toEqual(expected));
+
+  it.each([
+    "佐伊的大天使之后转给薇恩", "薇恩到位后把佐伊的大天使转给她", "卖佐伊，大天使转给薇恩", "有拆卸器就把大天使拆给薇恩",
+    "别把佐伊的大天使转给薇恩", "大天使先留在佐伊身上", "巨人腰带转给薇恩", "蓝霸符给佐伊", "换薇恩上场",
+  ])("leaves %s alone", (line) => expect(taken(line)).toEqual([]));
+
+  it("has the model rewrite, and tells it what is possible", () => {
+    const check = checkAdvice(parseAdvice("【指令】佐伊的大天使转给薇恩"), holdings, game);
+    expect(check.problems).toEqual([{
+      code: "itemEquipped", message: "大天使之杖穿在佐伊身上，不能直接转给别人（要卖掉佐伊或用拆卸器）",
+    }]);
+    expect(mustRewrite(check)).toBe(true);
+  });
 });
 
 it("does not count fielding an unowned unit as an error, and rewrites only for hard problems", () => {

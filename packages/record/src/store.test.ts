@@ -7,7 +7,7 @@ import { GameRecordStore } from "./store.ts";
 import type { Frame } from "./types.ts";
 
 const view = (label: string, units: string[]): StateView => ({
-  health: 90, standing: 2, round: { index: 1, label, phase: "planning" }, gold: null, level: null,
+  health: 90, standing: 2, round: { index: 1, label, phase: "planning", phaseAt: 0 }, gold: null, level: null,
   board: { units: units.map((unitId) => ({ unitId, star: 1, items: [] })), source: "file", round: 1, current: true },
   bench: [],
 });
