@@ -34,6 +34,10 @@ export interface CoachEntry {
   problems: { code: string; message: string }[];
   rewritten: boolean;
   error: string | null;
+  /** Answered without thinking because thinking took too long. Absent before S10, as are the times. */
+  quick?: boolean;
+  firstTokenSeconds?: number | null;
+  totalSeconds?: number | null;
 }
 
 export interface Frame {

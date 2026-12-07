@@ -22,7 +22,7 @@ const settings: LlmSettingsView = {
 };
 const coach: CoachView = {
   id: 1, label: "2-1", question: AUTO_QUESTION, status: "thinking", text: "",
-  directive: null, reasons: [], expand: null, problems: [], rewritten: false,
+  directive: null, reasons: [], expand: null, problems: [], rewritten: false, quick: false,
   error: null, firstTokenSeconds: null, totalSeconds: null,
 };
 
@@ -150,6 +150,19 @@ test("shows rewrite progress, the rewritten tag, and errors", () => {
   expect(screen.getByText("已按引擎校验重写")).toBeTruthy();
   update({ coach: { ...coach, status: "error", error: "请求失败" } });
   expect(screen.getByText("教练出错：请求失败")).toBeTruthy();
+});
+
+test("marks a quick answer, and offers to ask again after an error", () => {
+  const { send, update } = setup({ coach: { ...coach, status: "done", directive: "存钱", quick: true } });
+  expect(screen.getByText("思考太久，这是快速回答")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "再问一次" })).toBeNull();
+  const failed: CoachView = { ...coach, status: "error", directive: "存", error: "45 秒内没有答完", question: "升级吗？" };
+  update({ coach: failed });
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("存");
+  click("再问一次");
+  expect(send.mock.calls).toEqual([[{ type: "ask", question: "升级吗？" }]]);
+  update({ coach: failed, connected: false });
+  expect(screen.queryByRole("button", { name: "再问一次" })).toBeNull();
 });
 
 test.each([true, false])("shows the unconfigured state with editable=%s", (editable) => {
