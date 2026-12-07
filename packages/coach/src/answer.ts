@@ -3,13 +3,13 @@
 // hard problem, show the first answer flagged while the model rewrites once.
 // Used by the desktop app and by `pnpm eval`, so both measure the same thing.
 //
-// Deadlines keep one slow answer from eating a planning phase (about 35 s in real
-// games). Thinking usually starts answering within 14 s but has taken 66 s. If no
+// Deadlines keep one slow answer from eating a planning phase (20, 30 or 50 s).
+// Thinking usually starts answering within 14 s but has taken 66 s. If no
 // answer text has come by `quickAfterMs`, the same question is also sent without
 // thinking (about 2 s); whichever starts answering first is shown and the other is
 // cancelled, so the shown answer never changes under the player.
 
-import type { Holdings } from "@tft-master/core";
+import { planningSeconds, type Holdings } from "@tft-master/core";
 import type { GameDatabase } from "@tft-master/data";
 import { checkFormat, parseAdvice, rewriteRequest } from "./advice.ts";
 import { checkAdvice, mustRewrite } from "./check.ts";
@@ -26,8 +26,17 @@ export interface Deadlines {
   giveUpAfterMs: number;
 }
 
-/** Quick answers land inside the 20 s budget of research/22; no planning phase seen lasted over 50 s. */
-export const DEADLINES: Deadlines = { quickAfterMs: 15_000, giveUpAfterMs: 45_000 };
+/**
+ * Deadlines for an answer the player can act on for `ms`. Thinking gets 40% of
+ * it, which leaves about half to act even when the quick answer (2–4 s) is needed.
+ */
+export function deadlinesFor(ms: number): Deadlines {
+  const giveUpAfterMs = Math.floor(ms / 1000) * 1000;
+  return { quickAfterMs: giveUpAfterMs * 0.4, giveUpAfterMs };
+}
+
+/** For an ordinary planning phase. */
+export const DEADLINES: Deadlines = deadlinesFor(planningSeconds(null) * 1000);
 
 export class CoachTimeoutError extends Error {
   override name = "CoachTimeoutError";

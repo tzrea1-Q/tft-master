@@ -1,6 +1,6 @@
 // A simulated client writes game 2 into a log directory the way the real one
-// does (log lines appended over time, the snapshot rewritten each planning
-// phase); the live source must give the session the same rounds and boards as
+// does (log lines appended over time, the snapshot rewritten as each planning
+// phase ends); the live source must give the session the same rounds and boards as
 // replaying the recording.
 
 import { fromGameFiles } from "@tft-master/core";
@@ -88,7 +88,7 @@ describe("live game files", () => {
       const collapse = (xs: string[]) => xs.filter((x, i) => x !== xs[i - 1]);
       expect(collapse(got)).toEqual(collapse(expected));
       expect(got.length).toBeGreaterThanOrEqual(collapse(expected).length);
-      expect(live.record().view.round?.label).toBe("6-5");
+      expect(live.record().view.round?.label).toBe("6-6"); // what would have come next
       expect(source.selfPuuid).toBe("anonymized-local-player-puuid");
     } finally {
       rmSync(dir, { recursive: true, force: true });

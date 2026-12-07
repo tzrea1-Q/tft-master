@@ -3,7 +3,7 @@ import type { GameDatabase } from "@tft-master/data";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Coach } from "./coach.ts";
 import { SettingsStore, type KeyCipher } from "./llm-settings.ts";
 import { Session } from "./session.ts";
@@ -82,12 +82,20 @@ const lastSettings = (messages: ServerMessage[]): LlmSettingsView | undefined =>
   messages.findLast((m) => m.type === "settings")?.llm;
 const settle = () => new Promise((r) => setTimeout(r, 20));
 const ENV = "TFTM_LLM_BASE_URL=https://llm.example\nTFTM_LLM_MODEL=flash\nTFTM_LLM_API_KEY=dev-key\n";
-const planning = (session: Session, round: number) => {
-  session.apply({ type: "phase", at: round * 1000, phase: "planning" });
+/** The fight of one round: the game file gives the board the player took into it. */
+const fight = (session: Session, at: number, health = 100) => {
+  session.apply({ type: "phaseEnd", at, phase: "planning" });
   session.apply({
-    type: "fileBoard", at: round * 1000 + 1, health: 100, standing: 1,
+    type: "fileBoard", at: at + 1, health, standing: 1,
     board: [{ unitId: "DA_Bee99", star: 2, items: ["DA_Edge", "DA_Edge", "DA_Edge"] }],
   });
+};
+const planning = (session: Session, at: number) => session.apply({ type: "phaseEnd", at, phase: "combat" });
+/** A game up to the second planning phase, 1-3. */
+const start = (session: Session, health = 100) => {
+  session.apply({ type: "phaseEnd", at: 0, phase: "draft" });
+  fight(session, 1000, health);
+  planning(session, 2000);
 };
 
 describe("Coach settings", () => {
@@ -117,20 +125,99 @@ describe("Coach settings", () => {
 });
 
 describe("Coach answers", () => {
-  it("asks once per planning phase and streams the answer to every page", async () => {
+  it("asks about a planning phase during the combat before, and shows the answer to every page when it starts", async () => {
     const { session, asked, local, remote } = setup({ env: ENV, answers: ["【指令】升级\n【理由】\n1. 经济好"] });
-    planning(session, 1);
-    session.apply({ type: "purchase", at: 1500, unitId: "DA_Bee99" }); // same round: no second question
+    session.apply({ type: "phaseEnd", at: 0, phase: "draft" });
+    await settle();
+    expect(asked).toHaveLength(0); // 1-2 has no board yet.
+    fight(session, 1000);
     await settle();
     expect(asked).toHaveLength(1);
+    expect(lastCoach(remote)).toBeUndefined();
+
+    planning(session, 2000);
+    await settle();
+    session.apply({ type: "purchase", at: 2500, unitId: "DA_Bee99" }); // same round: no second question
+    await settle();
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toContain("- 回合：1-3（备战阶段）");
+    expect(lastCoach(remote)).toMatchObject({ id: 1, label: "1-3" });
+    expect(asked[0]).toContain("场上弈子（来自对局文件，00:00:00 进入战斗时）：蜜蜂2★");
     expect(asked[0]).toContain(`## 用户的问题\n\n${AUTO_QUESTION}`);
     expect(lastCoach(remote)).toMatchObject({ status: "done", directive: "升级", reasons: ["1. 经济好"], problems: [] });
     expect(lastCoach(local)).toEqual(lastCoach(remote));
   });
 
+  it("asks again when the player bought something during the combat", async () => {
+    const { session, asked, local } = setup({ env: ENV, answers: ["【指令】旧\n【理由】\n1. a", "【指令】新\n【理由】\n1. b"] });
+    session.apply({ type: "phaseEnd", at: 0, phase: "draft" });
+    fight(session, 1000);
+    await settle();
+    session.apply({ type: "purchase", at: 1500, unitId: "DA_Bee99" });
+    planning(session, 2000);
+    await settle();
+    expect(asked).toHaveLength(2);
+    const seen = local.flatMap((m) => (m.type === "coach" && m.coach?.directive ? [m.coach.directive] : []));
+    expect(new Set(seen)).toEqual(new Set(["新"]));
+  });
+
+  it("keeps a follow-up asked in combat apart from the answer being prepared", async () => {
+    const { session, coach, asked, local } = setup({ env: ENV, answers: ["【指令】下回合\n【理由】\n1. a", "【指令】追问\n【理由】\n1. b"] });
+    session.apply({ type: "phaseEnd", at: 0, phase: "draft" });
+    fight(session, 1000);
+    await settle();
+    await coach.ask("卖谁？");
+    expect(lastCoach(local)).toMatchObject({ directive: "追问", label: "1-2" });
+    planning(session, 2000);
+    await settle();
+    expect(asked).toHaveLength(2);
+    expect(lastCoach(local)).toMatchObject({ directive: "下回合", label: "1-3", status: "done" });
+  });
+
+  it("asks again at the start of planning if preparing the answer failed", async () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, "llm.env"), ENV);
+    const session = new Session({ now: () => 0 });
+    let calls = 0;
+    const coach = new Coach({
+      session, store: new SettingsStore(dir, null, join(dir, "llm.env")), autoAskAllowed: true,
+      fetch: (async () => (++calls === 1 ? new Response("busy", { status: 503 })
+        : new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: "【指令】好\n【理由】\n1. a" } }] })}\n\ndata: [DONE]\n\n`))) as unknown as typeof fetch,
+    });
+    coach.setData(db, []);
+    const got: ServerMessage[] = [];
+    session.subscribe((m) => got.push(m));
+    session.apply({ type: "phaseEnd", at: 0, phase: "draft" });
+    fight(session, 1000);
+    await settle();
+    expect(lastCoach(got)).toBeUndefined(); // an error nobody is waiting for
+    planning(session, 2000);
+    await settle();
+    expect(lastCoach(got)).toMatchObject({ status: "done", directive: "好" });
+  });
+
+  it("asks once when the log catches up on several rounds at once", async () => {
+    const { session, asked } = setup({ env: ENV });
+    start(session);
+    for (let at = 3000; at < 8000; at += 2000) {
+      fight(session, at);
+      planning(session, at + 1000);
+    }
+    await settle();
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toContain("- 回合：2-2（备战阶段）");
+  });
+
+  it("stops asking once the player is out", async () => {
+    const { session, asked } = setup({ env: ENV });
+    start(session, -4);
+    await settle();
+    expect(asked).toHaveLength(0);
+  });
+
   it("asks nothing automatically during a replay, but answers follow-ups", async () => {
     const { session, coach, asked, local } = setup({ env: ENV, autoAskAllowed: false });
-    planning(session, 1);
+    start(session);
     await settle();
     expect(asked).toHaveLength(0);
     await coach.ask("卖谁？");
@@ -144,7 +231,7 @@ describe("Coach answers", () => {
       autoAskAllowed: false,
       answers: ["【指令】利刃给蜜蜂\n【理由】\n1. 输出", "【指令】利刃先留着\n【理由】\n1. 蜜蜂满装"],
     });
-    planning(session, 1);
+    start(session);
     await coach.ask("装备给谁？");
     const views = local.flatMap((m) => (m.type === "coach" && m.coach ? [m.coach] : []));
     const flagged = views.find((v) => v.status === "rewriting");
@@ -201,6 +288,41 @@ describe("Coach answers", () => {
     await coach.ask("问");
     return lastCoach(got);
   }
+
+  // Round 1-3 is planned in 18 s. Thinking gets 40% of what is left of it.
+  it.each([
+    ["at its start", 2000, 7200],
+    ["halfway", 8000, 4800 ],
+    ["too late to act", 14_000, 12_800],
+  ])("gives thinking less time in a short planning phase, asked %s", async (_when, now, quickAfter) => {
+    vi.useFakeTimers();
+    try {
+      const session = new Session({ now: () => now });
+      const dir = tempDir();
+      writeFileSync(join(dir, "llm.env"), ENV);
+      let requests = 0;
+      const coach = new Coach({
+        session,
+        store: new SettingsStore(dir, null, join(dir, "llm.env")),
+        autoAskAllowed: false,
+        now: () => now,
+        fetch: (() => {
+          requests++;
+          return new Promise(() => undefined);
+        }) as unknown as typeof fetch,
+      });
+      coach.setData(db, []);
+      start(session);
+      void coach.ask("问");
+      await vi.advanceTimersByTimeAsync(quickAfter - 1);
+      expect(requests).toBe(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(requests).toBe(2);
+      coach.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("shows a quick answer when thinking is slow", async () => {
     expect(await slow("【指令】存钱\n【理由】\n1. 利息")).toMatchObject({ status: "done", directive: "存钱", quick: true });

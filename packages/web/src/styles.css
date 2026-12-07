@@ -148,4 +148,4 @@ nav button:focus-visible { outline-offset: -3px; }
 .check { display: flex; align-items: center; gap: 8px; }
 .check input { accent-color: var(--accent); }
 .actions { display: flex; align-items: center; gap: 12px; }
-.url { overflow-wrap: anywhere; user-select: text; color: var(--soft); }
+.url { display: block; overflow-wrap: anywhere; user-select: text; color: var(--soft); }

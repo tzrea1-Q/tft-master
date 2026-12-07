@@ -55,12 +55,12 @@ test("parses fixture log events and the recording offset", () => {
   const log = readFileSync(join(game2, "final/TFT.log"), "utf8");
   const events = parseLog(log);
   for (const [phase, count] of [["planning", 31], ["combat", 31], ["draft", 6]] as const) {
-    expect(events.filter((event) => event.kind === "phase" && event.phase === phase)).toHaveLength(count);
+    expect(events.filter((event) => event.kind === "phaseEnd" && event.phase === phase)).toHaveLength(count);
   }
   expect(events.filter((event) => event.kind === "purchase")).toHaveLength(61);
   expect(events.filter((event) => event.kind === "gameEnd")).toHaveLength(2);
   expect(utcOffsetMinutes(log)).toBe(480);
-  expect(parseLogLine(phaseLine)).toMatchObject({ kind: "phase", phase: "planning" });
+  expect(parseLogLine(phaseLine)).toMatchObject({ kind: "phaseEnd", phase: "planning" });
 });
 
 test("parses purchases and star-ups for skinned actors and blocked voice lines", () => {
@@ -131,7 +131,7 @@ test("orders snapshots across midnight, after log lines of the same second", () 
   rmSync(join(dir, "final/TFTEoGStats.json"));
   const { events } = loadRecording(dir);
   expect(events.map(({ kind, at }) => [kind, at])).toEqual([
-    ["phase", Date.UTC(2026, 11, 5, 23, 59)],
+    ["phaseEnd", Date.UTC(2026, 11, 5, 23, 59)],
     ["board", Date.UTC(2026, 11, 5, 23, 59, 0, 999)],
     ["board", Date.UTC(2026, 11, 6, 0, 0, 1, 999)],
   ]);

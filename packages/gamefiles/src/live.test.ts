@@ -66,14 +66,14 @@ function client() {
   };
 }
 
-const kinds = (events: LiveEvent[]) => events.map((e) => (e.kind === "phase" ? `phase:${e.phase}` : e.kind));
+const kinds = (events: LiveEvent[]) => events.map((e) => (e.kind === "phaseEnd" ? `${e.phase}End` : e.kind));
 
 describe("LiveGameFiles", () => {
   it("follows new log lines, decoding only complete lines", () => {
     const c = client();
     c.log(HEADER + selfQuery(T0) + phase(T0 + 1000, "Draft"));
     c.source.poll();
-    expect(kinds(c.events)).toEqual(["phase:draft"]);
+    expect(kinds(c.events)).toEqual(["draftEnd"]);
     const line = buy(T0 + 2000, "DA_Bee19");
     c.log(line.slice(0, 20));
     c.source.poll();
@@ -83,7 +83,7 @@ describe("LiveGameFiles", () => {
     expect(c.events.at(-1)).toMatchObject({ kind: "purchase", unitId: "DA_Bee19" });
   });
 
-  it("emits a snapshot after its planning-phase line, identifying the local player", () => {
+  it("emits a snapshot after the line that ends its planning phase, identifying the local player", () => {
     const c = client();
     c.log(HEADER + selfQuery(T0) + phase(T0, "Draft"));
     c.source.poll();
@@ -91,11 +91,11 @@ describe("LiveGameFiles", () => {
     c.writeEog(eog(["DA_Bee19"]), T0 + 10_000);
     c.at(T0 + 10_200);
     c.source.poll();
-    expect(kinds(c.events)).toEqual(["phase:draft"]);
+    expect(kinds(c.events)).toEqual(["draftEnd"]);
     c.log(phase(T0 + 11_000, "Planning"));
     c.at(T0 + 11_200);
     c.source.poll();
-    expect(kinds(c.events)).toEqual(["phase:draft", "phase:planning", "board"]);
+    expect(kinds(c.events)).toEqual(["draftEnd", "planningEnd", "board"]);
     expect(c.events.at(-1)).toMatchObject({ kind: "board", at: T0 + 10_000, snapshot: { board: [{ unitId: "DA_Bee19" }] } });
     expect((c.events.at(-1) as { raw: string }).raw).toContain(OTHER);
     expect(c.selves).toEqual([SELF]);
@@ -108,10 +108,10 @@ describe("LiveGameFiles", () => {
     c.writeEog(eog([]), T0 + 10_000);
     c.at(T0 + 12_000);
     c.source.poll();
-    expect(kinds(c.events)).toEqual(["phase:draft"]);
+    expect(kinds(c.events)).toEqual(["draftEnd"]);
     c.at(T0 + 13_500);
     c.source.poll();
-    expect(kinds(c.events)).toEqual(["phase:draft", "board"]);
+    expect(kinds(c.events)).toEqual(["draftEnd", "board"]);
   });
 
   it("re-reads a snapshot caught mid-write", () => {
@@ -121,11 +121,11 @@ describe("LiveGameFiles", () => {
     c.writeEog(eog(["DA_Bee19"]).slice(0, 40), T0 + 500);
     c.at(T0 + 600);
     c.source.poll();
-    expect(kinds(c.events)).toEqual(["phase:planning"]);
+    expect(kinds(c.events)).toEqual(["planningEnd"]);
     c.writeEog(eog(["DA_Bee19"]), T0 + 700);
     c.at(T0 + 800);
     c.source.poll();
-    expect(kinds(c.events)).toEqual(["phase:planning", "board"]);
+    expect(kinds(c.events)).toEqual(["planningEnd", "board"]);
   });
 
   it("ignores a snapshot from an earlier game, keeps the final one of this game", () => {
@@ -134,12 +134,12 @@ describe("LiveGameFiles", () => {
     c.log(HEADER + selfQuery(T0) + phase(T0, "Draft") + phase(T0 + 20_000, "Planning"));
     c.at(T0 + 20_100);
     c.source.poll();
-    expect(kinds(c.events)).toEqual(["phase:draft", "phase:planning"]);
+    expect(kinds(c.events)).toEqual(["draftEnd", "planningEnd"]);
     c.log(gameEnd(T0 + 60_000));
     c.writeEog(eog(["DA_Bee19"], 4), T0 + 59_000);
     c.at(T0 + 63_000);
     c.source.poll();
-    expect(kinds(c.events)).toEqual(["phase:draft", "phase:planning", "gameEnd", "board"]);
+    expect(kinds(c.events)).toEqual(["draftEnd", "planningEnd", "gameEnd", "board"]);
     expect(c.events.at(-1)).toMatchObject({ snapshot: { standing: 4 } });
   });
 
@@ -154,7 +154,7 @@ describe("LiveGameFiles", () => {
     c.at(T0 + 60_200);
     c.source.poll();
     // Nothing follows the end, so the final snapshot does not wait for a phase line.
-    expect(kinds(c.events)).toEqual(["phase:draft", "phase:planning", "gameEnd", "board"]);
+    expect(kinds(c.events)).toEqual(["draftEnd", "planningEnd", "gameEnd", "board"]);
     expect(c.events.at(-1)).toMatchObject({ snapshot: { standing: 4 } });
 
     const placeholder = (raw: string) => {
@@ -176,13 +176,13 @@ describe("LiveGameFiles", () => {
     c.source.poll();
     c.writeEog(eog(["DA_Bee19"], 3), T0 + 50_000);
     c.at(T0 + 50_100);
-    c.source.poll(); // waiting for its planning line
+    c.source.poll(); // waiting for its planning phase to end
     const empty = JSON.parse(eog([]));
     for (const p of empty.statsBlock.players) Object.assign(p, { ffaStanding: -1, health: -1, boardPieces: [] });
     c.writeEog(JSON.stringify(empty), T0 + 51_000);
     c.at(T0 + 53_500);
     c.source.poll();
-    expect(kinds(c.events)).toEqual(["phase:draft", "phase:planning", "board"]);
+    expect(kinds(c.events)).toEqual(["draftEnd", "planningEnd", "board"]);
     expect(c.events.at(-1)).toMatchObject({ snapshot: { standing: 3 } });
   });
 
@@ -194,7 +194,7 @@ describe("LiveGameFiles", () => {
         phase(T0 + 2000, "Draft") + phase(T0 + 3000, "Planning") + buy(T0 + 3100, "DA_Bee19"),
     );
     c.source.poll();
-    expect(kinds(c.events)).toEqual(["phase:draft", "phase:planning", "purchase"]);
+    expect(kinds(c.events)).toEqual(["draftEnd", "planningEnd", "purchase"]);
     expect(c.events.at(-1)).toMatchObject({ unitId: "DA_Bee19" });
   });
 
@@ -204,6 +204,6 @@ describe("LiveGameFiles", () => {
     c.source.poll();
     writeFileSync(join(c.dir, LOG_FILE), HEADER + phase(T0 + 9000, "Draft"));
     c.source.poll();
-    expect(kinds(c.events)).toEqual(["phase:draft", "purchase", "purchase", "phase:draft"]);
+    expect(kinds(c.events)).toEqual(["draftEnd", "purchase", "purchase", "draftEnd"]);
   });
 });

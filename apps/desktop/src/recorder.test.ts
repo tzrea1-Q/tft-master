@@ -50,7 +50,7 @@ describe("Recorder", () => {
     expect(f.state.board!.units.map((u) => u.unitId).sort()).toEqual(fromRaw);
 
     const kinds = new Set(store.events(gameId).map((e) => e.kind));
-    expect(kinds).toEqual(new Set(["phase", "purchase", "starUp", "gameEnd"]));
+    expect(kinds).toEqual(new Set(["phaseEnd", "purchase", "starUp", "gameEnd"]));
     expect(store.events(gameId).filter((e) => e.kind === "purchase").length).toBe(61);
   });
 
@@ -58,8 +58,7 @@ describe("Recorder", () => {
     const session = new Session({ now: () => 10 });
     const store = new GameRecordStore(":memory:");
     const recorder = new Recorder({ session, store, source: "live" });
-    session.apply({ type: "phase", at: 1, phase: "draft" });
-    session.apply({ type: "phase", at: 2, phase: "planning" });
+    session.apply({ type: "phaseEnd", at: 1, phase: "draft" });
     session.manual({ kind: "addBench", unitId: "DA_Bee99", star: 2 });
     const answer: CoachView = {
       id: 7, label: "1-2", question: "接下来怎么打？", status: "streaming", text: "", directive: null, reasons: [],
@@ -73,11 +72,12 @@ describe("Recorder", () => {
       expect.objectContaining({ id: 7, question: "接下来怎么打？", directive: "存钱", reasons: ["利息"], quick: true, firstTokenSeconds: 16, totalSeconds: 18 }),
     ]);
     expect(frame.state.bench).toEqual([expect.objectContaining({ unitId: "DA_Bee99", star: 2 })]);
-    expect(store.events(gameId).map((e) => e.kind)).toEqual(["phase", "phase", "manual"]);
+    expect(store.events(gameId).map((e) => e.kind)).toEqual(["phaseEnd", "manual"]);
 
     // An answer that finishes after the next planning phase began stays with the phase it was asked in.
     session.setCoach({ ...answer, id: 8, label: "1-2", status: "streaming" });
-    session.apply({ type: "phase", at: 20, phase: "planning" });
+    session.apply({ type: "phaseEnd", at: 19, phase: "planning" });
+    session.apply({ type: "phaseEnd", at: 20, phase: "combat" });
     session.setCoach({ ...answer, id: 8, label: "1-2", status: "done", directive: "升级" });
     expect(store.frame(gameId, "1-2")!.coach.map((c) => c.id)).toEqual([7, 8]);
     expect(store.frame(gameId, "1-3")!.coach).toEqual([]);
@@ -87,11 +87,12 @@ describe("Recorder", () => {
     const session = new Session({ now: () => 0 });
     const store = new GameRecordStore(":memory:");
     const recorder = new Recorder({ session, store, source: "live" });
-    session.apply({ type: "phase", at: 1, phase: "draft" });
+    session.apply({ type: "phaseEnd", at: 1, phase: "draft" });
+    session.apply({ type: "phaseEnd", at: 1.5, phase: "planning" });
     session.apply({ type: "fileBoard", at: 2, health: 100, standing: 3, board: [] });
     session.apply({ type: "gameEnd", at: 3 });
     const first = recorder.currentGameId;
-    session.apply({ type: "phase", at: 4, phase: "draft" });
+    session.apply({ type: "phaseEnd", at: 4, phase: "draft" });
     expect(recorder.currentGameId).not.toBe(first);
     expect(store.games()).toHaveLength(2);
     expect(store.game(first!)).toMatchObject({ endedAt: 3, placement: 3 });
@@ -101,7 +102,7 @@ describe("Recorder", () => {
     const session = new Session({ now: () => 0 });
     const store = new GameRecordStore(":memory:");
     const recorder = new Recorder({ session, store, source: "live" });
-    session.apply({ type: "phase", at: 1, phase: "draft" });
+    session.apply({ type: "phaseEnd", at: 1, phase: "draft" });
     session.apply({ type: "gameEnd", at: 3 });
     session.apply({ type: "fileBoard", at: 4, health: -5, standing: 6, board: [] });
     session.apply({ type: "fileBoard", at: 5, health: -1, standing: -1, board: [] });
@@ -114,7 +115,7 @@ describe("Recorder", () => {
     const lines: string[] = [];
     new Recorder({ session, store, source: "live", log: (l) => lines.push(l) });
     store.close();
-    expect(() => session.apply({ type: "phase", at: 1, phase: "draft" })).not.toThrow();
+    expect(() => session.apply({ type: "phaseEnd", at: 1, phase: "draft" })).not.toThrow();
     expect(lines[0]).toContain("Game record write failed");
   });
 });

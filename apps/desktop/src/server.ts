@@ -28,8 +28,8 @@ export interface ServerOptions {
 export interface RunningServer {
   /** Page URL for this machine, token included. */
   localUrl: string;
-  /** Page URL for the second screen, or null when it is off. */
-  lanUrl: string | null;
+  /** Page URLs for the second screen, the likeliest to work first; empty when it is off. */
+  lanUrls: string[];
   port: number;
   close(): Promise<void>;
 }
@@ -44,12 +44,22 @@ const TYPES: Record<string, string> = {
   ".json": "application/json",
 };
 
-/** First non-internal IPv4 address, for the second-screen URL. */
-export function lanAddress(): string | null {
-  for (const list of Object.values(networkInterfaces())) {
-    for (const a of list ?? []) if (a.family === "IPv4" && !a.internal) return a.address;
-  }
-  return null;
+// Virtual machines, containers, VPNs and proxies: a phone on the Wi-Fi cannot reach these.
+const VIRTUAL = /virtual|vethernet|vmware|vmnet|vbox|hyper-v|wsl|docker|bridge|tailscale|zerotier|wireguard|utun|\btun|\btap|vpn|clash|meta\b|wintun|loopback/i;
+
+/**
+ * IPv4 addresses a phone on the same network may reach this machine at, the
+ * likeliest first. Only private ranges: that leaves out the 198.18.x.x adapters
+ * of proxy software (issue 19), self-assigned 169.254.x.x and 100.64.x.x VPNs.
+ */
+export function lanAddresses(interfaces: ReturnType<typeof networkInterfaces> = networkInterfaces()): string[] {
+  const rank = (name: string, address: string) =>
+    (VIRTUAL.test(name) ? 10 : 0) + (address.startsWith("192.168.") ? 0 : address.startsWith("10.") ? 1 : 2);
+  return Object.entries(interfaces)
+    .flatMap(([name, list]) => (list ?? []).map((a) => ({ name, ...a })))
+    .filter((a) => a.family === "IPv4" && !a.internal && /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(a.address))
+    .sort((a, b) => rank(a.name, a.address) - rank(b.name, b.address))
+    .map((a) => a.address);
 }
 
 /** The desktop window connects over loopback; a phone on the LAN does not. */
@@ -118,13 +128,12 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     http.listen(opts.port ?? 0, opts.lan ? "0.0.0.0" : "127.0.0.1", resolve);
   });
   const port = (http.address() as AddressInfo).port;
-  const lanHost = opts.lan ? lanAddress() : null;
-  const lanUrl = lanHost ? `http://${lanHost}:${port}/?t=${token}` : null;
-  opts.session.secondScreenUrl = lanUrl;
+  const lanUrls = opts.lan ? lanAddresses().map((host) => `http://${host}:${port}/?t=${token}`) : [];
+  opts.session.secondScreenUrls = lanUrls;
 
   return {
     localUrl: `http://127.0.0.1:${port}/?t=${token}`,
-    lanUrl,
+    lanUrls,
     port,
     close: () =>
       new Promise<void>((resolve) => {

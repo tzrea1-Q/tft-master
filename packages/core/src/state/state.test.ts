@@ -4,7 +4,9 @@ import { initialState, reduce, view, type StateEvent } from "./index.ts";
 const run = (events: StateEvent[]) => events.reduce(reduce, initialState());
 
 const piece = (unitId: string, star = 1, items: string[] = []) => ({ unitId, star, items });
-const planning = (at: number): StateEvent => ({ type: "phase", at, phase: "planning" });
+// The log only says which phase ended: planning starts when combat ends, and the other way round.
+const planning = (at: number): StateEvent => ({ type: "phaseEnd", at, phase: "combat" });
+const combat = (at: number): StateEvent => ({ type: "phaseEnd", at, phase: "planning" });
 const fileBoard = (at: number, ...board: ReturnType<typeof piece>[]): StateEvent => ({
   type: "fileBoard",
   at,
@@ -45,7 +47,7 @@ describe("bench: nine slots", () => {
   });
 
   it("counts units that left the board too, as the newest", () => {
-    const bench = ids([planning(1), fileBoard(2, piece("DA_Left")), ...buy(9), planning(2000), fileBoard(2001)]);
+    const bench = ids([combat(1), fileBoard(2, piece("DA_Left")), ...buy(9), combat(2000), fileBoard(2001)]);
     expect(bench).toHaveLength(9);
     expect(bench[0]).toBe("DA_U2");
     expect(bench.at(-1)).toBe("DA_Left");
@@ -69,9 +71,9 @@ describe("bench: manual entry", () => {
 
   it("confirms every purchase hint at once, leaving units of unknown whereabouts alone", () => {
     const state = run([
-      planning(500),
+      combat(500),
       fileBoard(600, piece("DA_Draven19", 2)),
-      planning(700),
+      combat(700),
       fileBoard(800),
       ...bought(),
       { type: "manual", at: 2000, action: { kind: "confirmAll" } },
@@ -113,24 +115,41 @@ describe("bench: manual entry", () => {
   });
 });
 
-describe("board from the game file", () => {
-  it("is current within the planning phase it was written in", () => {
-    const state = run([planning(1000), fileBoard(2000, piece("DA_Varus19", 2))]);
-    expect(view(state, 2500).board).toMatchObject({
-      units: [{ unitId: "DA_Varus19", star: 2 }],
-      source: "file",
-      current: true,
-    });
+describe("rounds and phases", () => {
+  const start: StateEvent = { type: "phaseEnd", at: 0, phase: "draft" };
+
+  it("plans from the end of a combat to the next, then fights", () => {
+    const at = (...events: StateEvent[]) => view(run([start, ...events]), 99_000).round;
+    expect(at()).toEqual({ index: 1, label: "1-2", phase: "planning", phaseAt: 0 });
+    expect(at(combat(10))).toEqual({ index: 1, label: "1-2", phase: "combat", phaseAt: 10 });
+    expect(at(combat(10), planning(20))).toEqual({ index: 2, label: "1-3", phase: "planning", phaseAt: 20 });
   });
 
-  it("goes stale when the next planning phase starts without a new file", () => {
-    const state = run([
-      planning(1000),
-      fileBoard(2000, piece("DA_Varus19", 2)),
-      { type: "phase", at: 30_000, phase: "combat" },
-      planning(60_000),
-    ]);
-    expect(view(state, 61_000).board).toMatchObject({ source: "file", current: false });
+  it("goes to the carousel after x-3, which is no planning phase", () => {
+    const rounds = (n: number, from: number) => Array.from({ length: n }, (_, i) => [combat(from + i), planning(from + i + 0.5)]).flat();
+    const toCarousel = [start, ...rounds(6, 1)];
+    expect(view(run(toCarousel), 99).round).toMatchObject({ index: 6, label: "2-4", phase: "draft" });
+    expect(view(run([...toCarousel, { type: "phaseEnd", at: 50, phase: "draft" }]), 99).round)
+      .toMatchObject({ index: 7, label: "2-5", phase: "planning" });
+  });
+
+  it("counts one planning phase around a carousel when the game's start was not seen", () => {
+    const state = run([combat(1), planning(2), { type: "phaseEnd", at: 30, phase: "draft" }]);
+    expect(view(state, 40).round).toEqual({ index: 2, label: null, phase: "planning", phaseAt: 30 });
+  });
+});
+
+describe("board from the game file", () => {
+  it("is what the player took into combat, and still the latest in the next planning phase", () => {
+    const events = [planning(1000), combat(30_000), fileBoard(31_000, piece("DA_Varus19", 2))];
+    const board = { units: [{ unitId: "DA_Varus19", star: 2 }], source: "file", round: 1, current: true };
+    expect(view(run(events), 32_000).board).toMatchObject(board);
+    expect(view(run([...events, planning(60_000)]), 61_000).board).toMatchObject(board);
+  });
+
+  it("goes stale when a planning phase ends without a new file", () => {
+    const state = run([planning(1000), combat(30_000), fileBoard(31_000, piece("DA_Varus19", 2)), planning(60_000), combat(90_000)]);
+    expect(view(state, 95_000).board).toMatchObject({ source: "file", current: false });
   });
 });
 
@@ -140,29 +159,31 @@ describe("source priority", () => {
     at,
     action: { kind: "setBoard", units },
   });
+  const entered = [
+    planning(1000), combat(30_000), fileBoard(31_000, piece("DA_Varus19", 2)),
+    planning(60_000), manualBoard(65_000, piece("DA_Draven19", 2)),
+  ];
 
-  it("keeps the user's board over the file within the same planning phase", () => {
-    const state = run([
-      planning(1000),
-      manualBoard(1500, piece("DA_Draven19", 2)),
-      fileBoard(2000, piece("DA_Varus19", 2)),
-    ]);
-    expect(view(state, 2500).board).toMatchObject({
-      source: "manual",
-      units: [{ unitId: "DA_Draven19" }],
+  it("prefers the user's board while planning, also over the file written when somebody is knocked out", () => {
+    const state = run([...entered, fileBoard(66_000, piece("DA_Varus19", 2))]);
+    expect(view(state, 67_000)).toMatchObject({
+      board: { source: "manual", current: true, units: [{ unitId: "DA_Draven19" }] },
+      health: 100,
     });
   });
 
-  it("switches back to the file once it recovers in a later phase", () => {
-    // The file failed in round 1, so the user entered the board; it is back in round 2.
+  it("takes the board the player went into combat with over the one they entered before", () => {
+    const state = run([...entered, combat(90_000), fileBoard(91_000, piece("DA_Draven19", 2), piece("DA_Varus19", 1))]);
+    expect(view(state, 91_500).board).toMatchObject({ source: "file", round: 2, current: true });
+    expect(view(state, 91_500).board?.units).toHaveLength(2);
+  });
+
+  it("keeps a correction made during combat over a later file of the same combat", () => {
     const state = run([
-      planning(1000),
-      manualBoard(1500, piece("DA_Draven19", 2)),
-      planning(60_000),
-      fileBoard(61_000, piece("DA_Draven19", 2), piece("DA_Varus19", 1)),
+      ...entered, combat(90_000), fileBoard(91_000, piece("DA_Varus19", 2)),
+      manualBoard(95_000, piece("DA_Draven19", 3)), fileBoard(110_000, piece("DA_Varus19", 2)),
     ]);
-    expect(view(state, 61_500).board).toMatchObject({ source: "file", current: true });
-    expect(view(state, 61_500).board?.units).toHaveLength(2);
+    expect(view(state, 111_000).board).toMatchObject({ source: "manual", units: [{ unitId: "DA_Draven19", star: 3 }] });
   });
 });
 
@@ -193,9 +214,10 @@ describe("gold and level", () => {
     expect(view(state, 2500).gold).toEqual({ value: 50, source: "manual" });
   });
 
-  it("forgets manual gold when the next planning phase starts", () => {
-    const state = run([planning(1000), setGold(1500, 50), planning(60_000)]);
-    expect(view(state, 60_500).gold).toBeNull();
+  it("keeps manual gold through the combat, and forgets it when the next planning phase starts", () => {
+    const events = [planning(1000), setGold(1500, 50), combat(30_000)];
+    expect(view(run(events), 40_000).gold?.value).toBe(50);
+    expect(view(run([...events, planning(60_000)]), 60_500).gold).toBeNull();
   });
 });
 
@@ -212,9 +234,9 @@ describe("bench reconciliation against the board", () => {
 
   it("marks a unit that left the board, with no sale on record, as whereabouts unknown", () => {
     const state = run([
-      planning(1000),
+      combat(1000),
       fileBoard(2000, piece("DA_Draven19", 2), piece("DA_Vayne19", 1)),
-      planning(60_000),
+      combat(60_000),
       fileBoard(61_000, piece("DA_Vayne19", 1)),
     ]);
     expect(view(state, 61_500).bench).toMatchObject([
@@ -224,10 +246,10 @@ describe("bench reconciliation against the board", () => {
 
   it("takes a unit off the bench when it shows up on the board", () => {
     const state = run([
-      planning(1000),
+      combat(1000),
       fileBoard(2000, piece("DA_Vayne19", 1)),
       { type: "purchase", at: 3000, unitId: "DA_Pyke19" },
-      planning(60_000),
+      combat(60_000),
       fileBoard(61_000, piece("DA_Vayne19", 1), piece("DA_Pyke19", 1)),
     ]);
     expect(view(state, 61_500).bench).toEqual([]);
@@ -235,11 +257,11 @@ describe("bench reconciliation against the board", () => {
 
   it("brings back an unknown unit when it returns to the board", () => {
     const state = run([
-      planning(1000),
+      combat(1000),
       fileBoard(2000, piece("DA_Draven19", 2)),
-      planning(60_000),
+      combat(60_000),
       fileBoard(61_000),
-      planning(120_000),
+      combat(120_000),
       fileBoard(121_000, piece("DA_Draven19", 2)),
     ]);
     expect(view(state, 121_500).bench).toEqual([]);
@@ -249,11 +271,11 @@ describe("bench reconciliation against the board", () => {
 describe("star-ups", () => {
   it("consumes bench copies when a board unit combines, without marking anything unknown", () => {
     const state = run([
-      planning(1000),
+      combat(1000),
       fileBoard(2000, piece("DA_Vayne19", 1), piece("DA_Kaisa19", 1)),
       { type: "purchase", at: 3000, unitId: "DA_Vayne19" },
       { type: "purchase", at: 3100, unitId: "DA_Vayne19" },
-      planning(60_000),
+      combat(60_000),
       fileBoard(61_000, piece("DA_Vayne19", 2), piece("DA_Kaisa19", 1)),
     ]);
     expect(view(state, 61_500).bench).toEqual([]);
@@ -261,7 +283,7 @@ describe("star-ups", () => {
 
   it("combines three bench copies into one higher-star unit when the log reports a star-up", () => {
     const state = run([
-      planning(1000),
+      combat(1000),
       fileBoard(2000, piece("DA_Kaisa19", 1)),
       { type: "purchase", at: 3000, unitId: "DA_Olaf19" },
       { type: "purchase", at: 3100, unitId: "DA_Olaf19" },
@@ -275,7 +297,7 @@ describe("star-ups", () => {
 
   it("leaves the combined unit on the board when one copy was already there", () => {
     const state = run([
-      planning(1000),
+      combat(1000),
       fileBoard(2000, piece("DA_Olaf19", 1)),
       { type: "purchase", at: 3000, unitId: "DA_Olaf19" },
       { type: "purchase", at: 3100, unitId: "DA_Olaf19" },
@@ -288,16 +310,16 @@ describe("star-ups", () => {
 describe("game boundaries", () => {
   it("starts from a clean state at the first carousel after a game ended", () => {
     const state = run([
-      { type: "phase", at: 1000, phase: "draft" },
-      planning(2000),
+      { type: "phaseEnd", at: 1000, phase: "draft" },
+      combat(2000),
       fileBoard(3000, piece("DA_Varus19", 2)),
       { type: "purchase", at: 4000, unitId: "DA_Gnar19" },
       { type: "gameEnd", at: 5000 },
       { type: "gameEnd", at: 5001 },
-      { type: "phase", at: 9000, phase: "draft" },
+      { type: "phaseEnd", at: 9000, phase: "draft" },
     ]);
     expect(view(state, 9000)).toMatchObject({
-      round: { index: 0, label: "1-1", phase: "draft" },
+      round: { index: 1, label: "1-2", phase: "planning" },
       board: null,
       bench: [],
     });

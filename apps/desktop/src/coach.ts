@@ -1,13 +1,19 @@
-// The coach in the main process (issue 22, S6): asks the LLM once per planning
-// phase ("接下来怎么打？") and on every follow-up question, streams the answer
-// to every page, flags what the engine rejects at once and has the model
-// rewrite once in the background. A slow model is cut short (DEADLINES).
+// The coach in the main process (issue 22, S6): asks the LLM about each planning
+// phase ("接下来怎么打？") and on every follow-up question, streams the answer to
+// every page, flags what the engine rejects at once and has the model rewrite
+// once in the background. A slow model is cut short, by what is left of the
+// planning phase.
+//
+// A planning phase lasts 20 to 50 s and the model thinks for about 13 s, so the
+// question is sent one combat early, as soon as the game file shows the board the
+// player took into it, and the answer is kept back until planning starts. Unless
+// the player bought something meanwhile, nothing more is known by then.
 
-import { answer, buildKnowledge, DEADLINES, parseAdvice, renderSituation, type Deadlines, type Knowledge, type SituationInput } from "@tft-master/coach";
-import { AUTO_QUESTION, type ClientMessage, type CoachView, type StateEvent } from "@tft-master/core";
+import { answer, buildKnowledge, deadlinesFor, parseAdvice, renderSituation, type Deadlines, type Knowledge, type SituationInput } from "@tft-master/coach";
+import { AUTO_QUESTION, nextPlanningLabel, planningSeconds, type ClientMessage, type CoachView, type StateEvent, type StateView } from "@tft-master/core";
 import { seasonConfig, type GameDatabase, type Lineup } from "@tft-master/data";
 import type { LlmSettings, SettingsStore } from "./llm-settings.ts";
-import type { Session } from "./session.ts";
+import type { GameRecord, Session } from "./session.ts";
 
 export interface CoachOptions {
   session: Session;
@@ -21,6 +27,23 @@ export interface CoachOptions {
   log?: (line: string) => void;
 }
 
+/** With less of the planning phase left than this, no answer can come in time to act on. */
+const MIN_LEFT_MS = 10_000;
+
+/** For an answer prepared during combat, which mostly lasts over 30 s. */
+const AHEAD_DEADLINES: Deadlines = { quickAfterMs: 20_000, giveUpAfterMs: 60_000 };
+
+/** One question and its answer so far. Nobody sees it until it is shown. */
+interface Run {
+  controller: AbortController;
+  view: CoachView;
+  shown: boolean;
+  done: Promise<void>;
+}
+
+/** What the answer depends on. Not the health: it lags one combat behind anyway. */
+const gist = (s: SituationInput) => JSON.stringify([s.label, s.phase, s.board, s.bench, s.purchases.length, s.gold, s.level]);
+
 const localTime = (at: number) => new Date(at).toLocaleTimeString("zh-CN", { hour12: false });
 
 export class Coach {
@@ -28,8 +51,12 @@ export class Coach {
   private knowledge: Knowledge | null = null;
   private db: GameDatabase | null = null;
   private nextId = 1;
-  private inFlight: AbortController | null = null;
+  /** The question whose answer is on the page. */
+  private current: Run | null = null;
+  /** The next planning phase's question, asked during the combat before it. */
+  private ahead: { round: number; gist: string; run: Run } | null = null;
   private askedRound = -1;
+  private autoAskTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly opts: CoachOptions;
   private readonly now: () => number;
 
@@ -76,115 +103,181 @@ export class Coach {
   }
 
   private onEvent(event: StateEvent): void {
-    if (event.type !== "fileBoard" || !this.settings.autoAsk || !this.opts.autoAskAllowed) return;
-    const round = this.opts.session.record().view.round;
-    if (round?.phase !== "planning" || round.index === this.askedRound) return;
-    this.askedRound = round.index;
-    void this.ask(AUTO_QUESTION);
+    if (event.type !== "phaseEnd" && event.type !== "fileBoard") return;
+    // The log may be catching up on several rounds at once: only the last one matters.
+    clearTimeout(this.autoAskTimer);
+    this.autoAskTimer = setTimeout(() => this.autoAsk(), 0);
+  }
+
+  private autoAsk(): void {
+    if (!this.settings.autoAsk || !this.opts.autoAskAllowed) return;
+    const record = this.opts.session.record();
+    const { round, board, health } = record.view;
+    // Without a board (round 1-2, or a game joined late) there is nothing to go by yet.
+    if (!round || !board) return;
+    if (health !== null && health <= 0) return; // Knocked out, watching the others.
+
+    if (round.phase === "combat" && board.round === round.index && this.ahead?.round !== round.index) {
+      const situation = this.situation(record, AUTO_QUESTION);
+      const next: SituationInput = { ...situation, label: nextPlanningLabel(round.label), phase: "planning", gold: null, level: null };
+      this.ahead?.run.controller.abort();
+      const run = this.begin(next, record, this.opts.deadlines ?? AHEAD_DEADLINES);
+      this.ahead = run && { round: round.index, gist: gist(next), run };
+    }
+
+    if (round.phase === "planning" && round.index !== this.askedRound) {
+      this.askedRound = round.index;
+      const { ahead } = this;
+      this.ahead = null;
+      if (ahead && ahead.run.view.status !== "error" && ahead.gist === gist(this.situation(record, AUTO_QUESTION))) {
+        this.show(ahead.run);
+      } else {
+        ahead?.run.controller.abort();
+        void this.ask(AUTO_QUESTION);
+      }
+    }
+  }
+
+  /** The answer must come while the player can still act on it. */
+  private deadlines({ round }: StateView): Deadlines {
+    if (this.opts.deadlines) return this.opts.deadlines;
+    const length = planningSeconds(round?.label ?? null) * 1000;
+    const left = round?.phase === "planning" ? Math.min(length, length - (this.now() - round.phaseAt)) : 0;
+    // Asked in combat or at the last moment, it is for the next planning phase.
+    return deadlinesFor(left >= MIN_LEFT_MS ? left : planningSeconds(null) * 1000);
   }
 
   /** Asks the coach; a newer question cancels the one in flight. Resolves when done. */
   async ask(question: string): Promise<void> {
-    if (!this.configured || !this.knowledge || !this.db) return;
-    this.inFlight?.abort();
-    const controller = new AbortController();
-    this.inFlight = controller;
     const record = this.opts.session.record();
-    const t0 = this.now();
-    let view: CoachView = {
-      id: this.nextId++,
-      label: record.view.round?.label ?? null,
-      question,
-      status: "thinking",
-      text: "",
-      directive: null,
-      reasons: [],
-      expand: null,
-      problems: [],
-      rewritten: false,
-      quick: false,
-      error: null,
-      firstTokenSeconds: null,
-      totalSeconds: null,
-    };
-    const publish = (patch: Partial<CoachView>) => {
-      if (controller.signal.aborted) return;
-      view = { ...view, ...patch };
-      this.opts.session.setCoach(view);
-    };
-    publish({});
+    const run = this.begin(this.situation(record, question), record, this.deadlines(record.view));
+    if (!run) return;
+    this.show(run);
+    await run.done;
+  }
 
-    const fileBoard = record.view.board?.source === "file";
-    const input: SituationInput = {
-      label: record.view.round?.label ?? null,
-      phase: record.view.round?.phase ?? null,
-      board: record.view.board && {
-        units: record.view.board.units,
-        source: record.view.board.source,
+  /** Puts a question's answer, so far and from now on, on the page. */
+  private show(run: Run): void {
+    this.current?.controller.abort();
+    this.current = run;
+    run.shown = true;
+    run.view = { ...run.view, id: this.nextId++ };
+    this.opts.session.setCoach(run.view);
+  }
+
+  private situation(record: GameRecord, question: string): SituationInput {
+    const { view } = record;
+    const fileBoard = view.board?.source === "file";
+    return {
+      label: view.round?.label ?? null,
+      phase: view.round?.phase ?? null,
+      board: view.board && {
+        units: view.board.units,
+        source: view.board.source,
         at: fileBoard ? (record.boards.at(-1)?.at ?? null) : null,
       },
-      health: record.view.health,
-      standing: record.view.standing,
-      gold: record.view.gold,
-      level: record.view.level,
-      bench: record.view.bench,
+      health: view.health,
+      standing: view.standing,
+      gold: view.gold,
+      level: view.level,
+      bench: view.bench,
       history: fileBoard ? record.boards.slice(0, -1) : record.boards,
       purchases: record.purchases,
       advice: record.advice,
       question,
     };
+  }
+
+  /** Sends a question to the model. Null when the coach is not set up. */
+  private begin(situation: SituationInput, record: GameRecord, deadlines: Deadlines): Run | null {
+    if (!this.configured || !this.knowledge || !this.db) return null;
+    const run: Run = {
+      controller: new AbortController(),
+      shown: false,
+      done: Promise.resolve(),
+      view: {
+        id: 0,
+        label: situation.label,
+        question: situation.question,
+        status: "thinking",
+        text: "",
+        directive: null,
+        reasons: [],
+        expand: null,
+        problems: [],
+        rewritten: false,
+        quick: false,
+        error: null,
+        firstTokenSeconds: null,
+        totalSeconds: null,
+      },
+    };
+    run.done = this.follow(run, this.knowledge, this.db, situation, record, deadlines);
+    return run;
+  }
+
+  private async follow(
+    run: Run, knowledge: Knowledge, db: GameDatabase, situation: SituationInput, record: GameRecord, deadlines: Deadlines,
+  ): Promise<void> {
+    const t0 = this.now();
+    const seconds = () => (this.now() - t0) / 1000;
+    const { signal } = run.controller;
+    const update = (patch: Partial<CoachView>) => {
+      if (signal.aborted) return;
+      run.view = { ...run.view, ...patch };
+      if (run.shown) this.opts.session.setCoach(run.view);
+    };
     const { baseUrl, model, thinking, apiKey } = this.settings;
     try {
       const result = await answer({
         config: { baseUrl, model, thinking, apiKey: apiKey! },
-        knowledge: this.knowledge,
-        db: this.db,
-        situation: renderSituation(input, this.db, { formatTime: this.opts.formatTime ?? localTime }),
+        knowledge,
+        db,
+        situation: renderSituation(situation, db, { formatTime: this.opts.formatTime ?? localTime }),
         holdings: { board: record.view.board, bench: record.view.bench },
         ...(this.opts.fetch ? { fetch: this.opts.fetch } : {}),
-        signal: controller.signal,
-        deadlines: this.opts.deadlines ?? DEADLINES,
+        signal,
+        deadlines,
         onText: (stage, text) => {
           if (stage !== "first") return;
-          publish({
+          update({
             status: "streaming",
             text,
             ...parseAdvice(text),
-            firstTokenSeconds: view.firstTokenSeconds ?? (this.now() - t0) / 1000,
+            firstTokenSeconds: run.view.firstTokenSeconds ?? seconds(),
           });
         },
-        onFirst: (run, willRewrite, quick) => {
-          if (quick) this.opts.log?.(`Coach: no answer in time, answered without thinking (${question === AUTO_QUESTION ? "automatic" : "follow-up"})`);
-          publish({
+        onFirst: (first, willRewrite, quick) => {
+          if (quick) this.opts.log?.(`Coach: no answer in time, answered without thinking (${situation.question === AUTO_QUESTION ? "automatic" : "follow-up"})`);
+          update({
             status: willRewrite ? "rewriting" : "done",
             quick,
-            text: run.chat.text,
-            ...run.parsed,
-            problems: run.check.problems.map(({ code, message }) => ({ code, message })),
-            totalSeconds: willRewrite ? null : (this.now() - t0) / 1000,
+            text: first.chat.text,
+            ...first.parsed,
+            problems: first.check.problems.map(({ code, message }) => ({ code, message })),
+            totalSeconds: willRewrite ? null : seconds(),
           });
         },
       });
-      if (view.status === "rewriting") {
+      if (run.view.status === "rewriting") {
         const shown = result.shown;
-        publish({
+        update({
           status: "done",
           text: shown.chat.text,
           ...shown.parsed,
           problems: shown.check.problems.map(({ code, message }) => ({ code, message })),
           rewritten: shown === result.rewrite,
-          totalSeconds: (this.now() - t0) / 1000,
+          totalSeconds: seconds(),
         });
       }
     } catch (error) {
-      if (controller.signal.aborted) return;
-      publish({ status: "error", error: String(error instanceof Error ? error.message : error).slice(0, 200) });
-    } finally {
-      if (this.inFlight === controller) this.inFlight = null;
+      update({ status: "error", error: String(error instanceof Error ? error.message : error).slice(0, 200) });
     }
   }
 
   stop(): void {
-    this.inFlight?.abort();
+    clearTimeout(this.autoAskTimer);
+    this.ahead?.run.controller.abort();
+    this.current?.controller.abort();
   }
 }

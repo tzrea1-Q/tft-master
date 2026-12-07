@@ -6,7 +6,8 @@
 export type Phase = "planning" | "combat" | "draft";
 
 export type LogEvent =
-  | { kind: "phase"; at: number; phase: Phase }
+  /** `phase` just ended (the log's `PlanningDeparture` is the start of combat, issue 19). */
+  | { kind: "phaseEnd"; at: number; phase: Phase }
   /** `actorId` distinguishes two copies bought back to back. */
   | { kind: "purchase"; at: number; unitId: string; actorId: string }
   | { kind: "starUp"; at: number; unitId: string; star: number; actorId: string }
@@ -41,7 +42,7 @@ export function parseLogLine(line: string): LogEvent | null {
   const body = m[8]!;
 
   const phase = PHASE.exec(body);
-  if (phase) return { kind: "phase", at, phase: PHASES[phase[1]!]! };
+  if (phase) return { kind: "phaseEnd", at, phase: PHASES[phase[1]!]! };
 
   if (body.includes("Successfully posted EOG stats block")) return { kind: "gameEnd", at };
 

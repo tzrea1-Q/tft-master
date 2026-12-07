@@ -7,12 +7,14 @@ import { isComponent, itemById, itemProfile, roleFits } from "./items.ts";
 
 export type Action =
   | { kind: "giveItem"; itemId: string; unitId: string }
+  /** Taking an item off a unit to hand it to another. */
+  | { kind: "takeItem"; itemId: string; unitId: string }
   | { kind: "sell"; unitId: string }
   | { kind: "field"; unitId: string }
   /** A claim such as "还差 N 张到 3 星". */
   | { kind: "copiesToStar"; unitId: string; star: number; missing: number };
 
-export type ProblemCode = "unitNotOwned" | "itemSlotsFull" | "roleMismatch" | "wrongCopyCount";
+export type ProblemCode = "unitNotOwned" | "itemSlotsFull" | "itemEquipped" | "roleMismatch" | "wrongCopyCount";
 
 export interface Problem {
   code: ProblemCode;
@@ -62,6 +64,17 @@ export function validate(action: Action, holdings: Holdings, db: EngineDb): Vali
       if (!roleFits(itemProfile(db, action.itemId), role)) {
         const item = itemById(db, action.itemId)?.name ?? action.itemId;
         problems.push({ code: "roleMismatch", message: `${item}不适合${role}${name(action.unitId)}` });
+      }
+      break;
+    }
+    case "takeItem": {
+      // Items come off only when the unit is sold, or with a remover.
+      if (mine.onBoard.some((u) => u.items.includes(action.itemId))) {
+        const item = itemById(db, action.itemId)?.name ?? action.itemId;
+        problems.push({
+          code: "itemEquipped",
+          message: `${item}穿在${name(action.unitId)}身上，不能直接转给别人（要卖掉${name(action.unitId)}或用拆卸器）`,
+        });
       }
       break;
     }

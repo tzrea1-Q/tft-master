@@ -19,6 +19,50 @@ function names(entries: { id: string; name: string }[]) {
   return { ids, pattern: pattern || "(?!)" };
 }
 
+// Handing over what a unit wears: "羊刀从德莱文转给奥拉夫", "把蓝霸符拆给吉格斯", "轻语换给薇恩".
+const HANDOVER = /(?:转|换|拆|移|挪|让|脱)(?:下来?|出来)?(?:给|交|移|到)|拆下|卸下|换下来|换过去|拆(?=[^,，。;；]*给)/g;
+// Plans for later, and ways that do free the item, are fine. So is
+// what some guides say to do at the monsters of 3-7 to unlock a unit.
+const LATER_OR_LEGAL = /后期|之后|以后|后面|后续|日后|将来|到时|等|来了|[到星场][手位]?后|最终|过渡|先留|若|如果|一到手|卖|拆卸器|重铸|野怪|3-7/;
+
+/** Items the advice takes off a fielded unit right now, with the unit that wears each. */
+function takenItems(prose: string, holdings: Holdings, db: GameDatabase): { itemId: string; unitId: string }[] {
+  if (LATER_OR_LEGAL.test(prose)) return [];
+  const unitName = (id: string) => db.units.find((u) => u.id === id)?.name ?? id;
+  const worn = (holdings.board?.units ?? []).flatMap((u) => u.items.map((itemId) => ({ itemId, unitId: u.unitId })));
+  /** Where the text names the item, in full or by a nickname or its first two characters ("大天使"); -1 if nowhere. */
+  const mention = (text: string, itemId: string) => {
+    const name = db.items.find((i) => i.id === itemId)?.name;
+    if (!name) return -1;
+    const nicknames = Object.entries(itemAliases).flatMap(([alias, full]) => (full === name ? [alias] : []));
+    // "巨人腰带" is not "巨人杀手": other items' full names do not count as the first two characters.
+    const others = db.items.filter((i) => i.name !== name && i.name.length > 2 && i.name.startsWith(name.slice(0, 2)));
+    const masked = others.reduce((t, o) => t.replaceAll(o.name, "＿".repeat(o.name.length)), text);
+    return Math.max(...[name.slice(0, 2), ...nicknames].map((n) => masked.lastIndexOf(n)));
+  };
+  return [...prose.matchAll(HANDOVER)].flatMap((verb) => {
+    if (/(?:不用|不要|别|无需|不能|不必|不急着|先别)[^,，。;；]*$/.test(prose.slice(0, verb.index))) return [];
+    const end = prose.slice(verb.index).search(/[,，。;；]/);
+    const target = end < 0 ? prose.slice(verb.index) : prose.slice(verb.index, verb.index + end);
+    const clauseStart = Math.max(...[...",，。;；"].map((c) => prose.lastIndexOf(c, verb.index))) + 1;
+    // "拆X给Y" names the item after the verb; otherwise it is in the clause, or further back in the sentence.
+    const clause = prose.slice(clauseStart, verb[0] === "拆" ? verb.index + target.length : verb.index);
+    const candidates = worn.filter((w) => !target.includes(unitName(w.unitId)) || verb[0] === "拆");
+    const inClause = candidates.filter((w) => mention(clause, w.itemId) >= 0);
+    if (inClause.length) {
+      const named = inClause.filter((w) => clause.includes(unitName(w.unitId)));
+      return named.length ? named : inClause;
+    }
+    // Nothing in this clause says what is moved: the last item named before it, if its wearer is named too.
+    const before = prose.slice(0, verb.index);
+    const last = candidates.map((w) => ({ w, at: mention(before, w.itemId) }))
+      .filter((m) => m.at >= 0 && before.includes(`${unitName(m.w.unitId)}身上`)).sort((a, b) => b.at - a.at)[0];
+    if (last) return [last.w];
+    // "佐伊三件套转给阿狸": all of it.
+    return candidates.filter((w) => new RegExp(`${unitName(w.unitId)}的?(?:身上的?)?[^,，。;；]{0,4}[件装]`).test(clause));
+  });
+}
+
 export function checkAdvice(advice: ParsedAdvice, holdings: Holdings, db: GameDatabase): AdviceCheck {
   const units = names(db.units);
   const items = names([...db.items, ...Object.entries(itemAliases).flatMap(([alias, name]) => {
@@ -41,6 +85,9 @@ export function checkAdvice(advice: ParsedAdvice, holdings: Holdings, db: GameDa
   // ponytail: explicit phrases only; broader coreference needs structured model output.
   for (const [index, line] of [advice.directive ?? "", ...advice.reasons].entries()) {
     const prose = line.normalize("NFKC").replace(/\[[^\]]*\]|\*\*|\s/g, "");
+    for (const taken of takenItems(prose, holdings, db)) {
+      actions.set(JSON.stringify(["takeItem", taken]), { kind: "takeItem", ...taken });
+    }
     const replaced = new Set<string>();
     for (const [kind, pattern] of patterns) {
       for (const match of prose.matchAll(pattern)) {

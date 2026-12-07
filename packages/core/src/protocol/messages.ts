@@ -51,8 +51,8 @@ export type ServerMessage =
   | {
       type: "hello";
       catalog: Catalog;
-      /** URL a phone on the same network can open; null when the second screen is off. */
-      secondScreenUrl: string | null;
+      /** URLs a phone on the same network can try, the likeliest first; empty when the second screen is off. */
+      secondScreenUrls: string[];
     }
   | { type: "state"; view: StateView; advice: Advice }
   | { type: "coach"; coach: CoachView | null }

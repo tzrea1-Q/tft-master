@@ -32,11 +32,12 @@ interface Subscriber {
 
 export interface SessionOptions {
   now?: () => number;
-  secondScreenUrl?: string | null;
+  secondScreenUrls?: string[];
 }
 
 export interface BoardRecord {
   at: number;
+  round: number;
   health: number;
   board: { unitId: string; star: number; items: string[] }[];
 }
@@ -45,7 +46,7 @@ export interface BoardRecord {
 export interface GameRecord {
   view: StateView;
   advice: Advice;
-  /** Planning-phase boards from the game files, oldest first, the current one last. */
+  /** The board each planning phase ended with, from the game files, oldest first. */
   boards: BoardRecord[];
   purchases: { at: number; unitId: string }[];
 }
@@ -62,11 +63,11 @@ export class Session {
   private readonly subscribers = new Set<Subscriber>();
   private readonly eventListeners = new Set<(event: StateEvent) => void>();
   private readonly now: () => number;
-  secondScreenUrl: string | null;
+  secondScreenUrls: string[];
 
   constructor(opts: SessionOptions = {}) {
     this.now = opts.now ?? Date.now;
-    this.secondScreenUrl = opts.secondScreenUrl ?? null;
+    this.secondScreenUrls = opts.secondScreenUrls ?? [];
   }
 
   get database(): GameDatabase | null {
@@ -84,12 +85,18 @@ export class Session {
 
   apply(event: StateEvent): void {
     // Mirrors `reduce`: the first carousel after the end-of-game stats starts a new game.
-    if (this.state.ended && event.type === "phase" && event.phase === "draft") {
+    if (this.state.ended && event.type === "phaseEnd" && event.phase === "draft") {
       this.boards = [];
       this.purchases = [];
     }
     this.state = reduce(this.state, event);
-    if (event.type === "fileBoard") this.boards.push({ at: event.at, health: event.health, board: event.board });
+    if (event.type === "fileBoard") {
+      // Further writes in the same round (somebody was knocked out) only bring the health up to date.
+      const round = this.state.fileRound;
+      const last = this.boards.at(-1);
+      if (last?.round === round) last.health = event.health;
+      else this.boards.push({ at: event.at, round, health: event.health, board: event.board });
+    }
     if (event.type === "purchase") this.purchases.push({ at: event.at, unitId: event.unitId });
     this.broadcast(this.snapshot());
     for (const l of this.eventListeners) l(event);
@@ -121,7 +128,7 @@ export class Session {
   }
 
   hello(): ServerMessage {
-    return { type: "hello", catalog: this.catalog, secondScreenUrl: this.secondScreenUrl };
+    return { type: "hello", catalog: this.catalog, secondScreenUrls: this.secondScreenUrls };
   }
 
   snapshot(): ServerMessage {

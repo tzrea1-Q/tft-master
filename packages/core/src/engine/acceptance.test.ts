@@ -16,15 +16,15 @@ const db: EngineDb = {
   ],
 };
 
-/** State at the snapshot of regression situation 08 (5-2, game 2, 11:21:25 local). */
+/** State at the snapshot of regression situation 08 (5-2, game 2, 11:20:56 local). */
 function situation08(): StateView {
   const dir = fileURLToPath(new URL("../../../gamefiles/fixtures/game2", import.meta.url));
   let state = initialState();
   let at = 0;
   for (const event of loadRecording(dir).events) {
-    if (event.kind === "board" && event.file > "112125_TFTEoGStats.json") break;
     for (const e of fromGameFiles(event)) state = reduce(state, e);
     at = event.at;
+    if (event.kind === "board" && event.file === "112056_TFTEoGStats.json") break;
   }
   return view(state, at);
 }

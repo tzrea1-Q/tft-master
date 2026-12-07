@@ -1,10 +1,10 @@
 import { useState } from "preact/hooks";
 import type { ClientMessage, LlmSettingsView } from "@tft-master/core";
 
-export function SettingsPage({ settings, connected, secondScreenUrl, version, send }: {
+export function SettingsPage({ settings, connected, secondScreenUrls, version, send }: {
   settings: LlmSettingsView | null;
   connected: boolean;
-  secondScreenUrl: string | null;
+  secondScreenUrls: string[];
   version: string | null;
   send: (message: ClientMessage) => void;
 }) {
@@ -36,7 +36,12 @@ export function SettingsPage({ settings, connected, secondScreenUrl, version, se
         {saved && <span class="muted" role="status">已保存</span>}</div>
     </form> : <section class="block"><p class="muted">教练设置只能在电脑上修改。</p></section>}
     <section class="block">
-      {secondScreenUrl && <p>第二屏地址<br /><span class="url">{secondScreenUrl}</span></p>}
+      {secondScreenUrls.length > 0 && <>
+        <p>手机打开这个地址<br /><span class="url">{secondScreenUrls[0]}</span></p>
+        {secondScreenUrls.length > 1 && <p class="muted">打不开就试试<br />
+          {secondScreenUrls.slice(1).map((url) => <span key={url} class="url">{url}</span>)}</p>}
+        <p class="muted">手机和电脑要连同一个 Wi-Fi。Windows 弹出防火墙提示时，选「允许」。</p>
+      </>}
       <p class="muted">{version ? `数据版本 ${version}` : "游戏数据还没加载"}</p>
     </section>
   </>;

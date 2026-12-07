@@ -11,7 +11,7 @@ const ahri = { id: "DA_Ahri19", name: "阿狸", initials: "al", pinyin: "ali", e
 const garen = { id: "DA_Garen19", name: "盖伦", initials: "gl", pinyin: "gailun", en: "garen", cost: 2, traits: ["斗士"], image: null };
 const sword = { id: "DA_Sword", name: "长剑", image: "https://example.test/sword.png" };
 const hello: Extract<ServerMessage, { type: "hello" }> = {
-  type: "hello", catalog: { version: "16.23", units: [ahri, garen], items: [sword] }, secondScreenUrl: null,
+  type: "hello", catalog: { version: "16.23", units: [ahri, garen], items: [sword] }, secondScreenUrls: [],
 };
 const equipped = { unitId: garen.id, star: 1, items: [sword.id] };
 const fox = { unitId: ahri.id, star: 1, items: [] };
@@ -31,7 +31,7 @@ function state(label = "2-1", units: Piece[] = [equipped], bench: BenchUnit[] = 
   return {
     type: "state",
     view: {
-      round: { label, index: 1, phase: "planning" },
+      round: { label, index: 1, phase: "planning", phaseAt: 0 },
       health: 95, standing: 3, gold: null, level: null,
       board: { units, current: true, round: 1, source: "file" }, bench,
     },
@@ -82,7 +82,7 @@ test("updates the round and board when the game advances", () => {
 test("shows the placement only once players have fought", () => {
   const { update } = setup();
   expect(screen.queryByText("第 3 名")).toBeNull();
-  update({ state: state("2-2") });
+  update({ state: state("2-3") });
   expect(screen.getByText("第 3 名")).toBeTruthy();
 });
 

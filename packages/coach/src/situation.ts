@@ -17,7 +17,7 @@ export function renderSituation(input: SituationInput, db: GameDatabase, opts: {
     `${name(unit.unitId)}${unit.star}★${unit.items.length ? `[${unit.items.map(item).join("/")}]` : ""}`,
   ).join("、");
   const source = board?.source === "manual" ? "手动录入" :
-    board?.at != null ? `来自对局文件，${opts.formatTime(board.at)} 备战阶段开始时` : "来自对局文件";
+    board?.at != null ? `来自对局文件，${opts.formatTime(board.at)} 进入战斗时` : "来自对局文件";
   const roles = [...new Set(board?.units.map((unit) => unit.unitId))].map((id) =>
     `${name(id)}=${unitById(db, id)?.role ?? ""}`,
   );
@@ -27,12 +27,14 @@ export function renderSituation(input: SituationInput, db: GameDatabase, opts: {
     "## 对局状态",
     `- 回合：${label}（${input.phase ? phases[input.phase] : "未知"}）`,
     board ? `- 场上弈子（${source}）：${boardText(board.units)}` : "- 场上弈子：未知",
-    `- 血量：${input.health ?? "未知"}；当前名次：${input.standing ?? "未知"}`,
+    // The game file is written before each combat, so while planning it lags one combat behind.
+    `- 血量：${input.health ?? "未知"}；当前名次：${input.standing ?? "未知"}${
+      input.phase === "planning" && input.health !== null ? "（上一场战斗前，现在可能更低）" : ""}`,
     `- 金币：${stat(input.gold)}`,
     `- 等级：${stat(input.level)}`,
     `- 备战席：${input.bench.map((unit) => `${name(unit.unitId)}${unit.star}★（${statuses[unit.status]}）`).join("、") || "未知（用户未录入）"}`,
     "- 对手信息：对局中不使用", "",
-    "## 对局过程（对局记录）", "", "每个备战阶段开始时的场上弈子：",
+    "## 对局过程（对局记录）", "", "每次进入战斗时的场上弈子：",
     ...input.history.slice(-8).map((record) =>
       `- ${opts.formatTime(record.at)}（血量 ${record.health}）：${boardText(record.board)}`),
     "", `日志中的购买记录（共 ${input.purchases.length} 次，最近 15 次）：${input.purchases.slice(-15)
