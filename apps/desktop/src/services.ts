@@ -86,9 +86,10 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
     void syncDatabase({ cacheDir: opts.cacheDir })
       .then(({ db, source, lineupsRaw }) => {
         const lineups = lineupsRaw ? parseLineups(lineupsRaw) : [];
-        session.setData(db, lineups);
+        const season = seasonConfig(db.version.season);
+        session.setData(db, lineups, season);
         coach.setData(db, lineups);
-        screen.setVocabulary(vocabulary(db, seasonConfig(db.version.season)));
+        screen.setVocabulary(vocabulary(db, season));
         log(`Database loaded from ${source} (${db.version.version})`);
       })
       .catch((error: unknown) => log(`Database unavailable: ${String(error)}`));

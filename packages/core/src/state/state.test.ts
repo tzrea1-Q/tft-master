@@ -246,6 +246,18 @@ describe("screen readings", () => {
     expect(view(run([...inCombat, planning(3000)]), 3100)).toMatchObject({ gold: null, shop: null });
   });
 
+  it("empties the slot a purchase came from before the screen is read again", () => {
+    const v = view(run([start, reading(2000, "1-2"), { type: "purchase", at: 2100, unitId: "DA_Kaisa19" }]), 3000);
+    expect(v.shop?.[0]).toEqual({ kind: "empty" });
+    expect(v.bench).toMatchObject([{ unitId: "DA_Kaisa19" }]);
+  });
+
+  it("keeps a locked lineup for the game", () => {
+    const lock: StateEvent = { type: "manual", at: 1500, action: { kind: "lockLineup", lineupId: "7" } };
+    expect(view(run([start, lock, combat(2000), planning(3000)]), 3100).lockedLineup).toBe("7");
+    expect(view(run([start, lock, { type: "gameEnd", at: 4000 }, { ...start, at: 5000 }]), 5100).lockedLineup).toBeNull();
+  });
+
   it("gives no XP for a level the user corrected", () => {
     const v = view(run([start, reading(2000, "1-2"), { type: "manual", at: 2100, action: { kind: "setLevel", value: 7 } }]), 3000);
     expect(v).toMatchObject({ level: { value: 7, source: "manual" }, xp: null });

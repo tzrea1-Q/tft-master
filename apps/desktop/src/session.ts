@@ -12,6 +12,7 @@ import {
   type Catalog,
   type CoachView,
   type EngineLineup,
+  type EngineSeason,
   type GameState,
   type LlmSettingsView,
   type ManualAction,
@@ -56,6 +57,7 @@ export class Session {
   private state: GameState = initialState();
   private db: GameDatabase | null = null;
   private lineups: readonly EngineLineup[] = [];
+  private season: EngineSeason | null = null;
   private catalog: Catalog = buildCatalog(null);
   private boards: BoardRecord[] = [];
   private purchases: { at: number; unitId: string }[] = [];
@@ -77,7 +79,8 @@ export class Session {
   }
 
   /** Database and strategy lineups arrived (or changed): resend the catalog and advice. */
-  setData(db: GameDatabase, lineups: readonly EngineLineup[]): void {
+  setData(db: GameDatabase, lineups: readonly EngineLineup[], season: EngineSeason | null = null): void {
+    this.season = season;
     this.db = db;
     this.lineups = lineups;
     this.catalog = buildCatalog(db);
@@ -178,7 +181,7 @@ export class Session {
   }
 
   private advice(v: StateView): Advice {
-    return this.db ? advise(v, this.db, this.lineups) : NO_ADVICE;
+    return this.db ? advise(v, this.db, this.lineups, this.season) : NO_ADVICE;
   }
 
   private settingsFor(sub: Subscriber): ServerMessage {

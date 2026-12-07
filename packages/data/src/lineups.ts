@@ -25,6 +25,8 @@ export interface Lineup {
   author: string;
   updatedAt: string;
   units: LineupUnit[];
+  /** Units fielded on the way to the final board. */
+  boards: { early: string[]; middle: string[] };
   unlockUnitIds: string[];
   levels: { early?: string; middle?: string; final?: string };
   /** Augment ids. */
@@ -44,6 +46,13 @@ const NOTE_FIELDS: [keyof LineupNotes, string][] = [
 
 const idList = (v: unknown) =>
   typeof v === "string" ? v.split(",").map((id) => id.trim()).filter(Boolean) : [];
+
+/** Unit ids of a board; nothing if it is not one, since a lineup is usable without. */
+const heroIds = (board: unknown) =>
+  (Array.isArray(board) ? (board as unknown[]) : []).flatMap((hero) => {
+    const { chess_type: type, hero_id: id } = (hero ?? {}) as Record<string, unknown>;
+    return type === "hero" && typeof id === "string" && id ? [normalizeUnitId(id)] : [];
+  });
 
 export function parseLineupsWithReport(raw: string): { lineups: Lineup[]; skipped: number } {
   const { lineup_list: list } = object(parseLenientJson(raw), "Lineup file");
@@ -100,6 +109,7 @@ export function parseLineupsWithReport(raw: string): { lineups: Lineup[]; skippe
         author: typeof authorData.name === "string" ? authorData.name : "",
         updatedAt: typeof entry.update_time === "string" ? entry.update_time : "",
         units,
+        boards: { early: heroIds(detail.hero_location_l6), middle: heroIds(detail.hero_location_l8) },
         unlockUnitIds: Array.isArray(detail.hero_task_id_list)
           ? detail.hero_task_id_list.filter((id): id is string => typeof id === "string").map(normalizeUnitId)
           : [],

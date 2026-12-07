@@ -13,6 +13,10 @@ export interface EngineLineup {
   id: string;
   name: string;
   units: EngineLineupUnit[];
+  /** Units fielded on the way there. */
+  boards?: { early: string[]; middle: string[] };
+  /** Player level at each point, e.g. "8". */
+  levels?: { early?: string; middle?: string; final?: string };
 }
 
 export interface LineupMatch {

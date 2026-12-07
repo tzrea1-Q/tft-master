@@ -20,6 +20,14 @@ export function renderSituation(input: SituationInput, db: GameDatabase, opts: {
     if (!unit) return slot.unitId;
     return `${unit.name}（${unit.cost} 费，${unit.traitIds.map((id) => traitNames.get(id) ?? id).join("/")}）`;
   };
+  const verdict = (i: number) => {
+    const slot = advice.shop?.[i];
+    return slot ? `：引擎规则建议${slot.buy ? "买" : "不买"}（${slot.word}，已有 ${slot.owned} 张）` : "";
+  };
+  const locked = advice.matches.find((match) => match.lineupId === input.lockedLineup);
+  // The numbers of units already in hand would only distract.
+  const needs = advice.needs.filter((need) => need.odds && !need.unlock).slice(0, 4);
+  const percent = (p: number) => `${Math.round(p * 100)}%`;
   const boardText = (units: Piece[]) => units.map((unit) =>
     `${name(unit.unitId)}${unit.star}★${unit.items.length ? `[${unit.items.map(item).join("/")}]` : ""}`,
   ).join("、");
@@ -41,7 +49,7 @@ export function renderSituation(input: SituationInput, db: GameDatabase, opts: {
     `- 等级：${stat(input.level, input.xp && `经验 ${input.xp.have}/${input.xp.need}`)}`,
     `- 备战席：${input.bench.map((unit) => `${name(unit.unitId)}${unit.star}★（${statuses[unit.status]}）`).join("、") || "未知（用户未录入）"}`,
     "- 对手信息：对局中不使用", "",
-    ...(input.shop ? ["## 商店（屏幕识别）", "", ...input.shop.map((slot, i) => `${i + 1}. ${shopSlot(slot)}`), ""] : []),
+    ...(input.shop ? ["## 商店（屏幕识别）", "", ...input.shop.map((slot, i) => `${i + 1}. ${shopSlot(slot)}${verdict(i)}`), ""] : []),
     "## 对局过程（对局记录）", "", "每次进入战斗时的场上弈子：",
     ...input.history.slice(-8).map((record) =>
       `- ${opts.formatTime(record.at)}（血量 ${record.health}）：${boardText(record.board)}`),
@@ -52,6 +60,11 @@ export function renderSituation(input: SituationInput, db: GameDatabase, opts: {
     "", "与官方阵容的匹配度（场上弈子 ∩ 成型弈子 / 成型弈子数）：",
     ...advice.matches.map((match) =>
       `- [攻略#${match.lineupId}] ${match.name}：${Math.round(match.ratio * 100)}%；已有 ${match.have.map(name).join("、") || "无"}；缺 ${match.missing.map(name).join("、")}`),
+    ...(locked ? ["", `玩家已锁定目标阵容 [攻略#${locked.lineupId}] ${locked.name}，按它规划；要换先说明理由。`] : []),
+    ...(advice.economy && !input.beforeIncome ? ["", `经济规则：${advice.economy.text}`] : []),
+    ...(needs.length ? ["", `按当前等级搜 [攻略#${advice.matches[0]!.lineupId}] 的弈子（卡池没被抢时的估算，引用要标 [假设]）：`,
+      ...needs.map(({ unitId, star, missing, odds }) =>
+        `- ${name(unitId)}：差 ${missing} 张到 ${star}★，每次刷新 ${percent(odds!.perRefresh)} 出现，平均花 ${Math.round(odds!.expectedGold)} 金`)] : []),
     "", `场上弈子定位：${roles.join("；")}`, "",
     ...(options ? ["## 可选项", "", ...options.ids.map((id) => {
       if (options.kind === "augment") {

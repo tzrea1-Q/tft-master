@@ -123,7 +123,23 @@ nav button:focus-visible { outline-offset: -3px; }
 .units.named { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 10px 4px; }
 .units.named li { display: grid; justify-items: center; gap: 3px; }
 .label { font-size: 11.5px; color: var(--soft); text-align: center; }
-.units.shop { grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; margin: 0; padding: 0; list-style: none; }
+.shop { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.shop button { display: grid; justify-items: center; align-content: start; gap: 3px; width: 100%; height: 100%; padding: 6px 2px; background: none; border: 1px solid transparent; }
+.shop button:disabled { opacity: 1; }
+.shop .buy { background: #1c3a33; border-color: var(--accent); }
+.shop .skip .portrait, .shop .skip .label { opacity: .5; }
+.shop button[aria-expanded="true"] { border-color: var(--mute); }
+.shop .vacant { display: grid; place-items: center; color: var(--mute); font-size: 12px; }
+.verdict { font-size: 12px; color: var(--mute); }
+.buy .verdict { color: var(--accent); font-weight: 600; }
+.economy { margin-bottom: 8px; font-size: 13.5px; color: var(--soft); }
+.economy.level, .economy.roll { color: var(--accent); }
+.economy.survive { color: var(--warn); }
+.slot-detail { margin-top: 8px; font-size: 13px; color: var(--soft); }
+.lock { padding: 2px 10px; min-height: 28px; font-size: 12.5px; }
+.lock[aria-pressed="true"] { background: var(--accent); color: #0d1f1a; }
+.block h2 .tag { margin-left: 8px; }
+.needs { display: grid; gap: 4px; margin: 6px 0; font-size: 13px; }
 .traits { display: grid; gap: 4px; font-size: 13px; }
 
 /* Own units */

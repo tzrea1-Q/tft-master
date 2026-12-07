@@ -32,10 +32,10 @@ function state(label = "2-1", units: Piece[] = [equipped], bench: BenchUnit[] = 
     type: "state",
     view: {
       round: { label, index: 1, phase: "planning", phaseAt: 0 },
-      health: 95, standing: 3, gold: null, level: null, xp: null, shop: null,
+      health: 95, standing: 3, gold: null, level: null, xp: null, shop: null, lockedLineup: null,
       board: { units, current: true, round: 1, source: "file" }, bench,
     },
-    advice: { matches, traits: [], targetUnitIds: [] },
+    advice: { matches, traits: [], targetUnitIds: [], shop: null, economy: null, needs: [] },
   };
 }
 
@@ -93,7 +93,7 @@ test("says it is connecting instead of showing stale vitals", () => {
 });
 
 test("waits for a game without asking anything of the player", () => {
-  const { update } = setup({ state: { ...state(), view: { ...state().view, round: null, board: null }, advice: { matches: [], traits: [], targetUnitIds: [] } } });
+  const { update } = setup({ state: { ...state(), view: { ...state().view, round: null, board: null }, advice: { matches: [], traits: [], targetUnitIds: [], shop: null, economy: null, needs: [] } } });
   expect(screen.getByText("等待对局")).toBeTruthy();
   update({ state: state() });
   expect(screen.getByText("等待教练")).toBeTruthy();
@@ -288,15 +288,63 @@ test("saves settings with an optional key and clears it on save", () => {
   expect(screen.getByLabelText<HTMLInputElement>("API Key").value).toBe("");
 });
 
-test("shows the shop and XP read off the screen", () => {
-  const { update } = setup({ wide: true });
-  expect(screen.queryByRole("region", { name: "商店" })).toBeNull();
+function shopState(): State {
   const now = state();
-  update({ wide: true, state: { ...now, view: { ...now.view, xp: { have: 12, need: 36 },
-    shop: [{ kind: "unit", unitId: ahri.id }, { kind: "empty" }, { kind: "other" }] } } });
-  const shop = screen.getByRole("region", { name: "商店" });
-  expect(within(shop).getAllByRole("listitem").map((li) => li.querySelector(".label")!.textContent)).toEqual(["阿狸", "空", "其他"]);
-  expect(within(shop).getByText(/经验 12\/36/)).toBeTruthy();
+  return {
+    ...now,
+    view: { ...now.view, level: { value: 7, source: "screen" }, xp: { have: 12, need: 60 },
+      shop: [{ kind: "unit", unitId: ahri.id }, { kind: "unit", unitId: garen.id }, { kind: "empty" }, { kind: "other" }] },
+    advice: {
+      ...now.advice,
+      economy: { action: "save", text: "存钱，再 3 金多 1 利息" },
+      shop: [
+        { unitId: ahri.id, buy: true, word: "升星", owned: 2, missing: 1, star: 2, interest: 1,
+          odds: { perRefresh: 0.123, expectedGold: 23.6, withGold: 0.5 } },
+        { unitId: garen.id, buy: false, word: "不需要", owned: 1, missing: 2, star: 2, interest: 0, odds: null },
+        null, null,
+      ],
+      needs: [{ unitId: ahri.id, star: 1, missing: 1, odds: { perRefresh: 0.005, expectedGold: 80, withGold: null }, unlock: null },
+        { unitId: garen.id, star: 2, missing: 2, odds: null, unlock: null }],
+    },
+  };
+}
+
+test("says what to buy from the shop, with the numbers on a tap", () => {
+  const { update } = setup();
+  expect(screen.queryByRole("region", { name: "商店" })).toBeNull();
+  update({ state: shopState() });
+  const shop = within(screen.getByRole("region", { name: "商店" }));
+  expect(shop.getByText("经验 12/60")).toBeTruthy();
+  expect(shop.getByText("存钱，再 3 金多 1 利息")).toBeTruthy();
+  expect(shop.getByRole("button", { name: "盖伦，不买，不需要" })).toBeTruthy();
+  expect(shop.getByText("空")).toBeTruthy();
+
+  click("阿狸，买，升星");
+  expect(shop.getByText(/有 2 张，再 1 张到 2★/)).toBeTruthy();
+  expect(shop.getByText("每次刷新 12% 出现，凑 1 张平均花 24 金，现有金币有 50% 把握")).toBeTruthy();
+  expect(shop.getByText("现在买，这回合少 1 金利息")).toBeTruthy();
+  click("阿狸，买，升星");
+  expect(shop.queryByText(/再 1 张/)).toBeNull();
+
+  click("阿狸，买，升星");
+  const sold = shopState();
+  update({ state: { ...sold, view: { ...sold.view, shop: [{ kind: "empty" }, ...sold.view.shop!.slice(1)] },
+    advice: { ...sold.advice, shop: [null, ...sold.advice.shop!.slice(1)] } } });
+  expect(shop.queryByText(/再 1 张/)).toBeNull();
+});
+
+test("locks a lineup and lists what it still needs", () => {
+  const { send, update } = setup({ state: shopState() });
+  click("阵容");
+  expect(screen.getByText(/每次刷新 不到 1% 出现/)).toBeTruthy();
+  expect(screen.getByText(/这个等级搜不到/)).toBeTruthy();
+  click("锁定狐狸阵");
+  expect(send).toHaveBeenLastCalledWith({ type: "manual", action: { kind: "lockLineup", lineupId: "1" } });
+  const now = shopState();
+  update({ state: { ...now, view: { ...now.view, lockedLineup: "1" } } });
+  expect(screen.getByRole("button", { name: "锁定狐狸阵" }).getAttribute("aria-pressed")).toBe("true");
+  click("锁定狐狸阵");
+  expect(send).toHaveBeenLastCalledWith({ type: "manual", action: { kind: "lockLineup", lineupId: null } });
 });
 
 test("turns screen recognition on and off, and says what it is doing", () => {

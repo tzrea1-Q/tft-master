@@ -1,19 +1,47 @@
-import { countTraits, matchLineups, type EngineDb, type EngineLineup } from "../engine/index.ts";
+import {
+  countTraits, economyAdvice, lineupNeeds, matchLineups, shopAdvice,
+  type EngineDb, type EngineLineup, type EngineSeason, type LineupMatch, type Position,
+} from "../engine/index.ts";
 import type { BenchUnit, StateView } from "../state/index.ts";
 import type { Advice } from "./messages.ts";
 
-export const NO_ADVICE: Advice = { matches: [], traits: [], targetUnitIds: [] };
+export const NO_ADVICE: Advice = { matches: [], traits: [], targetUnitIds: [], shop: null, economy: null, needs: [] };
 
-/** Engine summary of the board in a state view. */
-export function advise(view: StateView, db: EngineDb, lineups: readonly EngineLineup[]): Advice {
-  const unitIds = view.board?.units.map((p) => p.unitId) ?? [];
-  if (unitIds.length === 0) return NO_ADVICE;
-  const matches = matchLineups(unitIds, lineups, 3);
+const CANDIDATES = 3;
+
+/** The locked lineup first, whatever the board looks like. */
+function candidates(unitIds: string[], lineups: readonly EngineLineup[], lockedId: string | null): LineupMatch[] {
+  const locked = matchLineups(unitIds, lineups.filter((l) => l.id === lockedId));
+  // With no board every lineup matches equally badly.
+  const best = unitIds.length ? matchLineups(unitIds, lineups.filter((l) => l.id !== lockedId), CANDIDATES) : [];
+  return [...locked, ...best].slice(0, CANDIDATES);
+}
+
+/** What the engine makes of a state view. Without the season's numbers it says nothing about gold. */
+export function advise(view: StateView, db: EngineDb, lineups: readonly EngineLineup[], season: EngineSeason | null = null): Advice {
+  const board = view.board?.units ?? [];
+  const unitIds = board.map((p) => p.unitId);
+  const matches = candidates(unitIds, lineups, view.lockedLineup);
   const best = matches[0];
+  const lineup = lineups.find((l) => l.id === best?.lineupId);
+  const position: Position = {
+    label: view.round?.label ?? null,
+    board,
+    bench: view.bench,
+    gold: view.gold?.value ?? null,
+    level: view.level?.value ?? null,
+    health: view.health,
+    matches,
+    lockedId: best && best.lineupId === view.lockedLineup ? view.lockedLineup : null,
+  };
+  const economy = season && economyAdvice(position, view.xp, lineups, season);
   return {
     matches,
     traits: countTraits(unitIds, db),
     targetUnitIds: best ? [...best.have, ...best.missing] : [],
+    shop: season && view.shop && shopAdvice(view.shop, { ...position, reserve: economy?.price ?? 0 }, db, lineups, season),
+    economy,
+    needs: season && lineup ? lineupNeeds(lineup, position, db, season) : [],
   };
 }
 
