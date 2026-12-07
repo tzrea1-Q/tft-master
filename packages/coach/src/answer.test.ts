@@ -12,8 +12,8 @@ const db: GameDatabase = {
   }],
   traits: [],
   items: [
-    { id: "DA_Sword", tencentId: "1", name: "长剑", type: "1", description: "", recipe: [] },
-    { id: "DA_Edge", tencentId: "2", name: "利刃", type: "2", description: "", recipe: ["DA_Sword", "DA_Sword"] },
+    { id: "DA_Sword", tencentId: "1", name: "长剑", type: "1", description: "", image: "", recipe: [] },
+    { id: "DA_Edge", tencentId: "2", name: "利刃", type: "2", description: "", image: "", recipe: ["DA_Sword", "DA_Sword"] },
   ],
   augments: [],
 };

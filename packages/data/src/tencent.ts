@@ -131,6 +131,7 @@ export function normalize(raw: RawDatabase): GameDatabase {
     id: str(row, "englishName"),
     tencentId: str(row, "equipId"),
     name: str(row, "name"),
+    image: typeof row.imagePath === "string" ? (row.imagePath.split("/").at(-1) ?? "") : "",
     type: str(row, "type"),
     description: str(row, "effect"),
     recipe: ids(str(row, "formula")),

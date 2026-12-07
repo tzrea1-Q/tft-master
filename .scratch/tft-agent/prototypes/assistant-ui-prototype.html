@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<!-- PROTOTYPE, throwaway. Question: how should the assistant window be organized, given that in 6 real
+     games the player only read it (0 manual entries, 0 follow-up questions)? Three structures, one real
+     frame (own board only). Switch with the control on top, or ?variant=A|B|C. -->
+<title>助手界面草图</title>
+<style>
+.proto{font-family:var(--font-sans,system-ui,"PingFang SC","Microsoft YaHei",sans-serif)}
+.proto *{box-sizing:border-box}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.seg{display:flex;border:1px solid var(--border,#444);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:none;color:inherit;font:inherit;font-size:13px;padding:7px 12px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--border,#444)}
+.seg button[aria-pressed=true]{background:var(--foreground,#eee);color:var(--background,#111)}
+.note{font-size:13px;line-height:1.55;color:var(--muted-foreground,#888);margin:0 0 14px;max-width:62ch}
+.stage{display:flex;justify-content:center}
+.win{--bg:#12181b;--p:#1a2226;--p2:#232d32;--ln:#2e3a40;--tx:#eef3f2;--mu:#97a6a8;--ac:#63d2b4;--am:#f0b860;
+ --c1:#93a1a8;--c2:#4fbf6b;--c3:#4c94f0;--c4:#bd6cf0;--c5:#f2b632;
+ background:var(--bg);color:var(--tx);border-radius:12px;overflow:hidden;font-size:14px;line-height:1.5;width:100%;
+ font-variant-numeric:tabular-nums;border:1px solid var(--ln)}
+.win button,.win input{font:inherit;color:inherit}
+.win button{cursor:pointer}
+.narrow{max-width:400px}
+.st{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--ln)}
+.st .rd{font-size:20px;font-weight:700;line-height:1}
+.st .ph{font-size:12px;color:var(--ac)}
+.hp{display:flex;align-items:center;gap:8px;font-size:13px;margin-left:auto}
+.hp i{display:block;width:64px;height:5px;border-radius:3px;background:var(--p2);overflow:hidden}
+.hp i b{display:block;height:100%;width:61%;background:var(--ac)}
+.muted{color:var(--mu);font-size:12px}
+.dir{padding:20px 16px 16px}
+.dir h2{margin:0;font-size:23px;line-height:1.4;font-weight:700;text-wrap:pretty}
+.n3{color:#79b3ff}.n4{color:#d39bff}.n5{color:#ffcf5c}
+.why{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:9px}
+.why li{font-size:13.5px;color:#cfd9d9;padding-left:14px;position:relative}
+.why li::before{content:"";position:absolute;left:0;top:8px;width:5px;height:5px;border-radius:50%;background:var(--ac)}
+.think{display:grid;gap:10px;margin-top:4px}.think i{height:16px;border-radius:5px;background:var(--p2)}
+.ask1{display:flex;align-items:center;gap:8px;margin:0 16px 16px;padding:9px 10px 9px 12px;border-radius:9px;background:#2c2717;color:#f6dca8;font-size:13.5px}
+.ask1 span{flex:1}
+.ask1 button{border:0;border-radius:7px;padding:5px 12px;background:#473c1d}
+.blk{padding:14px 16px;border-top:1px solid var(--ln)}
+.hd{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}.hd b{font-size:14px}.hd span{margin-left:auto}
+.pr{display:flex;gap:6px;flex-wrap:wrap}
+.u{position:relative;width:36px;text-align:center}
+.u .im{display:block;width:36px;height:36px;border-radius:8px;border:2px solid var(--c);background:var(--p2) center/cover;overflow:hidden}
+.u .im img,.it img{width:100%;height:100%;object-fit:cover;display:block}
+.u .sr{position:absolute;top:26px;left:0;right:0;font-size:9px;color:#ffd76a;text-shadow:0 0 3px #000,0 0 3px #000;line-height:1}
+.u.miss .im{border-style:dashed;opacity:.42}
+.u.maybe .im{border-style:dashed}
+.u .nm{font-size:11px;color:var(--mu);white-space:nowrap;display:block;margin-top:3px}
+.cmp{display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--ln)}
+.cmp input{flex:1;min-width:0;border:1px solid var(--ln);border-radius:8px;background:var(--p);padding:8px 11px}
+.cmp input::placeholder{color:var(--mu)}
+.cmp button{border:0;border-radius:8px;background:var(--p2);padding:0 13px}
+.nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--ln);background:var(--p)}
+.nav button{border:0;background:none;padding:11px 0;font-size:13px;color:var(--mu)}
+.nav button[aria-selected=true]{color:var(--ac);box-shadow:inset 0 2px var(--ac)}
+.pg{min-height:430px}
+.ln{display:block;padding:14px 16px;border-top:1px solid var(--ln)}.ln:first-child{border-top:0}
+.meter{height:4px;background:var(--p2);border-radius:2px;margin:8px 0 10px}.meter i{display:block;height:100%;border-radius:2px;background:var(--ac)}
+.rowu{display:flex;align-items:center;gap:10px;padding:5px 0}
+.rowu .nm2{font-size:13.5px}.its{display:flex;gap:3px;margin-left:auto}.it{width:22px;height:22px;border-radius:4px;overflow:hidden;background:var(--p2)}
+.set label{display:grid;gap:5px;font-size:12px;color:var(--mu);margin-bottom:12px}
+.set input{border:1px solid var(--ln);border-radius:8px;background:var(--p);padding:8px 11px;font-size:14px}
+.btn{border:1px solid var(--ln);border-radius:8px;background:var(--p2);padding:7px 12px;font-size:13px}
+/* B */
+.cols{display:grid;grid-template-columns:184px 1fr 168px}
+.cols>div{padding:14px;min-width:0}.cols>div+div{border-left:1px solid var(--ln)}
+.cols .side{background:var(--p)}
+.cols .rowu{gap:8px;padding:3px 0}.cols .side .u,.cols .side .u .im{width:28px;height:28px}.cols .side .u .sr{top:19px}
+.cols .side .it{width:17px;height:17px}.cols .side .nm2{font-size:12.5px}
+.cols .dir{padding:4px 4px 14px}
+.cols .cmp{padding:12px 0 0;border:0}.cols .ask1{margin:0 0 12px}
+/* C */
+.ctabs{display:flex;border-bottom:1px solid var(--ln)}.ctabs button{flex:1;border:0;background:none;padding:10px 4px;font-size:12.5px;color:var(--mu)}
+.ctabs button[aria-selected=true]{color:var(--tx);box-shadow:inset 0 -2px var(--ac)}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:14px 16px}
+.cell{display:grid;grid-template-columns:44px 1fr;gap:9px;align-items:center;background:var(--p);border-radius:9px;padding:7px}
+.cell .u,.cell .u .im{width:44px}.cell .u .im{height:44px}.cell .u .sr{top:34px}
+.cell .t{font-size:13px;line-height:1.3}.cell.need{background:none;outline:1px dashed #4a585e;outline-offset:-1px}.cell .t small{display:block;color:var(--mu);font-size:11px}
+.cell.need small{color:var(--am)}
+.cap{background:#1d2c2a;padding:14px 16px;border-top:1px solid #2f4743}.cap b{font-size:18px;line-height:1.4}
+@media(max-width:640px){.cols{grid-template-columns:1fr}.cols>div+div{border-left:0;border-top:1px solid var(--ln)}.g3{grid-template-columns:repeat(2,1fr)}}
+</style>
+<div class="proto"><div class="bar"><div class="seg" id="seg"></div><div class="seg"><button id="th" aria-pressed="false">看思考中的样子</button></div></div>
+<p class="note" id="note"></p><div class="stage" id="stage"></div></div>
+<script>
+const IMG="https://game.gtimg.cn/images/lol/act/img/tft/";
+const U={gnar:["纳尔",1],olaf:["奥拉夫",1],taric:["塔里克",1],graves:["格雷福斯",4],vayne:["薇恩",4],zac:["扎克",4],yorick:["约里克",4],pyke:["派克",5],braum:["布隆",3],draven:["德莱文",3],twistedfate:["崔斯特",5],annie:["安妮",2],samira:["莎弥拉",2],gragas:["古拉加斯",2]};
+const BOARD=[["vayne",2,["guinsoosrageblade","infinityedge","lastwhisper"]],["zac",2,["protectorsvow","spiritvisage","component_giantsbelt"]],["graves",2,["steraksgage","component_bfsword"]],["yorick",2,[]],["pyke",1,[]],["gnar",2,[]],["olaf",2,[]],["taric",1,[]]];
+const TARGET=[["vayne",2],["zac",2],["yorick",2],["pyke",1],["gnar",2],["olaf",2],["draven",0],["twistedfate",0],["braum",0]];
+const OTHERS=[["奥拉夫强化专属",5,8],["海之歌男枪",4,9]];
+const q=new URLSearchParams(location.search);
+let v=q.get("variant")||"A",tab="对局",think=false,asked=false,ct=0;
+const u=(id,s,cls="",nm=false)=>`<div class="u ${cls}" style="--c:var(--c${U[id][1]})" title="${U[id][0]}"><span class="im"><img src="${IMG}champions/da_${id}19.png" alt="${U[id][0]}" onerror="this.remove()"></span>${s?`<span class="sr">${"★".repeat(s)}</span>`:""}${nm?`<span class="nm">${U[id][0]}</span>`:""}</div>`;
+const its=a=>`<div class="its">${a.map(i=>`<span class="it"><img src="${IMG}equip/da_${i}.png" alt="" onerror="this.remove()"></span>`).join("")}</div>`;
+const st=`<div class="st"><span class="rd">5-1</span><span class="ph">备战</span><div class="hp"><span>61 血</span><i><b></b></i><span class="muted">第 2 名</span></div></div>`;
+const DIR=`别在 8 级 D，攒钱拉 9，上 9 再找<span class="n5">崔斯特</span>和<span class="n3">德莱文</span>。`;
+const why=["成型要 9 人口，现在缺的正是崔斯特、德莱文","薇恩三件装备已齐，钱全留给人口","扎克第三件还是散件，尽快合狂徒或冕卫"];
+const dir=()=>think?`<div class="dir"><div class="muted" style="margin-bottom:10px">教练思考中… 4 秒</div><div class="think"><i style="width:92%"></i><i style="width:64%"></i></div></div>`:`<div class="dir"><h2>${DIR}</h2><ul class="why">${why.map(x=>`<li>${x}</li>`).join("")}</ul></div>`;
+const one=()=>asked?"":`<div class="ask1"><span>买过的德莱文还在吗？</span><button data-a>还在</button><button data-a>卖了</button></div>`;
+const cmp=`<div class="cmp"><input placeholder="追问教练" aria-label="追问教练"><button>问</button></div>`;
+const prog=`<div class="blk"><div class="hd"><b>花射薇恩</b><span class="muted">6 / 9，还缺 3 个</span></div><div class="pr" style="gap:4px">${TARGET.map(([i,s])=>u(i,s,s?"":"miss")).join("")}</div></div>`;
+const mine=`<div class="ln"><div class="hd"><b>场上</b><span class="muted">自动读取</span></div>${BOARD.map(([i,s,e])=>`<div class="rowu">${u(i,s)}<span class="nm2">${U[i][0]}</span>${its(e)}</div>`).join("")}</div><div class="ln"><div class="hd"><b>可能在备战席</b><span class="muted">点一下移除</span></div><div class="pr">${["draven","annie","samira","gragas"].map(i=>u(i,1,"maybe")).join("")}</div><div style="margin-top:12px"><button class="btn">＋ 补录弈子</button></div></div>`;
+const A=()=>{const pg={"对局":dir()+one()+prog+cmp,
+"阵容":`<div class="ln"><div class="hd"><b>花射薇恩</b><span class="muted">6 / 9</span></div><div class="meter"><i style="width:66%"></i></div><div class="pr" style="row-gap:10px">${TARGET.map(([i,s])=>u(i,s,s?"":"miss",false)).join("")}</div></div>`+OTHERS.map(([n,a,b])=>`<div class="ln"><div class="hd"><b>${n}</b><span class="muted">${a} / ${b}</span></div><div class="meter" style="margin-bottom:0"><i style="width:${a/b*100}%"></i></div></div>`).join(""),
+"棋子":mine,"设置":`<div class="ln set"><label>接口地址<input value="https://api.deepseek.com"></label><label>模型<input value="deepseek-flash"></label><label>API Key<input placeholder="已保存"></label><button class="btn">保存</button></div>`}[tab];
+return `<div class="win narrow">${st}<div class="pg">${pg}</div><div class="nav" role="tablist">${["对局","阵容","棋子","设置"].map(t=>`<button role="tab" aria-selected="${t===tab}" data-t="${t}">${t}</button>`).join("")}</div></div>`};
+const B=()=>`<div class="win">${st}<div class="cols"><div class="side"><div class="hd"><b>场上 8</b></div>${BOARD.map(([i,s,e])=>`<div class="rowu">${u(i,s)}<span class="nm2">${U[i][0]}</span>${its(e)}</div>`).join("")}</div><div>${dir()}${one()}${cmp}</div><div class="side"><div class="hd"><b>花射薇恩</b><span class="muted">6/9</span></div><div class="muted" style="margin-bottom:6px">还缺</div>${["draven","twistedfate","braum"].map(i=>`<div class="rowu">${u(i,0,"miss")}<span class="nm2">${U[i][0]}</span></div>`).join("")}<div class="muted" style="margin:14px 0 6px">备选</div>${OTHERS.map(([n,a,b])=>`<div class="rowu"><span class="nm2">${n}</span><span class="muted" style="margin-left:auto">${a}/${b}</span></div>`).join("")}</div></div></div>`;
+const C=()=>`<div class="win narrow">${st}<div class="ctabs">${["花射薇恩 6/9","奥拉夫 5/8","男枪 4/9"].map((t,i)=>`<button aria-selected="${i===0}">${t}</button>`).join("")}</div><div class="g3" style="grid-template-columns:1fr 1fr">${TARGET.map(([i,s])=>`<div class="cell ${s?"":"need"}">${u(i,s,s?"":"miss")}<div class="t">${U[i][0]}<small>${s?(i==="vayne"?"主 C，装备齐":i==="zac"?"差一件成装":"已上场"):"还缺"}</small></div></div>`).join("")}</div><div class="cap">${think?`<span class="muted">教练思考中… 4 秒</span>`:`<b>${DIR}</b>`}</div></div>`;
+const V={A:["A 指令优先",A,"窄窗。打开就是一句指令和理由，其余分到阵容、棋子、设置三页，底部切换。"],B:["B 宽屏三栏",B,"宽窗，适合放副屏。左边我的场上，中间教练，右边目标阵容，全部同屏，不用切页。"],C:["C 阵容优先",C,"窄窗。主角是目标阵容还差谁，教练指令压在底部一行，理由要点开看。"]};
+function draw(){document.getElementById("seg").innerHTML=Object.keys(V).map(k=>`<button aria-pressed="${k===v}" data-v="${k}">${V[k][0]}</button>`).join("");document.getElementById("note").textContent=V[v][2];document.getElementById("th").setAttribute("aria-pressed",think);document.getElementById("stage").innerHTML=V[v][1]()}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.v)v=b.dataset.v;else if(b.dataset.t)tab=b.dataset.t;else if("a"in b.dataset)asked=true;else if(b.id==="th"){think=!think;tab="对局"}else return;draw()});
+draw();
+</script>
+</html>

@@ -64,8 +64,21 @@ function useServer() {
   return { hello, state, coach, settings, connected, send };
 }
 
+// Side by side: own units, coach and lineups. Below this width they are pages.
+const WIDE = matchMedia("(min-width: 800px)");
+
+function useWide() {
+  const [wide, setWide] = useState(WIDE.matches);
+  useEffect(() => {
+    const update = () => setWide(WIDE.matches);
+    WIDE.addEventListener("change", update);
+    return () => WIDE.removeEventListener("change", update);
+  }, []);
+  return wide;
+}
+
 function ConnectedApp() {
-  return <App {...useServer()} />;
+  return <App {...useServer()} wide={useWide()} />;
 }
 
 const root = document.getElementById("app");

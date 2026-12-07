@@ -4,12 +4,10 @@
 // rewrite once in the background.
 
 import { answer, buildKnowledge, parseAdvice, renderSituation, type Knowledge, type SituationInput } from "@tft-master/coach";
-import type { ClientMessage, CoachView, StateEvent } from "@tft-master/core";
+import { AUTO_QUESTION, type ClientMessage, type CoachView, type StateEvent } from "@tft-master/core";
 import { seasonConfig, type GameDatabase, type Lineup } from "@tft-master/data";
 import type { LlmSettings, SettingsStore } from "./llm-settings.ts";
 import type { Session } from "./session.ts";
-
-export const AUTO_QUESTION = "接下来怎么打？";
 
 export interface CoachOptions {
   session: Session;
