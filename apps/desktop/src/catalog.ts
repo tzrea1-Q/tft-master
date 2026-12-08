@@ -13,7 +13,7 @@ const syllables = (name: string, pattern?: "first") =>
     .toLowerCase();
 
 export function buildCatalog(db: GameDatabase | null, library: Library | null): Catalog {
-  if (!db) return { version: null, units: [], items: [], augments: {}, library: null };
+  if (!db) return { version: null, units: [], items: [], augments: {}, positioning: {}, library: null };
   const traitName = new Map(db.traits.map((t) => [t.id, t.name]));
   const seen = new Set<string>();
   const units: CatalogUnit[] = [];
@@ -35,10 +35,11 @@ export function buildCatalog(db: GameDatabase | null, library: Library | null): 
   units.sort((a, b) => a.cost - b.cost || a.pinyin.localeCompare(b.pinyin));
   // Databases cached by an older version may have no item images yet.
   const items = db.items.map(({ id, name, image }) => ({ id, name, image: image ? `${ART}equip/${image}` : null }));
-  const asked = new Set(library?.lineups.flatMap((l) => l.needsAugment));
-  const augments = Object.fromEntries(db.augments.filter((a) => asked.has(a.id)).map((a) => [a.id, a.name]));
+  const asked = new Set(library?.lineups.flatMap((l) => [...l.needsAugment, ...l.augments.recommended, ...l.augments.alternatives]));
+  const augments = Object.fromEntries(db.augments.filter((a) => asked.has(a.id)).map(({ id, name, tier }) => [id, { name, tier }]));
+  const positioning = Object.fromEntries(library?.lineups.flatMap((l) => (l.notes.positioning ? [[l.id, l.notes.positioning]] : [])) ?? []);
   return {
-    version: db.version.version, units, items, augments,
+    version: db.version.version, units, items, augments, positioning,
     library: library && { lineups: library.lineups.length, own: library.own, problems: library.problems, strengthDate: library.strengthDate },
   };
 }

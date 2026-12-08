@@ -15,7 +15,7 @@
       "name": "我的阿狸",
       "tempo": "fast8",
       "units": [
-        { "unit": "阿狸", "star": 2, "items": ["朔极之矛", "珠光护手"], "carry": true },
+        { "unit": "阿狸", "star": 2, "items": ["朔极之矛", "珠光护手"], "carry": true, "at": [4, 7] },
         { "unit": "盖伦" }
       ],
       "boards": { "early": ["莉莉娅", "凯南"], "middle": [] },
@@ -31,7 +31,7 @@
 | 字段 | 说明 |
 |---|---|
 | `id` | 必填，数字，不能重复。和官方阵容的编号相同时会替换它 |
-| `name`、`units` | 必填。弈子、装备、海克斯写游戏里的中文名或 ID。`star` 默认 2，`carry` 是主 C |
+| `name`、`units` | 必填。弈子、装备、海克斯写游戏里的中文名或 ID。`star` 默认 2，`carry` 是主 C，`at` 是站位：第几排（1 是前排，4 是后排）、第几格（1–7） |
 | `tempo` | `reroll5`、`reroll6`、`reroll7`（几级追三星）、`fast8`、`fast9`。不写就按主 C 的费用推断 |
 | `boards` | 前期、中期的过渡弈子 |
 | `components` | 选秀优先拿的散件，最想要的在前 |

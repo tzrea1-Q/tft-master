@@ -114,6 +114,16 @@ describe("the round's task", () => {
     expect(open).toContain("攻略#8");
   });
 
+  it("passes on the cards the player sees", () => {
+    const moments = [
+      { kind: "augment" as const, routes: [{ lineupId: "7", name: "阵7", first: ["DA_A", "DA_B"], others: ["DA_C"] }] },
+      { kind: "carousel" as const, components: [{ itemId: "DA_D", makes: { itemId: "DA_E", unitId: "DA_F" } }, { itemId: "DA_G", makes: null }] },
+    ];
+    const text = render({ advice: { ...NO_ADVICE, plan, moments } });
+    expect(text).toContain("- 海克斯卡（攻略#7）：首选 DA_A、DA_B；备选 DA_C\n- 选秀卡：DA_D（DA_F的DA_E） > DA_G\n");
+    expect(render({})).not.toContain("已经看到的卡片");
+  });
+
   it("gives way to a question of the player's", () => {
     const text = render({ question: "要转攻略#8 吗？" });
     expect(text).not.toContain("这回合的任务");

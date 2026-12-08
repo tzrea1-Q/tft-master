@@ -18,9 +18,9 @@ it("normalizes lineup details and counts malformed entries", () => {
         detail: JSON.stringify({
           line_name: "Cloud Garden 强化专属",
           hero_location: [
-            { chess_type: "hero", hero_id: "DA_19_CloudFox", numStar: "3", equipment_id: "DA_Twig,,DA_Kite,", is_carry_hero: true },
+            { chess_type: "hero", hero_id: "DA_19_CloudFox", numStar: "3", equipment_id: "DA_Twig,,DA_Kite,", is_carry_hero: true, location: "4,7" },
             { chess_type: "object", hero_id: "DA_19_Pebble" },
-            { chess_type: "hero", hero_id: "DA_SkyMoth19", numStar: "", is_carry_hero: 0 },
+            { chess_type: "hero", hero_id: "DA_SkyMoth19", numStar: "", is_carry_hero: 0, location: "5,1" },
             { chess_type: "hero", hero_id: "DA_DuneBee19" },
           ],
           hero_location_l6: [{ chess_type: "hero", hero_id: "DA_19_CloudFox" }, { chess_type: "object", hero_id: "x" }, null],
@@ -55,7 +55,7 @@ it("normalizes lineup details and counts malformed entries", () => {
         author: "Some Author",
         updatedAt: "2099-01-01 00:00:00",
         units: [
-          { unitId: "DA_CloudFox19", star: 3, items: ["DA_Twig", "DA_Kite"], carry: true },
+          { unitId: "DA_CloudFox19", star: 3, items: ["DA_Twig", "DA_Kite"], carry: true, at: { row: 4, col: 7 } },
           { unitId: "DA_SkyMoth19", star: 1, items: [], carry: false },
           { unitId: "DA_DuneBee19", star: 1, items: [], carry: false },
         ],

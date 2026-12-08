@@ -125,3 +125,38 @@ describe("the plan", () => {
     expect(updatePlan(after, rich, testDb, lineups, locked).unlocked).toEqual(["DA_Ace19"]);
   });
 });
+
+describe("moments", () => {
+  const lineup: EngineLineup = {
+    id: "rock", name: "摇滚", tempo: "fast8", units: [{ unitId: "DA_Ace19", star: 2, items: ["DA_Edge"], carry: true, at: { row: 4, col: 1 } }],
+    augments: { recommended: ["A"], alternatives: [] },
+  };
+  const settled = { ...NO_PLAN, status: "settled" as const, lineupId: "rock" };
+  const at = (label: string, v: Partial<StateView> = {}): StateView => ({
+    ...view(initialState(), 0),
+    round: { label, index: 9, phase: "planning", phaseAt: 0 },
+    board: { units: [{ unitId: "DA_Ace19", star: 1, items: [] }], source: "file", round: 8, current: true },
+    health: 80,
+    ...v,
+  });
+  const kinds = (v: StateView) => advise(v, testDb, [lineup], season, settled).moments.map((m) => m.kind);
+
+  it("are there before the screen has been read again, going by what was last seen", () => {
+    expect(kinds(at("4-2"))).toEqual(["augment"]);
+    const seen = { gold: 30, level: 7, xp: { have: 0, need: 60 }, rounds: 1 };
+    expect(kinds(at("4-2", { seen }))).toEqual(["augment", "roll"]);
+    expect(kinds(at("4-3", { seen }))).toEqual(["carousel", "roll"]);
+    expect(kinds(at("4-3", { seen: { ...seen, gold: 0 } }))).toEqual(["carousel"]);
+  });
+
+  it("go by what is on the screen once it is there", () => {
+    const now = { value: 4, source: "screen" as const };
+    expect(kinds(at("4-5", { gold: now, level: { ...now, value: 7 }, seen: { gold: 60, level: 7, xp: null, rounds: 0 } }))).toEqual([]);
+  });
+
+  it("are none without a game, and the formation is the plan's", () => {
+    expect(kinds(at("4-2", { round: null }))).toEqual([]);
+    expect(advise(at("5-1"), testDb, [lineup], season, settled).formation).toEqual({ units: [{ unitId: "DA_Ace19", carry: true, row: 4, col: 1 }], now: true });
+    expect(advise(at("5-1"), testDb, [lineup], season, NO_PLAN).formation).toBeNull();
+  });
+});

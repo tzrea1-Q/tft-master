@@ -4,7 +4,7 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Catalog, CatalogUnit, ManualAction, Piece, StateView } from "@tft-master/core";
 import { search } from "./search.ts";
-import { Portrait, unitName } from "./unit.tsx";
+import { ItemIcon, Portrait, unitName } from "./unit.tsx";
 
 type Destination = "bench" | "board";
 const STARS = [1, 2, 3];
@@ -95,13 +95,7 @@ export function PiecesPage({ view, catalog, byId, targets, disabled, act }: Piec
             <button class="line" aria-expanded={edit === key} onClick={() => setEdit(edit === key ? null : key)}>
               <Portrait id={piece.unitId} unit={unit} star={piece.star} />
               <span>{unitName(piece.unitId, unit)}</span>
-              <span class="items">{piece.items.map((id, i) => {
-                const item = items.get(id);
-                return <span key={i} class="item" title={item?.name ?? id}>
-                  {item?.image && <img src={item.image} alt={item.name}
-                    onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} />}
-                </span>;
-              })}</span>
+              <span class="items">{piece.items.map((id, i) => <ItemIcon key={i} id={id} item={items.get(id)} />)}</span>
             </button>
             {edit === key && editor(
               (star) => setBoard(board.map((p, i) => i === index ? { ...p, star } : p)),

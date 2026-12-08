@@ -1,6 +1,7 @@
 import {
-  countTraits, economyAdvice, lineupNeeds, matchLineups, nextPlan, nextStep, NO_PLAN, rankRoutes, shopAdvice, stageOf, unlockedNow, unlockGoals,
-  type EngineDb, type EngineLineup, type EngineSeason, type PlanState, type Position,
+  augmentMoment, carouselMoment, countTraits, economyAdvice, formationOf, lineupNeeds, matchLineups, nextPlan, nextStep, NO_PLAN, rankRoutes,
+  rollMoment, shopAdvice, sinceSeen, stageOf, unlockedNow, unlockGoals,
+  type EngineDb, type EngineLineup, type EngineSeason, type Moment, type PlanState, type Position,
 } from "../engine/index.ts";
 import type { BenchUnit, StateView } from "../state/index.ts";
 import type { Advice, PlanView, Todo } from "./messages.ts";
@@ -8,7 +9,7 @@ import type { Advice, PlanView, Todo } from "./messages.ts";
 const NO_PLAN_VIEW: PlanView = { status: "open", lineupId: null, name: null, tempo: null, next: null, changedFrom: null };
 
 export const NO_ADVICE: Advice = {
-  plan: NO_PLAN_VIEW, todo: [], matches: [], traits: [], targetUnitIds: [], shop: null, economy: null, needs: [], withAugment: [],
+  plan: NO_PLAN_VIEW, todo: [], moments: [], formation: null, matches: [], traits: [], targetUnitIds: [], shop: null, economy: null, needs: [], withAugment: [],
 };
 
 const CANDIDATES = 3;
@@ -67,9 +68,12 @@ export function advise(
   };
 
   const goals = season && target ? unlockGoals(target.units.map((u) => u.unitId), plan.unlocked, position, db, season) : [];
-  // Having gone on to the next level is having given up on it.
-  const save = goals.find((g) => g.gold !== null && g.level === position.level);
-  const economy = season && economyAdvice(position, view.xp, lineups, season, db, save ? { name: save.name, gold: save.gold! } : null);
+  const economyOf = (p: Position, xp: StateView["xp"]) => {
+    // Having gone on to the next level is having given up on it.
+    const save = goals.find((g) => g.gold !== null && g.level === p.level);
+    return season && economyAdvice(p, xp, lineups, season, db, save ? { name: save.name, gold: save.gold! } : null);
+  };
+  const economy = economyOf(position, view.xp);
   const unlock = stage < UNLOCK_STAGE ? undefined : goals
     .flatMap((g) => (g.progress && g.gold === null ? [{ ...g, gap: g.progress.need - g.progress.have }] : []))
     .filter((g) => g.gap <= UNLOCK_GAP && (position.level === null || position.level >= (g.level ?? 0) - 1))
@@ -93,10 +97,29 @@ export function advise(
   } : NO_PLAN_VIEW;
 
   const early = !target && stage <= 1 && season !== null;
+  const shown = early ? [] : matches;
+  const phase = view.round?.phase;
+  const inReach = target ? [target] : shown.flatMap((m) => lineups.find((l) => l.id === m.lineupId) ?? []);
+  const roll = () => {
+    if (!season || !target || !phase) return null;
+    // While planning begins, the screen has not been read again yet.
+    const seen = view.seen && sinceSeen(view.seen, season);
+    const known = economy !== null || !seen;
+    const p = known ? position : { ...position, gold: position.gold ?? seen.gold, level: position.level ?? seen.level };
+    const fallback = plan.status === "locked" ? null : (matches[1]?.name ?? null);
+    return rollMoment(phase, p, position.gold, known ? economy : economyOf(p, view.xp ?? seen.xp), target, fallback, db, season);
+  };
+  const moments: (Moment | null)[] = phase ? [
+    augmentMoment(place.label, phase, inReach, target !== null),
+    carouselMoment(place.label, phase, inReach, place.board, db),
+    roll(),
+  ] : [];
   return {
     plan: planView,
     todo,
-    matches: early ? [] : matches,
+    moments: moments.filter((m) => m !== null),
+    formation: target && formationOf(target, stage, matches[0]!.ratio),
+    matches: shown,
     traits: countTraits(unitIds, db),
     targetUnitIds: target ? [...matches[0]!.have, ...matches[0]!.missing] : [],
     shop: season && view.shop && shopAdvice(view.shop, { ...position, reserve: economy?.price ?? 0, floor: economy?.floor ?? Infinity }, db, lineups, season),

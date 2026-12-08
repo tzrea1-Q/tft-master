@@ -25,4 +25,8 @@ export { shopAdvice, type Position, type SlotAdvice } from "./shop.ts";
 export { economyAdvice, type EconomyAdvice, type SaveFor } from "./economy.ts";
 export { lineupNeeds, type UnitNeed } from "./needs.ts";
 export { canChangeRoute, nextPlan, nextStep, NO_PLAN, rankRoutes, type PlanState, type PlanStatus, type Route } from "./plan.ts";
+export {
+  augmentMoment, carouselMoment, formationOf, rollMoment, sinceSeen,
+  type AugmentMoment, type CarouselMoment, type Formation, type Moment, type RollMoment,
+} from "./moments.ts";
 export { unlockedNow, unlockGoals, type UnlockGoal } from "./unlocks.ts";

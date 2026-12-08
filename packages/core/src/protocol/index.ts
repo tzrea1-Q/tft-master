@@ -5,6 +5,7 @@ export {
   parseClientMessage,
   type Advice,
   type Catalog,
+  type CatalogAugment,
   type CatalogItem,
   type CatalogUnit,
   type ClientMessage,

@@ -35,6 +35,13 @@ export function renderSituation(input: SituationInput, db: GameDatabase, opts: {
   // The numbers of units already in hand would only distract.
   const needs = advice.needs.filter((need) => need.odds && !need.unlock).slice(0, 4);
   const percent = (p: number) => `${Math.round(p * 100)}%`;
+  const augment = (id: string) => db.augments.find((a) => a.id === id)?.name ?? id;
+  const cards = advice.moments.flatMap((m) => {
+    if (m.kind === "augment") {
+      return m.routes.map((r) => `海克斯卡（攻略#${r.lineupId}）：首选 ${r.first.map(augment).join("、")}${r.others.length ? `；备选 ${r.others.map(augment).join("、")}` : ""}`);
+    }
+    return m.kind === "carousel" ? `选秀卡：${m.components.map((c) => `${item(c.itemId)}${c.makes ? `（${name(c.makes.unitId)}的${item(c.makes.itemId)}）` : ""}`).join(" > ")}` : [];
+  });
   const boardText = (units: Piece[]) => units.map((unit) =>
     `${name(unit.unitId)}${unit.star}★${unit.items.length ? `[${unit.items.map(item).join("/")}]` : ""}`,
   ).join("、");
@@ -70,6 +77,7 @@ export function renderSituation(input: SituationInput, db: GameDatabase, opts: {
     ...(plan.lineupId ? ["", `本局计划（玩家看得到）：[攻略#${plan.lineupId}] ${plan.name}（${[planStatuses[plan.status], plan.tempo].filter(Boolean).join("，")}）${
       plan.next ? `；下一步：${plan.next}` : ""}。`] : []),
     ...(todo.length ? ["", `引擎给玩家的本回合提醒，你的指令不要和它矛盾：${todo.map((t) => t.text).join("；")}`] : []),
+    ...(cards.length ? ["", "玩家已经看到的卡片，你的指令不要和它矛盾：", ...cards.map((c) => `- ${c}`)] : []),
     ...(needs.length ? ["", `按当前等级搜 [攻略#${plan.lineupId}] 的弈子（卡池没被抢时的估算，引用要标 [假设]）：`,
       ...needs.map(({ unitId, star, missing, odds }) =>
         `- ${name(unitId)}：差 ${missing} 张到 ${star}★，每次刷新 ${percent(odds!.perRefresh)} 出现，平均花 ${Math.round(odds!.expectedGold)} 金`)] : []),

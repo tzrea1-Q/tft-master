@@ -5,7 +5,9 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { uncertainTarget, type ClientMessage, type CoachView, type LlmSettingsView, type ManualAction,
   type ScreenStatusView, type ServerMessage, type StateView } from "@tft-master/core";
 import { CoachPanel, Composer } from "./coach.tsx";
+import { FormationMap } from "./formation.tsx";
 import { LineupPage, LineupProgress } from "./lineup.tsx";
+import { Moments } from "./moments.tsx";
 import { PiecesPage } from "./pieces.tsx";
 import { PlanPanel } from "./plan.tsx";
 import { SettingsPage } from "./settings.tsx";
@@ -70,6 +72,7 @@ export function App({ hello, state, coach, settings, screen, connected, send, wi
   const match = <>
     <div class="scroll">
       {view && advice && <PlanPanel view={view} advice={advice} disabled={!connected} act={act} />}
+      {view && advice && <Moments advice={advice} catalog={catalog} byId={byId} disabled={!connected} act={act} />}
       <CoachPanel coach={coach} settings={settings} units={units} round={view?.round?.label ?? null}
         onSettings={() => setPage("settings")}
         onRetry={canAsk && coach ? () => send({ type: "ask", question: coach.question }) : null}
@@ -80,11 +83,15 @@ export function App({ hello, state, coach, settings, screen, connected, send, wi
         <button disabled={!connected} onClick={() => act({ kind: "confirm", key: question.key })}>还在</button>
         <button disabled={!connected} onClick={() => act({ kind: "remove", key: question.key })}>卖了</button>
       </div>}
+      {advice?.formation?.now && <section class="block" aria-label="站位">
+        <header><h2>站位</h2></header>
+        <FormationMap advice={advice} byId={byId} catalog={catalog} />
+      </section>}
       {!wide && view && best && advice.plan.lineupId !== null && <LineupProgress match={best} view={view} byId={byId} />}
     </div>
     <Composer enabled={canAsk} send={send} />
   </>;
-  const lineup = <div class="scroll"><LineupPage view={view} advice={advice} byId={byId} augments={catalog?.augments ?? {}} disabled={!connected} act={act} /></div>;
+  const lineup = <div class="scroll"><LineupPage view={view} advice={advice} byId={byId} catalog={catalog} disabled={!connected} act={act} /></div>;
   const pieces = <div class="scroll"><PiecesPage view={view} catalog={catalog} byId={byId}
     targets={new Set(advice?.targetUnitIds)} disabled={!connected || !state} act={act} /></div>;
   const config = <div class="scroll"><SettingsPage settings={settings} screen={screen} connected={connected} send={send}

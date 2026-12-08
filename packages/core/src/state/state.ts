@@ -109,6 +109,17 @@ export interface GameState {
   lockedLineup: string | null;
   /** The latest reading since planning began. */
   screen: (ScreenReading & { at: number }) | null;
+  /** The gold and level last known, and the planning round they were known in. */
+  seen: (Omit<Seen, "rounds"> & { round: number }) | null;
+}
+
+/** The gold and level last known, however long ago. */
+export interface Seen {
+  gold: number | null;
+  level: number | null;
+  xp: Xp | null;
+  /** Planning phases that have begun since. */
+  rounds: number;
 }
 
 export interface StateView {
@@ -125,6 +136,8 @@ export interface StateView {
   board: (Board & { current: boolean }) | null;
   bench: BenchUnit[];
   lockedLineup: string | null;
+  /** To go by while `gold` and `level` are not known, as when planning has just begun. */
+  seen: Seen | null;
 }
 
 export function initialState(): GameState {
@@ -142,6 +155,7 @@ export function initialState(): GameState {
     standing: null,
     manual: {},
     screen: null,
+    seen: null,
     lockedLineup: null,
   };
 }
@@ -328,7 +342,12 @@ function manual(state: GameState, action: ManualAction): GameState {
     case "setGold":
     case "setLevel": {
       const stat: Stat = action.kind === "setGold" ? "gold" : "level";
-      return { ...state, manual: { ...state.manual, [stat]: { value: action.value, round: state.round } } };
+      const before = { gold: null, level: null, xp: null, ...state.seen };
+      return {
+        ...state,
+        manual: { ...state.manual, [stat]: { value: action.value, round: state.round } },
+        seen: { ...before, [stat]: action.value, xp: stat === "level" ? null : before.xp, round: state.round },
+      };
     }
   }
 }
@@ -380,7 +399,9 @@ function apply(state: GameState, event: StateEvent): GameState {
       const { label } = state;
       // Between rounds the log and the screen are out of step for a moment.
       if (event.stage && label && event.stage !== `${label.stage}-${label.step}`) return state;
-      return { ...state, screen: event };
+      const { gold, level, xp } = event;
+      const known = gold !== undefined && level !== undefined;
+      return { ...state, screen: event, seen: known ? { gold, level, xp: xp ?? null, round: state.round } : state.seen };
     }
     case "manual":
       return manual(state, event.action);
@@ -420,5 +441,6 @@ export function view(state: GameState, now: number): StateView {
     level,
     xp: level?.source === "screen" ? (screen?.xp ?? null) : null,
     shop: screen?.shop ?? null,
+    seen: state.seen && { gold: state.seen.gold, level: state.seen.level, xp: state.seen.xp, rounds: state.round - state.seen.round },
   };
 }

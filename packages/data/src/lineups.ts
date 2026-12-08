@@ -7,6 +7,8 @@ export interface LineupUnit {
   star: number;
   items: string[];
   carry: boolean;
+  /** Rows 1 (the front) to 4, columns 1 to 7. */
+  at?: { row: number; col: number };
 }
 
 /** Free-text guidance of a lineup, keyed by topic. Tencent's text: cached locally, never committed. */
@@ -46,6 +48,12 @@ export interface Lineup {
   components: string[];
   notes: LineupNotes;
   strength?: Strength | null;
+}
+
+/** Null if there is no such place on the board. */
+export function parsePlace(row: unknown, col: unknown): LineupUnit["at"] | null {
+  const [r, c] = [Number(row), Number(col)];
+  return [1, 2, 3, 4].includes(r) && Number.isInteger(c) && c >= 1 && c <= 7 ? { row: r, col: c } : null;
 }
 
 const REROLL: Record<number, Tempo> = { 1: "reroll5", 2: "reroll6", 3: "reroll7" };
@@ -104,6 +112,8 @@ export function parseLineupsWithReport(raw: string, db: GameDatabase): { lineups
           }
           const unitId = normalizeUnitId(hero.hero_id);
           const star = threeStar.includes(unitId) ? 3 : Number(String(hero.numStar ?? "").trim() || "1");
+          const [row, col] = String(hero.location ?? "").split(",");
+          const at = parsePlace(row, col);
           units.push({
             unitId,
             star: Number.isFinite(star) ? star : 1,
@@ -111,6 +121,7 @@ export function parseLineupsWithReport(raw: string, db: GameDatabase): { lineups
               ? hero.equipment_id.split(",").map((id) => id.trim()).filter(Boolean)
               : [],
             carry: Boolean(hero.is_carry_hero),
+            ...(at && { at }),
           });
         }
       }

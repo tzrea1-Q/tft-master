@@ -379,3 +379,20 @@ describe("health and standing", () => {
     expect(view(state, 2000)).toMatchObject({ health: 66, standing: 4 });
   });
 });
+
+describe("the gold and level last seen", () => {
+  const shown: StateEvent = { type: "screen", at: 2000, gold: 34, level: 6, xp: { have: 2, need: 36 } };
+
+  it("are kept when planning begins and when the reading has expired", () => {
+    const state = run([planning(1000), shown]);
+    expect(view(state, 2000).seen).toEqual({ gold: 34, level: 6, xp: { have: 2, need: 36 }, rounds: 0 });
+    const next = [combat(3000), planning(4000)].reduce(reduce, state);
+    expect(view(next, 4000)).toMatchObject({ gold: null, level: null, seen: { gold: 34, level: 6 } });
+    expect(view(state, 60_000)).toMatchObject({ gold: null, seen: { gold: 34, rounds: 0 } });
+  });
+
+  it("are the ones entered by hand, if that was later", () => {
+    const state = run([planning(1000), shown, { type: "manual", at: 3000, action: { kind: "setLevel", value: 7 } }]);
+    expect(view(state, 3000).seen).toEqual({ gold: 34, level: 7, xp: null, rounds: 0 });
+  });
+});

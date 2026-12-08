@@ -11,6 +11,7 @@ export type {
   Resolved,
   RoundLabel,
   ScreenReading,
+  Seen,
   ShopSlot,
   StateEvent,
   StateView,

@@ -6,6 +6,8 @@ export interface EngineLineupUnit {
   star: number;
   items: string[];
   carry: boolean;
+  /** Where it stands: rows 1 (the front) to 4, columns 1 to 7. */
+  at?: { row: number; col: number };
 }
 
 /** When to level and roll: go for three stars at a low level, or level first (issue 23). */
@@ -33,6 +35,9 @@ export interface EngineLineup {
   tempo?: Tempo;
   /** Augments the lineup is not worth playing without; one of them will do. */
   needsAugment?: string[];
+  augments?: { recommended: string[]; alternatives: string[] };
+  /** To take from the carousel, the most wanted first. */
+  components?: string[];
   strength?: Strength | null;
 }
 

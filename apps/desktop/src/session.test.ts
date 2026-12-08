@@ -78,6 +78,24 @@ describe("Session", () => {
     });
   });
 
+  it("pushes the card of a round in the very message that begins it", () => {
+    const session = new Session({ now: () => 0 });
+    const guide = parseGuide({ id: "7", name: "测试阵容", units: [{ unit: "DA_Ahri19", carry: true }], augments: { recommended: ["DA_Aug"] } }, {
+      ...db, augments: [{ id: "DA_Aug", name: "海克斯", tier: 1, description: "" }],
+    });
+    session.setData(db, { lineups: [guide], own: 0, problems: [], strengthDate: null });
+    session.manual({ kind: "lockLineup", lineupId: "7" });
+    session.apply({ type: "phaseEnd", at: 0, phase: "draft" });
+    for (let round = 0; round < 2; round++) for (const phase of ["planning", "combat"] as const) session.apply({ type: "phaseEnd", at: 1, phase });
+    session.apply({ type: "phaseEnd", at: 2, phase: "planning" });
+    const got: ServerMessage[] = [];
+    session.subscribe((m) => got.push(m));
+    got.length = 0;
+    session.apply({ type: "phaseEnd", at: 3, phase: "combat" });
+    const [first] = got;
+    expect(first?.type === "state" && [first.view.round?.label, first.advice.moments[0]?.kind]).toEqual(["2-1", "augment"]);
+  });
+
   it("stops pushing after unsubscribe", () => {
     const session = new Session();
     const got: ServerMessage[] = [];
