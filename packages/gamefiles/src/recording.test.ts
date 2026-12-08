@@ -89,6 +89,11 @@ test("parses fixture EoG stats and rejects missing fields and unknown players", 
   expect(() => ownSnapshot(stats, "unknown")).toThrow(GameFileFormatError);
 });
 
+test("writes unit ids the way the log does", () => {
+  const text = readFileSync(join(game2, "snapshots", firstFile), "utf8").replace(/"championName":\s*"[^"]*"/, '"championName": "DA_19_Ahri"');
+  expect(parseEogStats(text).players[0]!.board[0]!.unitId).toBe("DA_Ahri19");
+});
+
 test("identifies self by query hint or frequency and rejects ambiguity", () => {
   const stats = parseEogStats(statsText);
   expect(identifySelf(stats, `?puuid=${ids[0]} ${ids[1]!.repeat(10)}`)).toBe(ids[0]);

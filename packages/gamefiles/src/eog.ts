@@ -64,6 +64,9 @@ function str(v: unknown, where: string): string {
   return v;
 }
 
+/** This file writes some ids their own way: `DA_19_Ahri` is `DA_Ahri19` in the log. */
+const unitId = (id: string) => id.replace(/^DA_(\d+)_(\w+)$/, "DA_$2$1");
+
 /** Parses the file text (the client writes it with a UTF-8 BOM). Throws GameFileFormatError. */
 export function parseEogStats(text: string): EogStats {
   let raw: unknown;
@@ -85,7 +88,7 @@ export function parseEogStats(text: string): EogStats {
       board: arr(player.boardPieces, `${at}.boardPieces`).map((b, j) => {
         const piece = obj(b, `${at}.boardPieces[${j}]`);
         return {
-          unitId: str(piece.championName, `${at}.boardPieces[${j}].championName`),
+          unitId: unitId(str(piece.championName, `${at}.boardPieces[${j}].championName`)),
           star: num(piece.starLevel, `${at}.boardPieces[${j}].starLevel`),
           items: arr(piece.itemNames, `${at}.boardPieces[${j}].itemNames`).map((it, k) =>
             str(it, `${at}.boardPieces[${j}].itemNames[${k}]`),
