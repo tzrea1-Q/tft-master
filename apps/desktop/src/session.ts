@@ -149,9 +149,12 @@ export class Session {
     return () => this.eventListeners.delete(listener);
   }
 
-  record(): GameRecord {
-    const v = this.view();
-    return { view: v, advice: this.advice(v), boards: [...this.boards], purchases: [...this.purchases] };
+  /** `planningLabel`: as it will be in that planning phase, as far as that is known. */
+  record(planningLabel?: string): GameRecord {
+    const now = this.view();
+    const v: StateView = planningLabel && now.round ? { ...now, shop: null, round: { ...now.round, label: planningLabel, phase: "planning" } } : now;
+    const plan = planningLabel ? this.planFor(v) : this.plan;
+    return { view: v, advice: this.advice(v, plan), boards: [...this.boards], purchases: [...this.purchases] };
   }
 
   setCoach(coach: CoachView | null): void {
@@ -190,13 +193,17 @@ export class Session {
     return () => this.subscribers.delete(sub);
   }
 
-  private advice(v: StateView): Advice {
-    return this.db ? advise(v, this.db, this.lineups, this.season, this.plan) : NO_ADVICE;
+  private advice(v: StateView, plan = this.plan): Advice {
+    return this.db ? advise(v, this.db, this.lineups, this.season, plan) : NO_ADVICE;
   }
 
   /** `combatGold` is the gold a combat just ended with, if one did. */
   private updatePlan(combatGold: number | null = null): void {
-    if (this.db) this.plan = updatePlan(this.plan, this.view(), this.db, this.lineups, this.season, combatGold);
+    this.plan = this.planFor(this.view(), combatGold);
+  }
+
+  private planFor(v: StateView, combatGold: number | null = null): PlanState {
+    return this.db ? updatePlan(this.plan, v, this.db, this.lineups, this.season, combatGold) : this.plan;
   }
 
   private settingsFor(sub: Subscriber): ServerMessage {

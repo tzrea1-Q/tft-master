@@ -1,5 +1,5 @@
 import { AUTO_QUESTION, type CoachView, type LlmSettingsView, type ServerMessage } from "@tft-master/core";
-import type { GameDatabase } from "@tft-master/data";
+import { parseGuide, seasonConfig, type GameDatabase } from "@tft-master/data";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -229,6 +229,44 @@ describe("Coach answers", () => {
     await settle();
     expect(asked).toHaveLength(1);
     expect(asked[0]).toContain("- 回合：2-2（备战阶段）");
+  });
+
+  it("prepares the answer for the round to come", async () => {
+    const { session, asked } = setup({ env: ENV });
+    start(session);
+    await settle();
+    fight(session, 3000);
+    await settle();
+    expect(asked[0]).toContain("重点：开局留牌");
+    expect(asked[1]).toContain("- 回合：1-4（备战阶段）");
+    planning(session, 4000);
+    fight(session, 5000);
+    await settle();
+    expect(asked.at(-1)).toContain("重点：选海克斯");
+  });
+
+  it("passes on another route only in a round for changing", async () => {
+    const answers = Array.from({ length: 2 }, () => "【指令】换阵\n【理由】\n1. 更强\n【换路线】攻略#7");
+    const { session, coach, local } = setup({ env: ENV, autoAskAllowed: false, answers });
+    const lineups = ["7", "8"].map((id) => parseGuide({ id, name: `阵${id}`, units: [{ unit: "DA_Bee99", carry: true }] }, db));
+    session.setData(db, { lineups, own: 0, problems: [], strengthDate: null }, seasonConfig("2026.S19"));
+    start(session);
+    const playTo = (label: string) => {
+      for (let at = 10_000; session.view().round!.label !== label; at += 1000) {
+        if (session.view().round!.phase === "draft") session.apply({ type: "phaseEnd", at, phase: "draft" });
+        else {
+          fight(session, at);
+          planning(session, at + 500);
+        }
+      }
+    };
+    playTo("3-1");
+    expect(session.record().advice.plan.lineupId).toBe("8");
+    await coach.ask(AUTO_QUESTION);
+    expect(lastCoach(local)).toMatchObject({ directive: "换阵", reasons: ["1. 更强"], route: null });
+    playTo("3-2");
+    await coach.ask(AUTO_QUESTION);
+    expect(lastCoach(local)!.route).toEqual({ lineupId: "7", name: "阵7" });
   });
 
   it("stops asking once the player is out", async () => {

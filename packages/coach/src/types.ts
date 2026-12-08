@@ -51,6 +51,8 @@ export interface ParsedAdvice {
   reasons: string[];
   /** Text under 【展开】, or null. */
   expand: string | null;
+  /** Id of the lineup after 【换路线】, or null. */
+  changeTo: string | null;
 }
 
 /** Output-format compliance, as measured by run_eval.py's `check()`. */

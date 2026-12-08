@@ -9,7 +9,7 @@
 // player took into it, and the answer is kept back until planning starts. Unless
 // the player bought something meanwhile, nothing more is known by then.
 
-import { answer, buildKnowledge, deadlinesFor, parseAdvice, renderSituation, type Deadlines, type Knowledge, type SituationInput } from "@tft-master/coach";
+import { answer, buildKnowledge, deadlinesFor, mayChange, parseAdvice, renderSituation, type Deadlines, type Knowledge, type ParsedAdvice, type SituationInput } from "@tft-master/coach";
 import { AUTO_QUESTION, nextPlanningLabel, planningSeconds, type ClientMessage, type CoachView, type StateEvent, type StateView } from "@tft-master/core";
 import { seasonConfig, type GameDatabase, type Lineup } from "@tft-master/data";
 import type { LlmSettings, SettingsStore } from "./llm-settings.ts";
@@ -122,13 +122,11 @@ export class Coach {
     if (health !== null && health <= 0) return; // Knocked out, watching the others.
 
     if (round.phase === "combat" && board.round === round.index && this.ahead?.round !== round.index) {
-      const situation = this.situation(record, AUTO_QUESTION);
-      // The shop will be a new one.
-      const next: SituationInput = {
-        ...situation, label: nextPlanningLabel(round.label), phase: "planning", shop: null, beforeIncome: true,
-      };
+      const label = nextPlanningLabel(round.label);
+      const later = label === null ? record : this.opts.session.record(label);
+      const next: SituationInput = { ...this.situation(later, AUTO_QUESTION), phase: "planning", shop: null, beforeIncome: true };
       this.ahead?.run.controller.abort();
-      const run = this.begin(next, record, this.opts.deadlines ?? AHEAD_DEADLINES);
+      const run = this.begin(next, later, this.opts.deadlines ?? AHEAD_DEADLINES);
       this.ahead = run && { round: round.index, gist: gist(next), run };
     }
 
@@ -214,6 +212,7 @@ export class Coach {
         directive: null,
         reasons: [],
         expand: null,
+        route: null,
         problems: [],
         rewritten: false,
         quick: false,
@@ -237,6 +236,12 @@ export class Coach {
       run.view = { ...run.view, ...patch };
       if (run.shown) this.opts.session.setCoach(run.view);
     };
+    const { plan, matches } = situation.advice;
+    const routes = mayChange(situation.label, plan) ? matches.filter((m) => m.lineupId !== plan.lineupId) : [];
+    const parts = ({ changeTo, ...parsed }: ParsedAdvice): Partial<CoachView> => {
+      const route = routes.find((m) => m.lineupId === changeTo);
+      return { ...parsed, route: route ? { lineupId: route.lineupId, name: route.name } : null };
+    };
     const { baseUrl, model, thinking, apiKey } = this.settings;
     try {
       const result = await answer({
@@ -253,7 +258,7 @@ export class Coach {
           update({
             status: "streaming",
             text,
-            ...parseAdvice(text),
+            ...parts(parseAdvice(text)),
             firstTokenSeconds: run.view.firstTokenSeconds ?? seconds(),
           });
         },
@@ -263,7 +268,7 @@ export class Coach {
             status: willRewrite ? "rewriting" : "done",
             quick,
             text: first.chat.text,
-            ...first.parsed,
+            ...parts(first.parsed),
             problems: first.check.problems.map(({ code, message }) => ({ code, message })),
             totalSeconds: willRewrite ? null : seconds(),
           });
@@ -274,7 +279,7 @@ export class Coach {
         update({
           status: "done",
           text: shown.chat.text,
-          ...shown.parsed,
+          ...parts(shown.parsed),
           problems: shown.check.problems.map(({ code, message }) => ({ code, message })),
           rewritten: shown === result.rewrite,
           totalSeconds: seconds(),
@@ -283,6 +288,12 @@ export class Coach {
     } catch (error) {
       update({ status: "error", error: String(error instanceof Error ? error.message : error).slice(0, 200) });
     }
+  }
+
+  /** Resolves once every question asked so far is answered (for the eval). */
+  async idle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    await Promise.all([this.ahead?.run.done, this.current?.done]);
   }
 
   stop(): void {

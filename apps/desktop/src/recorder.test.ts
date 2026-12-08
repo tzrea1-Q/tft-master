@@ -62,7 +62,7 @@ describe("Recorder", () => {
     session.manual({ kind: "addBench", unitId: "DA_Bee99", star: 2 });
     const answer: CoachView = {
       id: 7, label: "1-2", question: "接下来怎么打？", status: "streaming", text: "", directive: null, reasons: [],
-      expand: null, problems: [], rewritten: false, quick: false, error: null, firstTokenSeconds: null, totalSeconds: null,
+      expand: null, route: null, problems: [], rewritten: false, quick: false, error: null, firstTokenSeconds: null, totalSeconds: null,
     };
     session.setCoach(answer);
     session.setCoach({ ...answer, status: "done", directive: "存钱", reasons: ["利息"], quick: true, firstTokenSeconds: 16, totalSeconds: 18 });

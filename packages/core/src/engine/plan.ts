@@ -86,6 +86,7 @@ const LEAN_AT = "2-5";
 const SETTLE_AT = { reroll: "3-2", fast: "4-2" };
 /** Rounds to think again in: after an augment, and once the big roll is over. */
 const WINDOWS = ["3-2", "4-2", "4-5"];
+export const canChangeRoute = (label: string | null) => label !== null && WINDOWS.includes(label);
 /** How much better another route must be in those, and in others. */
 const MARGIN = 0.12;
 const MARGIN_OUTSIDE = 0.3;
@@ -110,7 +111,7 @@ export function nextPlan(
   if (!best || !label || at < orderOf(LEAN_AT)) return keep;
   if (!plan.lineupId) return best.score >= ENOUGH ? take(best.lineupId, null) : plan;
   const current = routes.find((r) => r.lineupId === plan.lineupId)?.score ?? 0;
-  const margin = WINDOWS.includes(label) || current < ENOUGH ? MARGIN : MARGIN_OUTSIDE;
+  const margin = canChangeRoute(label) || current < ENOUGH ? MARGIN : MARGIN_OUTSIDE;
   return best.score - current > margin ? take(best.lineupId, { from: plan.lineupId, label }) : keep;
 }
 

@@ -115,6 +115,8 @@ export interface CoachView {
   directive: string | null;
   reasons: string[];
   expand: string | null;
+  /** The lineup it suggests changing to. */
+  route: { lineupId: string; name: string } | null;
   /** Engine objections to the answer shown; empty when it passed. */
   problems: { code: string; message: string }[];
   /** The shown answer is a rewrite after the engine objected to the first one. */
