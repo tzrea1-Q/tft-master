@@ -3,7 +3,7 @@
 
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { inferTempo, parseLineups, type Lineup, type LineupNotes, type LineupUnit } from "./lineups.ts";
+import { inferTempo, parseLineups, parsePlace, type Lineup, type LineupNotes, type LineupUnit } from "./lineups.ts";
 import type { GameDatabase } from "./model.ts";
 import { gradeLineups, loadCompStats, type CompStats } from "./strength.ts";
 import { DataFormatError, object } from "./tencent.ts";
@@ -51,7 +51,9 @@ export function parseGuide(value: unknown, db: GameDatabase): Lineup {
     const star = Number(u.star ?? 2);
     if (items.length > 3) throw new DataFormatError(`${String(u.unit)} 的装备超过 3 件`);
     if (![1, 2, 3].includes(star)) throw new DataFormatError(`${String(u.unit)} 的星级不对`);
-    return { unitId: unit(u.unit), star, items, carry: u.carry === true };
+    const at = u.at === undefined ? null : parsePlace(list(u.at)[0], list(u.at)[1]);
+    if (u.at !== undefined && !at) throw new DataFormatError(`${String(u.unit)} 的站位不对`);
+    return { unitId: unit(u.unit), star, items, carry: u.carry === true, ...(at && { at }) };
   });
   if (!units.length || units.length > MAX_UNITS) throw new DataFormatError("units 要有 1–14 个弈子");
   const boards = object(g.boards ?? {}, "boards");

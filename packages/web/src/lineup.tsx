@@ -1,6 +1,7 @@
 // How close the board is to the lineups the engine matched.
 
 import type { Advice, Catalog, CatalogUnit, ManualAction, StateView } from "@tft-master/core";
+import { FormationMap } from "./formation.tsx";
 import { lineupName, oddsText } from "./format.ts";
 import { Portrait, unitName } from "./unit.tsx";
 
@@ -56,29 +57,29 @@ function Needs({ advice, level, byId }: { advice: Advice; level: number | undefi
 }
 
 /** For a player who took an augment that a lineup hangs on: the assistant cannot see that. */
-function WithAugment({ advice, augments, disabled, act }: {
+export function WithAugment({ advice, augments, disabled, act }: {
   advice: Advice; augments: Catalog["augments"]; disabled: boolean; act: (action: ManualAction) => void;
 }) {
   if (!advice.withAugment.length) return null;
   return <details class="block more">
     <summary>拿到专属海克斯了？</summary>
     <ul class="exclusive">{advice.withAugment.map(({ lineupId, name, augmentIds }) => <li key={lineupId}>
-      <span><b>{augmentIds.map((id) => augments[id] ?? id).join(" / ")}</b> <span class="muted">{lineupName(name).short}</span></span>
+      <span><b>{augmentIds.map((id) => augments[id]?.name ?? id).join(" / ")}</b> <span class="muted">{lineupName(name).short}</span></span>
       <button class="lock" aria-label={`锁定${lineupName(name).short}`} disabled={disabled}
         onClick={() => act({ kind: "lockLineup", lineupId })}>锁定</button>
     </li>)}</ul>
   </details>;
 }
 
-export function LineupPage({ view, advice, byId, augments, disabled, act }: {
+export function LineupPage({ view, advice, byId, catalog, disabled, act }: {
   view: StateView | undefined;
   advice: Advice | undefined;
-  augments: Catalog["augments"];
+  catalog: Catalog | undefined;
   byId: ReadonlyMap<string, CatalogUnit>;
   disabled: boolean;
   act: (action: ManualAction) => void;
 }) {
-  const exclusive = view && advice && <WithAugment advice={advice} augments={augments} disabled={disabled} act={act} />;
+  const exclusive = view && advice && <WithAugment advice={advice} augments={catalog?.augments ?? {}} disabled={disabled} act={act} />;
   if (!view || !advice?.matches.length) return <><section class="block"><p class="muted">上场弈子后，这里会列出最接近的阵容。</p></section>{exclusive}</>;
   const traits = advice.traits.filter((trait) => trait.active > 0);
   return <>
@@ -96,6 +97,8 @@ export function LineupPage({ view, advice, byId, augments, disabled, act }: {
         <div class="meter" aria-hidden="true"><i style={{ width: `${match.ratio * 100}%` }} /></div>
         <Units match={match} view={view} byId={byId} names={index === 0} />
         {index === 0 && <Needs advice={advice} level={view.level?.value} byId={byId} />}
+        {index === 0 && advice.formation && <details class="more"><summary>站位</summary>
+          <FormationMap advice={advice} byId={byId} catalog={catalog} /></details>}
       </section>;
     })}
     {exclusive}

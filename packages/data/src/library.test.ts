@@ -13,7 +13,7 @@ const db = {
   augments: [{ id: "DA_Solo", name: "独奏" }],
 } as unknown as GameDatabase;
 
-const guide = { id: "9001", name: "我的阵容", units: [{ unit: "弈子3", items: ["大棒"], carry: true }, { unit: "DA_U4" }] };
+const guide = { id: "9001", name: "我的阵容", units: [{ unit: "弈子3", items: ["大棒"], carry: true, at: [4, 7] }, { unit: "DA_U4" }] };
 
 let dir: string;
 beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), "tftm-library-")); });
@@ -23,7 +23,7 @@ describe("parseGuide", () => {
   it("takes ids and the names the game shows", () => {
     expect(parseGuide({ ...guide, needsAugment: ["独奏"], components: ["大棒"], notes: { early: " 连胜 ", other: "x" }, enter: { text: "有大棒" } }, db)).toMatchObject({
       id: "9001", tempo: "fast8", needsAugment: ["DA_Solo"], components: ["DA_Rod"], notes: { early: "连胜" },
-      units: [{ unitId: "DA_U3", star: 2, items: ["DA_Rod"], carry: true }, { unitId: "DA_U4", items: [], carry: false }],
+      units: [{ unitId: "DA_U3", star: 2, items: ["DA_Rod"], carry: true, at: { row: 4, col: 7 } }, { unitId: "DA_U4", items: [], carry: false }],
       enter: { items: [], units: [], augments: [], text: "有大棒" },
     });
     expect(parseGuide({ ...guide, units: [{ unit: "弈子2", star: 3, carry: true }] }, db).tempo).toBe("reroll6");
@@ -33,6 +33,7 @@ describe("parseGuide", () => {
     [{ units: [{ unit: "谁" }] }, "没有这个弈子：谁"],
     [{ units: [{ unit: "弈子1", items: ["大棒", "大棒", "大棒", "大棒"] }] }, "超过 3 件"],
     [{ units: [{ unit: "弈子1", star: 5 }] }, "星级"],
+    [{ units: [{ unit: "弈子1", at: [5, 1] }] }, "站位"],
     [{ units: [] }, "1–14"],
     [{ id: "abc" }, "数字"],
     [{ tempo: "fast7" }, "节奏"],

@@ -3,8 +3,8 @@
 
 import { AUGMENT_ROUNDS, canChangeRoute, orderOf, type PlanView } from "@tft-master/core";
 
-const AUGMENT = "玩家面前有三个海克斯，你看不到是哪三个：从列出攻略的推荐海克斯里点名优先拿的 2 个，再说都没有时怎么挑";
-const CAROUSEL = "这场打完就是选秀：指令里点名先抢哪个散件，按攻略的选秀散件优先级，并看场上的装备缺什么";
+const AUGMENT = "玩家面前有三个海克斯，你看不到是哪三个：从玩家看到的海克斯卡里点名优先拿的 2 个，再说都没有时怎么挑";
+const CAROUSEL = "这场打完就是选秀：指令里点名先抢哪个散件，顺序和玩家看到的选秀卡一致，再说给谁做什么装备";
 
 /** Cuts the thinking by a third, and the directive to length (research/22, S16). */
 const BRIEF = "指令只写最要紧的一件事，30 字以内，不写回合编号。不用反复权衡，直接给结论。";

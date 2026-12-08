@@ -11,7 +11,7 @@ const ahri = { id: "DA_Ahri19", name: "阿狸", initials: "al", pinyin: "ali", e
 const garen = { id: "DA_Garen19", name: "盖伦", initials: "gl", pinyin: "gailun", en: "garen", cost: 2, traits: ["斗士"], image: null };
 const sword = { id: "DA_Sword", name: "长剑", image: "https://example.test/sword.png" };
 const hello: Extract<ServerMessage, { type: "hello" }> = {
-  type: "hello", catalog: { version: "16.23", units: [ahri, garen], items: [sword], augments: { DA_Rhyme: "狂斧" }, library: null }, secondScreenUrls: [],
+  type: "hello", catalog: { version: "16.23", units: [ahri, garen], items: [sword], augments: { DA_Rhyme: { name: "狂斧", tier: 3 }, DA_Loan: { name: "贷款", tier: 2 } }, positioning: { 1: "左右互换" }, library: null }, secondScreenUrls: [],
 };
 const equipped = { unitId: garen.id, star: 1, items: [sword.id] };
 const fox = { unitId: ahri.id, star: 1, items: [] };
@@ -35,7 +35,7 @@ function state(label = "2-1", units: Piece[] = [equipped], bench: BenchUnit[] = 
     type: "state",
     view: {
       round: { label, index: 1, phase: "planning", phaseAt: 0 },
-      health: 95, standing: 3, gold: null, level: null, xp: null, shop: null, lockedLineup: null,
+      health: 95, standing: 3, gold: null, level: null, xp: null, shop: null, lockedLineup: null, seen: null,
       board: { units, current: true, round: 1, source: "file" }, bench,
     },
     advice: { ...NO_ADVICE, plan: plan(), matches },
@@ -443,4 +443,60 @@ test("sets data-ready after rendering the first state", () => {
     cleanup();
     mount.remove();
   }
+});
+
+// --- Cards for the moments of a game ---
+
+const withMoments = (advice: Partial<State["advice"]>): State => ({ ...state(), advice: { ...state().advice, ...advice } });
+
+test("names the augments to take for the plan, above the coach", () => {
+  const { send } = setup({ coach: { ...coach, status: "done", directive: "存钱" }, state: withMoments({
+    moments: [{ kind: "augment", routes: [{ lineupId: "1", name: "【狐狸阵】4法师", first: ["DA_Rhyme"], others: ["DA_Loan"] }] }],
+    withAugment: [{ lineupId: "9", name: "【奥拉夫专属】6主宰", augmentIds: ["DA_Rhyme"] }],
+  }) });
+  const card = screen.getByRole("region", { name: "选海克斯，有就拿" });
+  expect([...card.querySelectorAll("dl > div")].map((row) => row.textContent)).toEqual(["首选狂斧", "备选贷款"]);
+  expect(card.compareDocumentPosition(screen.getByRole("region", { name: "教练" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(within(card).getByRole("button", { name: "锁定奥拉夫专属" }));
+  expect(send).toHaveBeenLastCalledWith({ type: "manual", action: { kind: "lockLineup", lineupId: "9" } });
+});
+
+test("with no plan yet, sets apart the augments that suit several routes", () => {
+  setup({ state: withMoments({ plan: NO_ADVICE.plan, moments: [{ kind: "augment", routes: [
+    { lineupId: "1", name: "【狐狸阵】4法师", first: ["DA_Loan", "DA_Rhyme"], others: [] }, { lineupId: "2", name: "【乙】", first: ["DA_Loan"], others: [] },
+  ] }] }) });
+  const card = screen.getByRole("region", { name: "选海克斯，看想走哪套" });
+  expect([...card.querySelectorAll("dl > div")].map((row) => row.textContent)).toEqual(["都合适贷款", "狐狸阵狂斧"]);
+});
+
+test("ranks what to grab from the carousel and says for whom", () => {
+  setup({ state: withMoments({ moments: [{ kind: "carousel", components: [{ itemId: "DA_Sword", makes: { itemId: "DA_Sword", unitId: ahri.id } }, { itemId: "DA_Bow", makes: null }] }] }) });
+  const card = screen.getByRole("region", { name: "选秀先抢" });
+  expect(within(card).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["长剑阿狸的长剑", "DA_Bow"]);
+});
+
+test("says what to roll for, when to stop and how likely that is", () => {
+  const odds = { perRefresh: 0.2, expectedGold: 40, withGold: 0.6 };
+  const roll = { kind: "roll" as const, level: 8, levelFirst: true, fallback: "【乙】", units: [{ unitId: ahri.id, star: 2, missing: 2, odds, unlock: null }] };
+  const { update } = setup({ state: withMoments({ moments: [roll] }) });
+  const card = screen.getByRole("region", { name: "升 8 级，然后搜牌" });
+  expect(within(card).getByText("阿狸 2★就停")).toBeTruthy();
+  expect(within(card).getByRole("listitem").textContent).toBe("阿狸 差 2 张，每次刷新 20% 出现，凑 2 张平均花 40 金，现有金币有 60% 把握");
+  expect(within(card).getByText("搜不到，再看乙")).toBeTruthy();
+  update({ state: withMoments({ moments: [{ ...roll, levelFirst: false, fallback: null, units: [...roll.units, { ...roll.units[0]!, unitId: garen.id, unlock: "上场 2 个法师" }] }] }) });
+  const later = within(screen.getByRole("region", { name: "在 8 级搜牌" }));
+  expect(later.getByText("，要先解锁：上场 2 个法师")).toBeTruthy();
+  expect(later.getByText("阿狸 2★就停")).toBeTruthy();
+});
+
+test("shows where to stand on the match page when it matters, and always with the lineup", () => {
+  const formation = { units: [{ unitId: ahri.id, carry: true, row: 4, col: 7 }], now: false };
+  const { update } = setup({ state: withMoments({ formation }) });
+  expect(screen.queryByRole("region", { name: "站位" })).toBeNull();
+  update({ state: withMoments({ formation: { ...formation, now: true } }) });
+  const map = screen.getByRole("region", { name: "站位" });
+  expect(within(map).getByLabelText("阿狸，第 4 排第 7 格")).toBeTruthy();
+  expect(map.textContent).toContain("左右互换");
+  click("阵容");
+  expect(screen.getByText("站位").closest("details")).toBeTruthy();
 });

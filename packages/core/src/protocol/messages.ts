@@ -2,7 +2,7 @@
 // sent as JSON over one WebSocket. The desktop window and the second screen
 // load the same page and speak the same protocol.
 
-import type { EconomyAdvice, LineupMatch, PlanStatus, SlotAdvice, TraitCount, UnitNeed } from "../engine/index.ts";
+import type { EconomyAdvice, Formation, LineupMatch, Moment, PlanStatus, SlotAdvice, TraitCount, UnitNeed } from "../engine/index.ts";
 import type { ManualAction, Piece, StateView } from "../state/index.ts";
 
 /** A unit the entry drawer can offer, with the keys its search matches on. */
@@ -30,13 +30,21 @@ export interface CatalogItem {
   image: string | null;
 }
 
+export interface CatalogAugment {
+  name: string;
+  /** 1 silver, 2 gold, 3 prismatic. */
+  tier: number;
+}
+
 export interface Catalog {
   /** Data version, e.g. "16.23"; null while no database is loaded. */
   version: string | null;
   units: CatalogUnit[];
   items: CatalogItem[];
-  /** Names of the augments lineups ask for, by id. */
-  augments: Record<string, string>;
+  /** The augments lineups want, by id. */
+  augments: Record<string, CatalogAugment>;
+  /** What the guides say about where to stand, by lineup id. */
+  positioning: Record<string, string>;
   library: LibraryView | null;
 }
 
@@ -74,6 +82,10 @@ export interface Advice {
   plan: PlanView;
   /** The most urgent first; never at odds with each other or the plan. */
   todo: Todo[];
+  /** What this round is special for. */
+  moments: Moment[];
+  /** Where the units of the plan's lineup stand, if its guide says. */
+  formation: Formation | null;
   /** The plan's lineup, if there is one, then the others in reach, best first. */
   matches: LineupMatch[];
   /** Traits of the distinct units on the board, most units first. */

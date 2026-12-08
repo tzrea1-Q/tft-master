@@ -34,6 +34,7 @@ B 只卡 M2，不卡 M1，现已完成。B 采到的新对局可以随时放进 
 | **S14 攻略库 v1** ✅（2026-12-07，`packages/data/src/library.ts`、`strength.ts`；设计见 [23](../.scratch/tft-agent/issues/23-guidance-and-strategy-library.md)） | 官方阵容的开局条件、选秀散件、专属海克斯；按节奏（追三星、速升 8、速升 9）的升级曲线；掌盟统计评强度，每天一次；用户自己的攻略（[格式](own-guides.md)） | 专属海克斯的阵容不再自动推荐（原来占前三阶段的 33%）；10 局录制的 481 个商店里，与玩家实际购买的一致率不变（81/117）；教练的延迟和格式与改动前持平 |
 | **S15 一局一个计划** ✅（2026-12-08，`packages/core/src/engine/plan.ts`、`unlocks.ts`；设计见 [23](../.scratch/tft-agent/issues/23-guidance-and-strategy-library.md)） | 路线打分与计划状态（观望 → 倾向 → 已定），换路线要明显更好；解锁进度和存钱解锁；「对局」页顶部的计划条和「这回合」；教练按同一个计划说话 | 回放 12 局录制：平均每局换路线 1.25 次（原来 4.83 次），最多 2 次；有屏幕数据的对局逐回合检查，没有前后矛盾的节奏 |
 | **S16 教练全程跟着计划走** ✅（2026-12-08，`packages/coach/src/focus.ts`；`pnpm eval:games` 结果见 [research/22](../.scratch/tft-agent/research/22-llm-eval.md) 的「S16」） | 每个备战阶段一个任务（留牌、海克斯、选秀、运营、解锁、大搜、稳血、收尾）；换路线只在 3-2、4-2、4-5，教练可以建议、由玩家点按钮换；提前准备的建议按下一回合的局面算；`pnpm eval:games` 用录制的对局走完整管线 | 4 局录制、111 次回答：目标阵容平均每局换 1.5 次；首字中位从 10.1 秒降到 7.6 秒，格式合规不变（102/111） |
+| **S17 时刻卡** ✅（2026-12-08，`packages/core/src/engine/moments.ts`、`packages/web/src/moments.tsx`、`formation.tsx`） | 海克斯优先级、选秀先抢什么、大搜搜谁和停手条件、攻略里的站位图；教练的局面带上海克斯卡和选秀卡，说法一致 | 12 局录制：36 个海克斯回合、50 个选秀前的回合，备战开始的那条消息里就有卡片；进入新阶段时引擎计算不到 1 毫秒。教练评测只跑完一部分（见 [research/22](../.scratch/tft-agent/research/22-llm-eval.md) 的「S17」） |
 
 **S0 完成后公开仓库** ✅（2026-12-05 已公开。历史扫描未发现玩家名、PUUID 和 key；提交作者邮箱改写为 GitHub noreply，为清除旧 PR 引用里的邮箱，仓库删除后同名重建；研究笔记按默认保留）：
 
