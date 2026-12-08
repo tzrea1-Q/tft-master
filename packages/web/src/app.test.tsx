@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/preact";
 import { afterEach, expect, test, vi } from "vitest";
-import { AUTO_QUESTION, type BenchUnit, type ClientMessage, type CoachView, type LlmSettingsView, type Piece, type ScreenStatusView,
-  type ServerMessage } from "@tft-master/core";
+import { AUTO_QUESTION, NO_ADVICE, type BenchUnit, type ClientMessage, type CoachView, type LlmSettingsView, type Piece, type PlanView, type ScreenStatusView,
+  type ServerMessage, type Todo } from "@tft-master/core";
 import { App } from "./app.tsx";
 
 afterEach(cleanup);
@@ -26,6 +26,9 @@ const coach: CoachView = {
   error: null, firstTokenSeconds: null, totalSeconds: null,
 };
 
+const plan = (p: Partial<PlanView> = {}): PlanView =>
+  ({ status: "leaning", lineupId: "1", name: "【狐狸阵】4法师", tempo: "速升 8 级", next: "4-2 升 8 级，搜阿狸两星", changedFrom: null, ...p });
+
 type State = Extract<ServerMessage, { type: "state" }>;
 function state(label = "2-1", units: Piece[] = [equipped], bench: BenchUnit[] = [], matches = [lineup]): State {
   return {
@@ -35,7 +38,7 @@ function state(label = "2-1", units: Piece[] = [equipped], bench: BenchUnit[] = 
       health: 95, standing: 3, gold: null, level: null, xp: null, shop: null, lockedLineup: null,
       board: { units, current: true, round: 1, source: "file" }, bench,
     },
-    advice: { matches, traits: [], targetUnitIds: [], shop: null, economy: null, needs: [], withAugment: [] },
+    advice: { ...NO_ADVICE, plan: plan(), matches },
   };
 }
 
@@ -56,7 +59,7 @@ test("opens on the directive, its reasons and the lineup progress, with entry an
   setup({ coach: { ...coach, status: "done", directive: "上阿狸", reasons: ["- 伤害够 [攻略#1]", "2. 只有3% [假设]"] } });
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("上阿狸");
   expect(screen.getAllByRole("listitem").slice(0, 2).map((li) => li.textContent)).toEqual(["伤害够 攻略", "只有3% 按估算"]);
-  expect(screen.getByText("狐狸阵")).toBeTruthy();
+  expect(screen.getAllByText("狐狸阵")).toHaveLength(2);
   expect(screen.getByText("1 / 2，还缺 1 个")).toBeTruthy();
   expect(screen.getByLabelText("阿狸，还缺")).toBeTruthy();
   expect(screen.queryByText(/补录/)).toBeNull();
@@ -93,7 +96,7 @@ test("says it is connecting instead of showing stale vitals", () => {
 });
 
 test("waits for a game without asking anything of the player", () => {
-  const { update } = setup({ state: { ...state(), view: { ...state().view, round: null, board: null }, advice: { matches: [], traits: [], targetUnitIds: [], shop: null, economy: null, needs: [], withAugment: [] } } });
+  const { update } = setup({ state: { ...state(), view: { ...state().view, round: null, board: null }, advice: NO_ADVICE } });
   expect(screen.getByText("等待对局")).toBeTruthy();
   update({ state: state() });
   expect(screen.getByText("等待教练")).toBeTruthy();
@@ -296,7 +299,6 @@ function shopState(): State {
       shop: [{ kind: "unit", unitId: ahri.id }, { kind: "unit", unitId: garen.id }, { kind: "empty" }, { kind: "other" }] },
     advice: {
       ...now.advice,
-      economy: { action: "save", text: "存钱，再 3 金多 1 利息" },
       shop: [
         { unitId: ahri.id, buy: true, word: "升星", owned: 2, missing: 1, star: 2, interest: 1,
           odds: { perRefresh: 0.123, expectedGold: 23.6, withGold: 0.5 } },
@@ -308,6 +310,32 @@ function shopState(): State {
     },
   };
 }
+
+test("shows the plan, its next step and what to do this round", () => {
+  const now = state("3-2");
+  const todo: Todo[] = [{ kind: "unlock", text: "解锁阿狸" }, { kind: "save", text: "存钱，再 3 金多 1 利息" }];
+  const { update } = setup({ state: { ...now, advice: { ...now.advice, todo } } });
+  const panel = within(screen.getByRole("region", { name: "计划" }));
+  expect(panel.getByText("狐狸阵")).toBeTruthy();
+  expect(panel.getByText("速升 8 级 · 倾向")).toBeTruthy();
+  expect(panel.getByText("下一步：4-2 升 8 级，搜阿狸两星")).toBeTruthy();
+  expect(panel.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["解锁阿狸", "存钱，再 3 金多 1 利息"]);
+  expect(panel.queryByText(/改走/)).toBeNull();
+  update({ state: { ...now, advice: { ...now.advice, plan: plan({ status: "settled", next: null, changedFrom: "【兔子阵】" }) } } });
+  expect(panel.getByText("从兔子阵改走这套")).toBeTruthy();
+  expect(panel.getByText("速升 8 级 · 已定")).toBeTruthy();
+  expect(panel.queryByText(/下一步/)).toBeNull();
+});
+
+test("offers the routes while the plan is open, and no target", () => {
+  const now = state();
+  const bench = [benchUnit("b1", "inferred")];
+  const { send } = setup({ state: { ...now, view: { ...now.view, bench }, advice: { ...now.advice, plan: NO_ADVICE.plan } } });
+  expect(screen.queryByText("1 / 2，还缺 1 个")).toBeNull();
+  expect(screen.queryByText(/还在吗/)).toBeNull();
+  click("走狐狸阵");
+  expect(send).toHaveBeenCalledWith({ type: "manual", action: { kind: "lockLineup", lineupId: "1" } });
+});
 
 test("lets a player who has the augment lock a lineup that needs it", () => {
   const now = state();
@@ -331,7 +359,6 @@ test("says what to buy from the shop, with the numbers on a tap", () => {
   update({ state: shopState() });
   const shop = within(screen.getByRole("region", { name: "商店" }));
   expect(shop.getByText("经验 12/60")).toBeTruthy();
-  expect(shop.getByText("存钱，再 3 金多 1 利息")).toBeTruthy();
   expect(shop.getByRole("button", { name: "盖伦，不买，不需要" })).toBeTruthy();
   expect(shop.getByText("空")).toBeTruthy();
 

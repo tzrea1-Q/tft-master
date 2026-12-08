@@ -3,7 +3,7 @@
 // value names its sources and a status, so the UI can label estimates
 // ("按假设估算") instead of presenting them as fact (issue 18).
 
-import type { Strategy } from "@tft-master/core";
+import type { Strategy, UnlockCheck } from "@tft-master/core";
 import s19 from "../config/s19.json" with { type: "json" };
 
 export type ValueStatus = "official" | "third-party" | "assumed";
@@ -20,6 +20,7 @@ export interface UnlockCondition {
   /** Chinese text with `{ID}` placeholders for unit or trait ids. */
   condition: string;
   corroboratedBy?: string[];
+  check?: UnlockCheck;
 }
 
 export interface SeasonConfig {

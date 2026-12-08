@@ -18,8 +18,11 @@ export {
   type ValidationResult,
 } from "./validate.ts";
 export { itemPlan, type Holder, type ItemOption } from "./item-plan.ts";
-export type { EngineSeason, SlotFact, SlotRule, Strategy, TempoRule } from "./season.ts";
+export { stageOf } from "./season.ts";
+export type { EngineSeason, SlotFact, SlotRule, Strategy, TempoRule, UnlockCheck } from "./season.ts";
 export { unitOdds, type UnitOdds } from "./odds.ts";
 export { shopAdvice, type Position, type SlotAdvice } from "./shop.ts";
-export { economyAdvice, type EconomyAdvice } from "./economy.ts";
+export { economyAdvice, type EconomyAdvice, type SaveFor } from "./economy.ts";
 export { lineupNeeds, type UnitNeed } from "./needs.ts";
+export { nextPlan, nextStep, NO_PLAN, rankRoutes, type PlanState, type PlanStatus, type Route } from "./plan.ts";
+export { unlockedNow, unlockGoals, type UnlockGoal } from "./unlocks.ts";

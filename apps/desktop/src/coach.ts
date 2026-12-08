@@ -46,7 +46,7 @@ interface Run {
  * Not the gold or level either: income changes them every round, as the prepared
  * question says.
  */
-const gist = (s: SituationInput) => JSON.stringify([s.label, s.phase, s.board, s.bench, s.purchases.length, s.lockedLineup]);
+const gist = (s: SituationInput) => JSON.stringify([s.label, s.phase, s.board, s.bench, s.purchases.length, s.lockedLineup, s.advice.plan.lineupId]);
 
 const localTime = (at: number) => new Date(at).toLocaleTimeString("zh-CN", { hour12: false });
 

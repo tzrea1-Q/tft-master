@@ -2,7 +2,7 @@
 // sent as JSON over one WebSocket. The desktop window and the second screen
 // load the same page and speak the same protocol.
 
-import type { EconomyAdvice, LineupMatch, SlotAdvice, TraitCount, UnitNeed } from "../engine/index.ts";
+import type { EconomyAdvice, LineupMatch, PlanStatus, SlotAdvice, TraitCount, UnitNeed } from "../engine/index.ts";
 import type { ManualAction, Piece, StateView } from "../state/index.ts";
 
 /** A unit the entry drawer can offer, with the keys its search matches on. */
@@ -51,18 +51,39 @@ export interface LibraryView {
   strengthDate: string | null;
 }
 
-/** Deterministic engine output for the current board (S4). The LLM coach comes in S6. */
+/** The plan for the game (issue 23), as the page shows it. */
+export interface PlanView {
+  status: PlanStatus;
+  lineupId: string | null;
+  name: string | null;
+  /** How it is played, e.g. "速升 8 级". */
+  tempo: string | null;
+  next: string | null;
+  /** The lineup the plan was for until this round. */
+  changedFrom: string | null;
+}
+
+/** Something to do this round. */
+export interface Todo {
+  kind: EconomyAdvice["action"];
+  text: string;
+}
+
+/** Deterministic engine output. */
 export interface Advice {
-  /** The locked lineup, if any, then the best strategy-library lineups for the board, best first. */
+  plan: PlanView;
+  /** The most urgent first; never at odds with each other or the plan. */
+  todo: Todo[];
+  /** The plan's lineup, if there is one, then the others in reach, best first. */
   matches: LineupMatch[];
   /** Traits of the distinct units on the board, most units first. */
   traits: TraitCount[];
-  /** Units of the best match ("🎯 目标"), the ones already fielded first. */
+  /** Units of the plan's lineup ("🎯 目标"), the ones already fielded first. */
   targetUnitIds: string[];
   /** What to buy, by shop slot; null when the shop cannot be seen. A null slot has no unit in it. */
   shop: (SlotAdvice | null)[] | null;
   economy: EconomyAdvice | null;
-  /** What the first match still needs. */
+  /** What the plan's lineup still needs. */
   needs: UnitNeed[];
   /** Lineups left out of `matches` because they need an augment, for a player who has it. */
   withAugment: { lineupId: string; name: string; augmentIds: string[] }[];

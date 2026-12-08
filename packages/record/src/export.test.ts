@@ -1,3 +1,4 @@
+import { NO_ADVICE } from "@tft-master/core";
 import { afterEach, expect, it } from "vitest";
 import { ExportLeakError, exportGame, exportGameJson, GameRecordStore } from "./index.ts";
 import type { Frame } from "./types.ts";
@@ -28,7 +29,7 @@ function fixture(selfPuuid: string | null = players[0]!.PUUID) {
   const frame: Frame = {
     gameId, roundIndex: 1, label: "2-1", at: 2,
     state: { health: 90, standing: 2, round: null, gold: null, level: null, xp: null, shop: null, lockedLineup: null, board: null, bench: [] },
-    advice: { matches: [], traits: [], targetUnitIds: ["ExampleUnit"], shop: null, economy: null, needs: [], withAugment: [] },
+    advice: { ...NO_ADVICE, targetUnitIds: ["ExampleUnit"] },
     coach: [{
       id: 1, question: "What now?", status: "done", directive: "Save gold",
       reasons: ["Build economy"], expand: null, problems: [], rewritten: false, error: null,

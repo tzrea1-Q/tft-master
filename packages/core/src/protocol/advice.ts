@@ -1,51 +1,108 @@
 import {
-  countTraits, economyAdvice, lineupNeeds, matchLineups, shopAdvice,
-  type EngineDb, type EngineLineup, type EngineSeason, type LineupMatch, type Position,
+  countTraits, economyAdvice, lineupNeeds, matchLineups, nextPlan, nextStep, NO_PLAN, rankRoutes, shopAdvice, stageOf, unlockedNow, unlockGoals,
+  type EngineDb, type EngineLineup, type EngineSeason, type PlanState, type Position,
 } from "../engine/index.ts";
 import type { BenchUnit, StateView } from "../state/index.ts";
-import type { Advice } from "./messages.ts";
+import type { Advice, PlanView, Todo } from "./messages.ts";
 
-export const NO_ADVICE: Advice = { matches: [], traits: [], targetUnitIds: [], shop: null, economy: null, needs: [], withAugment: [] };
+const NO_PLAN_VIEW: PlanView = { status: "open", lineupId: null, name: null, tempo: null, next: null, changedFrom: null };
+
+export const NO_ADVICE: Advice = {
+  plan: NO_PLAN_VIEW, todo: [], matches: [], traits: [], targetUnitIds: [], shop: null, economy: null, needs: [], withAugment: [],
+};
 
 const CANDIDATES = 3;
+/** Once the plan is settled, its lineup and one to fall back on; what the player locked is not fallen back from. */
+const WHEN_SETTLED = 2;
+/** From this stage on and the level before, say what is missing to unlock a unit, when it is no more than this. */
+const UNLOCK_STAGE = 3;
+const UNLOCK_GAP = 2;
 
-/** The locked lineup first, whatever the board looks like. */
-function candidates(unitIds: string[], lineups: readonly EngineLineup[], lockedId: string | null): LineupMatch[] {
-  const locked = matchLineups(unitIds, lineups.filter((l) => l.id === lockedId));
-  // With no board every lineup matches equally badly.
-  const best = unitIds.length ? matchLineups(unitIds, lineups.filter((l) => l.id !== lockedId), CANDIDATES) : [];
-  return [...locked, ...best].slice(0, CANDIDATES);
+/** Nothing shows which augments the player took, so lineups that hang on one wait to be locked. */
+const gated = (l: EngineLineup, view: StateView, plan: PlanState) =>
+  l.id !== view.lockedLineup && l.id !== plan.lineupId && !!l.needsAugment?.length;
+
+const placeOf = (view: StateView) => ({ label: view.round?.label ?? null, board: view.board?.units ?? [], bench: view.bench });
+
+/** The plan, given what is known now. `combatGold` is the gold a combat just ended with, if one did. */
+export function updatePlan(
+  plan: PlanState, view: StateView, db: EngineDb, library: readonly EngineLineup[], season: EngineSeason | null, combatGold: number | null = null,
+): PlanState {
+  const lineups = library.filter((l) => !gated(l, view, plan));
+  const locked = lineups.find((l) => l.id === view.lockedLineup)?.id ?? null;
+  if (!season) return locked ? { ...NO_PLAN, status: "locked", lineupId: locked } : NO_PLAN;
+  const place = placeOf(view);
+  const shop = view.shop?.flatMap((s) => (s.kind === "unit" ? [s.unitId] : [])) ?? [];
+  const unlocked = unlockedNow({ ...place, gold: combatGold, level: view.level?.value ?? null }, shop, db, season);
+  return {
+    ...nextPlan(plan, rankRoutes(place, lineups, season), place.label, locked, lineups, season),
+    unlocked: [...new Set([...plan.unlocked, ...unlocked])],
+  };
 }
 
 /** What the engine makes of a state view. Without the season's numbers it says nothing about gold. */
-export function advise(view: StateView, db: EngineDb, library: readonly EngineLineup[], season: EngineSeason | null = null): Advice {
-  // Nothing shows which augments the player took, so those that hang on one wait to be locked.
-  const gated = (l: EngineLineup) => l.id !== view.lockedLineup && !!l.needsAugment?.length;
-  const lineups = library.filter((l) => !gated(l));
-  const board = view.board?.units ?? [];
-  const unitIds = board.map((p) => p.unitId);
-  const matches = candidates(unitIds, lineups, view.lockedLineup);
-  const best = matches[0];
-  const lineup = lineups.find((l) => l.id === best?.lineupId);
+export function advise(
+  view: StateView, db: EngineDb, library: readonly EngineLineup[], season: EngineSeason | null = null, plan: PlanState = NO_PLAN,
+): Advice {
+  const lineups = library.filter((l) => !gated(l, view, plan));
+  const place = placeOf(view);
+  const stage = stageOf(place.label) ?? 0;
+  const unitIds = place.board.map((p) => p.unitId);
+  const target = lineups.find((l) => l.id === plan.lineupId) ?? null;
+
+  // With no units every lineup matches equally badly.
+  const ranked = !unitIds.length && !place.bench.length ? [] : season ? rankRoutes(place, lineups, season) : matchLineups(unitIds, lineups);
+  const ids = [...new Set([...(target ? [target.id] : []), ...ranked.map((r) => r.lineupId)])].slice(0, CANDIDATES);
+  const matches = ids.flatMap((id) => matchLineups(unitIds, lineups.filter((l) => l.id === id)));
+
+  const settled = plan.status === "settled" || plan.status === "locked";
   const position: Position = {
-    label: view.round?.label ?? null,
-    board,
-    bench: view.bench,
+    ...place,
     gold: view.gold?.value ?? null,
     level: view.level?.value ?? null,
     health: view.health,
-    matches,
-    lockedId: best && best.lineupId === view.lockedLineup ? view.lockedLineup : null,
+    matches: settled ? matches.slice(0, plan.status === "locked" ? 1 : WHEN_SETTLED) : matches,
+    plan: target && { lineupId: target.id, settled },
+    unlocked: plan.unlocked,
   };
-  const economy = season && economyAdvice(position, view.xp, lineups, season);
+
+  const goals = season && target ? unlockGoals(target.units.map((u) => u.unitId), plan.unlocked, position, db, season) : [];
+  // Having gone on to the next level is having given up on it.
+  const save = goals.find((g) => g.gold !== null && g.level === position.level);
+  const economy = season && economyAdvice(position, view.xp, lineups, season, db, save ? { name: save.name, gold: save.gold! } : null);
+  const unlock = stage < UNLOCK_STAGE ? undefined : goals
+    .flatMap((g) => (g.progress && g.gold === null ? [{ ...g, gap: g.progress.need - g.progress.have }] : []))
+    .filter((g) => g.gap <= UNLOCK_GAP && (position.level === null || position.level >= (g.level ?? 0) - 1))
+    .sort((a, b) => a.gap - b.gap)[0];
+  const urgent = economy?.action === "survive" || economy?.action === "unlock";
+  const todo: Todo[] = [
+    ...(economy && urgent ? [{ kind: economy.action, text: economy.text }] : []),
+    ...(unlock && economy?.action !== "survive" ? [{ kind: "unlock" as const, text: unlock.text }] : []),
+    // In the first stage there is no interest to speak of.
+    ...(economy && !urgent && !(economy.action === "save" && stage <= 1) ? [{ kind: economy.action, text: economy.text }] : []),
+  ];
+
+  const planView: PlanView = target ? {
+    status: plan.status,
+    lineupId: target.id,
+    name: target.name,
+    tempo: (season && target.tempo && season.strategy.tempos[target.tempo].name) || null,
+    // What is more urgent must not be contradicted.
+    next: season && !urgent ? nextStep(target, position, db, season) : null,
+    changedFrom: plan.change && plan.change.label === place.label ? (library.find((l) => l.id === plan.change!.from)?.name ?? null) : null,
+  } : NO_PLAN_VIEW;
+
+  const early = !target && stage <= 1 && season !== null;
   return {
-    matches,
+    plan: planView,
+    todo,
+    matches: early ? [] : matches,
     traits: countTraits(unitIds, db),
-    targetUnitIds: best ? [...best.have, ...best.missing] : [],
-    shop: season && view.shop && shopAdvice(view.shop, { ...position, reserve: economy?.price ?? 0 }, db, lineups, season),
+    targetUnitIds: target ? [...matches[0]!.have, ...matches[0]!.missing] : [],
+    shop: season && view.shop && shopAdvice(view.shop, { ...position, reserve: economy?.price ?? 0, floor: economy?.floor ?? Infinity }, db, lineups, season),
     economy,
-    needs: season && lineup ? lineupNeeds(lineup, position, db, season) : [],
-    withAugment: library.filter(gated).map((l) => ({ lineupId: l.id, name: l.name, augmentIds: l.needsAugment! })),
+    needs: season && target ? lineupNeeds(target, position, db, season) : [],
+    withAugment: library.filter((l) => gated(l, view, plan)).map((l) => ({ lineupId: l.id, name: l.name, augmentIds: l.needsAugment! })),
   };
 }
 
@@ -54,7 +111,7 @@ export function advise(view: StateView, db: EngineDb, library: readonly EngineLi
  * it, and it was bought or fielded earlier but may have been sold since (issue 21).
  */
 export function uncertainTarget(bench: readonly BenchUnit[], advice: Advice): BenchUnit | null {
-  const missing = advice.matches[0]?.missing ?? [];
+  const missing = advice.plan.lineupId === null ? [] : (advice.matches[0]?.missing ?? []);
   const confirmed = new Set(bench.filter((u) => u.status === "confirmed").map((u) => u.unitId));
   return bench.findLast((u) => u.status !== "confirmed" && missing.includes(u.unitId) && !confirmed.has(u.unitId)) ?? null;
 }

@@ -1,4 +1,4 @@
-export { advise, NO_ADVICE, uncertainTarget } from "./advice.ts";
+export { advise, NO_ADVICE, uncertainTarget, updatePlan } from "./advice.ts";
 export {
   AUTO_QUESTION,
   MAX_QUESTION_CHARS,
@@ -11,7 +11,9 @@ export {
   type CoachView,
   type LibraryView,
   type LlmSettingsView,
+  type PlanView,
   type ScreenStatus,
   type ScreenStatusView,
   type ServerMessage,
+  type Todo,
 } from "./messages.ts";

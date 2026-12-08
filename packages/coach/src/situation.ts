@@ -3,6 +3,7 @@ import { itemById, unitById, type GameDatabase } from "@tft-master/data";
 import type { SituationInput } from "./types.ts";
 
 const phases = { planning: "备战阶段", combat: "战斗阶段", draft: "选秀阶段" };
+const planStatuses = { open: "未定", leaning: "倾向，还可能换", settled: "已定", locked: "玩家锁定" };
 const statuses = { confirmed: "已确认", inferred: "推断", unknown: "去向未知" };
 const stat = (value: Resolved<number> | null, ...notes: (string | false | null | undefined)[]) =>
   value ? `${value.value}（${[value.source === "screen" ? "屏幕识别" : "手动录入", ...notes].filter(Boolean).join("，")}）` : "未知";
@@ -24,7 +25,7 @@ export function renderSituation(input: SituationInput, db: GameDatabase, opts: {
     const slot = advice.shop?.[i];
     return slot ? `：引擎规则建议${slot.buy ? "买" : "不买"}（${slot.word}，已有 ${slot.owned} 张）` : "";
   };
-  const locked = advice.matches.find((match) => match.lineupId === input.lockedLineup);
+  const { plan } = advice;
   // The numbers of units already in hand would only distract.
   const needs = advice.needs.filter((need) => need.odds && !need.unlock).slice(0, 4);
   const percent = (p: number) => `${Math.round(p * 100)}%`;
@@ -60,9 +61,10 @@ export function renderSituation(input: SituationInput, db: GameDatabase, opts: {
     "", "与攻略阵容的匹配度（场上弈子 ∩ 成型弈子 / 成型弈子数）：",
     ...advice.matches.map((match) =>
       `- [攻略#${match.lineupId}] ${match.name}：${Math.round(match.ratio * 100)}%；已有 ${match.have.map(name).join("、") || "无"}；缺 ${match.missing.map(name).join("、")}`),
-    ...(locked ? ["", `玩家已锁定目标阵容 [攻略#${locked.lineupId}] ${locked.name}，按它规划；要换先说明理由。`] : []),
-    ...(advice.economy && !input.beforeIncome ? ["", `经济规则：${advice.economy.text}`] : []),
-    ...(needs.length ? ["", `按当前等级搜 [攻略#${advice.matches[0]!.lineupId}] 的弈子（卡池没被抢时的估算，引用要标 [假设]）：`,
+    ...(plan.lineupId ? ["", `本局计划（玩家看得到）：[攻略#${plan.lineupId}] ${plan.name}（${[planStatuses[plan.status], plan.tempo].filter(Boolean).join("，")}）${
+      plan.next ? `；下一步：${plan.next}` : ""}。按它规划；要换先说明理由。`] : []),
+    ...(advice.todo.length && !input.beforeIncome ? ["", `引擎给玩家的本回合提醒，你的指令不要和它矛盾：${advice.todo.map((t) => t.text).join("；")}`] : []),
+    ...(needs.length ? ["", `按当前等级搜 [攻略#${plan.lineupId}] 的弈子（卡池没被抢时的估算，引用要标 [假设]）：`,
       ...needs.map(({ unitId, star, missing, odds }) =>
         `- ${name(unitId)}：差 ${missing} 张到 ${star}★，每次刷新 ${percent(odds!.perRefresh)} 出现，平均花 ${Math.round(odds!.expectedGold)} 金`)] : []),
     "", `场上弈子定位：${roles.join("；")}`, "",

@@ -4,47 +4,20 @@ import { economyAdvice } from "./economy.ts";
 import { lineupNeeds } from "./needs.ts";
 import { unitOdds } from "./odds.ts";
 import type { EngineLineup } from "./lineups.ts";
-import type { EngineSeason } from "./season.ts";
 import { shopAdvice, type Position } from "./shop.ts";
 import { testDb as db } from "./test-db.ts";
+import { testSeason as season } from "./test-season.ts";
 
-const season: EngineSeason = {
-  shopOdds: { byLevel: { 4: [50, 30, 20, 0, 0], 7: [20, 30, 30, 20, 0] } },
-  poolCopies: { byCost: { 1: { copies: 30 }, 2: { copies: 25 }, 3: { copies: 18 }, 4: { copies: 10 } } },
-  xpToNextLevel: { byLevel: {} },
-  economy: { rerollCost: 2, shopSlots: 5, xpPerPurchase: { gold: 4, xp: 4 }, interest: { perGold: 10, max: 5 } },
-  unlocks: { units: [{ unit: "DA_Bolt19", condition: "上场 2 个{DA_Brute19}弈子" }] },
-  strategy: {
-    shop: {
-      rules: [
-        { all: ["enough"], buy: false, word: "已够" },
-        { all: ["completesStar", "fielded"], buy: true, word: "升星" },
-        { all: ["target"], buy: true, word: "目标" },
-        { all: ["activatesTrait"], stages: [1, 2], buy: true, word: "开羁绊" },
-        { all: ["shortOfUnits"], buy: true, saveInterest: true, word: "补人口" },
-      ],
-      otherwise: "不需要", tooExpensive: "钱不够", costsInterest: "保利息",
-    },
-    targetFrom: 0.5, rollFrom: 0.5, stapleIn: 1, lowHealth: 30,
-    levels: [{ round: "2-1", level: 4 }, { round: "4-1", level: 7 }],
-    tempos: {
-      reroll5: { name: "", rollAt: 5, slow: true, levels: [{ round: "2-1", level: 5 }] },
-      reroll6: { name: "", rollAt: 6, slow: true, levels: [] },
-      reroll7: { name: "", rollAt: 7, slow: true, levels: [] },
-      fast8: { name: "", rollAt: 7, levels: [{ round: "3-2", level: 7 }] },
-      fast9: { name: "", rollAt: 9, levels: [] },
-    },
-  },
-};
 const lineup: EngineLineup = {
   id: "1", name: "摇滚", tempo: "fast8",
   units: [{ unitId: "DA_Ace19", star: 2, items: [], carry: true }, { unitId: "DA_Cora19", star: 3, items: [], carry: false }],
 };
+const plan = { lineupId: "1", settled: true };
 const piece = (unitId: string, star = 1): Piece => ({ unitId, star, items: [] });
 const bench = (unitId: string, status: BenchUnit["status"] = "confirmed"): BenchUnit => ({ key: unitId, unitId, star: 1, status });
 const sells = (...ids: string[]): ShopSlot[] => ids.map((unitId) => ({ kind: "unit", unitId }));
 const position = (p: Partial<Position> = {}): Position =>
-  ({ label: "3-2", board: [], bench: [], gold: 50, level: 0, health: 80, matches: [], lockedId: null, ...p });
+  ({ label: "3-2", board: [], bench: [], gold: 50, level: 0, health: 80, matches: [], plan: null, ...p });
 const verdicts = (shop: ShopSlot[], p: Partial<Position>, lineups: EngineLineup[] = []) =>
   shopAdvice(shop, position(p), db, lineups, season).map((s) => s && `${s.buy ? "✓" : "✗"}${s.word}`);
 
@@ -74,7 +47,7 @@ describe("shop advice", () => {
   });
 
   it("buys for the locked lineup until it has the stars it wants", () => {
-    const locked = { lockedId: "1", gold: 11 };
+    const locked = { plan, gold: 11 };
     expect(verdicts(sells("DA_Ace19", "DA_Cora19", "DA_Dax19"), locked, [lineup])).toEqual(["✓目标", "✓目标", "✗不需要"]);
     expect(verdicts(sells("DA_Cora19"), { ...locked, board: [piece("DA_Cora19", 2)] }, [lineup])).toEqual(["✓目标"]);
     expect(verdicts(sells("DA_Cora19"), { ...locked, board: [piece("DA_Cora19", 3)] }, [lineup])).toEqual(["✗已够"]);
@@ -82,13 +55,13 @@ describe("shop advice", () => {
   });
 
   it("spends the gold on the best reasons first", () => {
-    expect(verdicts(sells("DA_Eve19", "DA_Ace19"), { gold: 5, level: 3, lockedId: "1" }, [lineup])).toEqual(["✗钱不够", "✓目标"]);
+    expect(verdicts(sells("DA_Eve19", "DA_Ace19"), { gold: 5, level: 3, plan }, [lineup])).toEqual(["✗钱不够", "✓目标"]);
   });
 
-  it("follows a match only when enough of it is there", () => {
-    const match = { lineupId: "1", name: "摇滚", have: [], missing: [] };
-    expect(verdicts(sells("DA_Ace19"), { gold: 59, matches: [{ ...match, ratio: 0.5 }] }, [lineup])).toEqual(["✓目标"]);
-    expect(verdicts(sells("DA_Ace19"), { gold: 59, matches: [{ ...match, ratio: 0.4 }] }, [lineup])).toEqual(["✗不需要"]);
+  it("keeps the gold that is to unlock a unit", () => {
+    expect(verdicts(sells("DA_Ace19"), { plan, gold: 86, floor: 85 }, [lineup])).toEqual(["✗要解锁"]);
+    expect(verdicts(sells("DA_Ace19"), { plan, gold: 89, floor: 85 }, [lineup])).toEqual(["✓目标"]);
+    expect(verdicts(sells("DA_Ace19"), { plan, gold: 60, floor: 85 }, [lineup])).toEqual(["✓目标"]); // Not there yet anyway.
   });
 
   it("applies a rule only in its stages", () => {
@@ -129,14 +102,14 @@ describe("odds", () => {
 
 describe("economy advice", () => {
   const advice = (p: Partial<Position>, xp = { have: 6, need: 10 }) =>
-    economyAdvice(position({ level: 4, ...p }), xp, [lineup], season)?.text ?? null;
+    economyAdvice(position({ level: 4, ...p }), xp, [lineup], season, db)?.text ?? null;
 
   it("levels by the usual round", () => {
     expect(advice({ label: "2-3" })).toBe("利息已满，超过 50 的金币可以花");
     expect(advice({ label: "4-1" })).toBe("升 5 级，花 4 金");
     expect(advice({ label: "4-1" }, { have: 5, need: 10 })).toBe("升 5 级，花 8 金");
     expect(advice({ label: "4-1", gold: 3 })).toBe("升 5 级还差 1 金");
-    expect(economyAdvice(position({ level: 4, label: "4-1" }), null, [], season)?.text).toBe("该升 5 级了");
+    expect(economyAdvice(position({ level: 4, label: "4-1" }), null, [], season, db)?.text).toBe("该升 5 级了");
   });
 
   it("saves up to full interest", () => {
@@ -145,19 +118,35 @@ describe("economy advice", () => {
   });
 
   it("spends at the locked lineup's level and at low health", () => {
-    expect(advice({ level: 7, lockedId: "1" })).toBe("等级到了，可以搜牌");
+    expect(advice({ level: 7, plan })).toBe("可以搜牌，艾斯两星就停");
     expect(advice({ health: 30 })).toBe("只剩 30 血，先花钱补强，别再存利息");
   });
 
   it("levels by the lineup being built", () => {
     expect(advice({ label: "3-2" })).toBe("利息已满，超过 50 的金币可以花");
-    expect(advice({ label: "3-2", lockedId: "1" })).toBe("升 5 级，花 4 金");
+    expect(advice({ label: "3-2", plan })).toBe("升 5 级，花 4 金");
+  });
+
+  it("levels on to the lineup's level though its carries are done", () => {
+    const board = [piece("DA_Ace19", 2)];
+    expect(advice({ label: "3-2", plan, board })).toBe("升 5 级，花 4 金");
+    expect(advice({ level: 7, plan, board })).toBe("利息已满，超过 50 的金币可以花");
+  });
+
+  it("saves up for an unlock while that can still be reached", () => {
+    const text = (p: Partial<Position>) =>
+      economyAdvice(position({ label: "4-1", level: 7, plan, ...p }), null, [lineup], season, db, { name: "派克", gold: 85 })?.text;
+    expect(text({ gold: 70 })).toBe("存到 85 金解锁派克，还差 15 金");
+    expect(text({ gold: 90 })).toBe("留住 85 金，打完这场就解锁派克");
+    expect(text({ gold: 50 })).toBe("可以搜牌，艾斯两星就停"); // Two rounds do not bring 35.
+    expect(text({ gold: 90, label: "4-5" })).toBe("可以搜牌，艾斯两星就停");
+    expect(text({ gold: 70, health: 20 })).toBe("只剩 20 血，先花钱补强，别再存利息");
   });
 
   it("rolls slowly for three stars, then levels as usual", () => {
     const slow: EngineLineup = { ...lineup, tempo: "reroll5", units: [{ unitId: "DA_Dax19", star: 3, items: [], carry: true }] };
     const text = (p: Partial<Position>) =>
-      economyAdvice(position({ label: "4-1", level: 5, lockedId: "1", ...p }), { have: 6, need: 10 }, [slow], season)?.text;
+      economyAdvice(position({ label: "4-1", level: 5, plan, ...p }), { have: 6, need: 10 }, [slow], season, db)?.text;
     expect(text({ gold: 56 })).toBe("先不升级，超过 50 的金币用来搜三星");
     expect(text({ gold: 40 })).toBe("先不升级，存到 50 金再慢慢搜三星");
     expect(text({ gold: 40, health: 20 })).toBe("只剩 20 血，先花钱补强，别再存利息");
@@ -178,4 +167,6 @@ it("lists what a lineup still needs, next goal first", () => {
     { unitId: "DA_Cora19", star: 3, missing: 6, unlock: null },
     { unitId: "DA_Bolt19", star: 1, missing: 1, unlock: "上场 2 个主宰弈子" },
   ]);
+  const bolt = { ...lineup, units: [{ unitId: "DA_Bolt19", star: 1, items: [], carry: false }] };
+  expect(lineupNeeds(bolt, position({ unlocked: ["DA_Bolt19"] }), db, season)).toMatchObject([{ unlock: null }]);
 });

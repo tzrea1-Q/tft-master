@@ -66,6 +66,14 @@ describe("Session", () => {
     const after = got.at(-1);
     expect(after?.type === "state" && after.advice).toMatchObject({
       matches: [{ lineupId: "7", ratio: 0.5, missing: ["DA_Ahri19"] }],
+      plan: { status: "open", lineupId: null },
+      targetUnitIds: [],
+    });
+
+    session.manual({ kind: "lockLineup", lineupId: "7" });
+    const locked = got.at(-1);
+    expect(locked?.type === "state" && locked.advice).toMatchObject({
+      plan: { status: "locked", lineupId: "7", name: "测试阵容" },
       targetUnitIds: ["DA_Gnar19", "DA_Ahri19"],
     });
   });

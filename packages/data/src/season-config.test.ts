@@ -44,6 +44,12 @@ describe("S19 season config", () => {
     }
   });
 
+  it("checks unlocks by the traits their conditions name", () => {
+    for (const { unit, condition, check } of config.unlocks.units) {
+      if (check && check.kind !== "gold") expect(templateIds(condition), unit).toEqual(check.traits);
+    }
+  });
+
   it("names a defined source for every value", () => {
     for (const id of referencedSources(config)) expect(config.sources).toHaveProperty(id);
   });
