@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { StateView } from "@tft-master/core";
+import { NO_ADVICE, type StateView } from "@tft-master/core";
 import { describe, expect, it } from "vitest";
 import { GameRecordStore } from "./store.ts";
 import type { Frame } from "./types.ts";
@@ -13,7 +13,7 @@ const view = (label: string, units: string[]): StateView => ({
 });
 const frame = (gameId: number, roundIndex: number, label: string, extra: Partial<Frame> = {}): Frame => ({
   gameId, roundIndex, label, at: roundIndex * 1000, state: view(label, ["DA_Bee99"]),
-  advice: { matches: [], traits: [], targetUnitIds: [], shop: null, economy: null, needs: [], withAugment: [] }, raw: null, coach: [], ...extra,
+  advice: NO_ADVICE, raw: null, coach: [], ...extra,
 });
 
 describe("GameRecordStore", () => {

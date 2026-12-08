@@ -87,7 +87,8 @@ export function LineupPage({ view, advice, byId, augments, disabled, act }: {
       const total = match.have.length + match.missing.length;
       const locked = view.lockedLineup === match.lineupId;
       return <section class="block" key={match.lineupId}>
-        <header><h2>{short} <span class="muted">{match.have.length} / {total}</span></h2>
+        <header><h2>{short} <span class="muted">{match.have.length} / {total}</span>
+            {index === 1 && advice.plan.lineupId !== null && <span class="tag">备选</span>}</h2>
           <button class="lock" aria-pressed={locked} aria-label={`锁定${short}`} disabled={disabled}
             onClick={() => act({ kind: "lockLineup", lineupId: locked ? null : match.lineupId })}>{locked ? "已锁定" : "锁定"}</button>
         </header>

@@ -15,8 +15,26 @@ export interface EngineSeason {
     interest: { perGold: number; max: number };
   };
   /** Units that are not in the shop until a condition is met, with {ID} for unit and trait names. */
-  unlocks: { units: readonly { unit: string; condition: string }[] };
+  unlocks: { units: readonly { unit: string; level: number | null; condition: string; check?: UnlockCheck }[] };
   strategy: Strategy;
+}
+
+/** An unlock condition that can be told from the board and the gold. `traits`: units with any of them. */
+export type UnlockCheck =
+  | { kind: "gold"; amount: number }
+  /** So many different ones on the board. */
+  | { kind: "field"; traits: readonly string[]; count: number }
+  /** Stars of the different ones on the board, together. */
+  | { kind: "stars"; traits: readonly string[]; sum: number }
+  /** Items on one of them. */
+  | { kind: "items"; traits: readonly string[]; count: number };
+
+export const stageOf = (label: string | null) => (label ? Number(label.split("-")[0]) : null);
+
+/** "3-2" -> 302, so that rounds compare. */
+export function orderOf(label: string): number {
+  const [stage, step] = label.split("-").map(Number);
+  return stage! * 100 + step!;
 }
 
 /** What can be known about a shop slot. The rules are made of these. */
@@ -29,7 +47,7 @@ export type SlotFact =
   | "pair"
   /** On the board now. */
   | "fielded"
-  /** In the lineup the player locked or, failing that, the best match. */
+  /** In the lineup the plan is for. */
   | "target"
   /** In a board of a candidate lineup for this point in the game. */
   | "candidate"
@@ -55,15 +73,12 @@ export interface Strategy {
   /** The first rule that holds decides. */
   shop: {
     rules: readonly SlotRule[];
-    /** Words for why not: no rule holds, the gold does not reach, it would cost interest. */
+    /** Words for why not: no rule holds, the gold does not reach, it would cost interest, or gold that is being saved for an unlock. */
     otherwise: string;
     tooExpensive: string;
     costsInterest: string;
+    keepsGold: string;
   };
-  /** How much of a lineup must be there to buy for it unasked, 0..1. */
-  targetFrom: number;
-  /** And to spend gold when its level is reached. */
-  rollFrom: number;
   /** Lineups whose early board a unit must be in to be a staple. */
   stapleIn: number;
   /** At this health or less, survive first. */

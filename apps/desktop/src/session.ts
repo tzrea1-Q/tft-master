@@ -6,7 +6,9 @@ import {
   advise,
   initialState,
   NO_ADVICE,
+  NO_PLAN,
   reduce,
+  updatePlan,
   view,
   type Advice,
   type Catalog,
@@ -16,6 +18,7 @@ import {
   type GameState,
   type LlmSettingsView,
   type ManualAction,
+  type PlanState,
   type ScreenStatus,
   type ServerMessage,
   type StateEvent,
@@ -59,6 +62,7 @@ export class Session {
   private lineups: readonly EngineLineup[] = [];
   private season: EngineSeason | null = null;
   private catalog: Catalog = buildCatalog(null, null);
+  private plan: PlanState = NO_PLAN;
   private boards: BoardRecord[] = [];
   private purchases: { at: number; unitId: string }[] = [];
   private coach: CoachView | null = null;
@@ -84,6 +88,7 @@ export class Session {
     this.db = db;
     this.lineups = library.lineups;
     this.catalog = buildCatalog(db, library);
+    this.updatePlan();
     this.broadcast(this.hello());
     this.broadcast(this.snapshot());
   }
@@ -102,8 +107,12 @@ export class Session {
     if (this.state.ended && event.type === "phaseEnd" && event.phase === "draft") {
       this.boards = [];
       this.purchases = [];
+      this.plan = NO_PLAN;
     }
+    const before = this.view();
     this.state = reduce(this.state, event);
+    const fought = before.round?.phase === "combat" && this.state.ended === false && this.view().round?.phase !== "combat";
+    if (fought) this.updatePlan(before.gold?.value ?? null);
     if (event.type === "fileBoard") {
       // Further writes in the same round (somebody was knocked out) only bring the health up to date.
       const round = this.state.fileRound;
@@ -116,6 +125,7 @@ export class Session {
   }
 
   private publish(event: StateEvent): void {
+    this.updatePlan();
     this.refresh();
     for (const l of this.eventListeners) l(event);
   }
@@ -181,7 +191,12 @@ export class Session {
   }
 
   private advice(v: StateView): Advice {
-    return this.db ? advise(v, this.db, this.lineups, this.season) : NO_ADVICE;
+    return this.db ? advise(v, this.db, this.lineups, this.season, this.plan) : NO_ADVICE;
+  }
+
+  /** `combatGold` is the gold a combat just ended with, if one did. */
+  private updatePlan(combatGold: number | null = null): void {
+    if (this.db) this.plan = updatePlan(this.plan, this.view(), this.db, this.lineups, this.season, combatGold);
   }
 
   private settingsFor(sub: Subscriber): ServerMessage {

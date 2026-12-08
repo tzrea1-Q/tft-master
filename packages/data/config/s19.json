@@ -270,7 +270,8 @@
       {
         "unit": "DA_Ashe19",
         "level": null,
-        "condition": "一个 {DA_OceanSong19} 弈子携带 2 件装备"
+        "condition": "一个 {DA_OceanSong19} 弈子携带 2 件装备",
+        "check": { "kind": "items", "traits": ["DA_OceanSong19"], "count": 2 }
       },
       {
         "unit": "DA_Lulu19",
@@ -280,7 +281,8 @@
       {
         "unit": "DA_Samira19",
         "level": null,
-        "condition": "一个 {DA_Virtuosos19}、{DA_Renegade19} 或 {DA_Trickshot19} 弈子携带 2 件装备"
+        "condition": "一个 {DA_Virtuosos19}、{DA_Renegade19} 或 {DA_Trickshot19} 弈子携带 2 件装备",
+        "check": { "kind": "items", "traits": ["DA_Virtuosos19", "DA_Renegade19", "DA_Trickshot19"], "count": 2 }
       },
       {
         "unit": "DA_Seraphine19_Indie",
@@ -295,7 +297,8 @@
       {
         "unit": "DA_Evelynn19",
         "level": null,
-        "condition": "上场 3 个不同的 {DA_KDA19} 或 {DA_Renegade19} 弈子"
+        "condition": "上场 3 个不同的 {DA_KDA19} 或 {DA_Renegade19} 弈子",
+        "check": { "kind": "field", "traits": ["DA_KDA19", "DA_Renegade19"], "count": 3 }
       },
       {
         "unit": "DA_Tibbers19",
@@ -313,17 +316,20 @@
       {
         "unit": "DA_Alune19",
         "level": 7,
-        "condition": "上场 4 个不同的 {DA_Heartsteel19} 或 {DA_Prodigy19} 弈子"
+        "condition": "上场 4 个不同的 {DA_Heartsteel19} 或 {DA_Prodigy19} 弈子",
+        "check": { "kind": "field", "traits": ["DA_Heartsteel19", "DA_Prodigy19"], "count": 4 }
       },
       {
         "unit": "DA_Jinx19",
         "level": 7,
-        "condition": "一个 {DA_IonicSpark19} 或 {DA_Hitmaker19} 弈子携带 3 件装备"
+        "condition": "一个 {DA_IonicSpark19} 或 {DA_Hitmaker19} 弈子携带 3 件装备",
+        "check": { "kind": "items", "traits": ["DA_IonicSpark19", "DA_Hitmaker19"], "count": 3 }
       },
       {
         "unit": "DA_Kayle19",
         "level": 7,
-        "condition": "上场 4 个不同的 {DA_Pentakill19} 或 {DA_Swiftstriker19} 弈子"
+        "condition": "上场 4 个不同的 {DA_Pentakill19} 或 {DA_Swiftstriker19} 弈子",
+        "check": { "kind": "field", "traits": ["DA_Pentakill19", "DA_Swiftstriker19"], "count": 4 }
       },
       {
         "unit": "DA_Thresh19",
@@ -336,7 +342,8 @@
         "condition": "{DA_DemonVision19} 或 {DA_Trickshot19} 的不同弈子星级合计达到 5",
         "corroboratedBy": [
           "lineup-notes"
-        ]
+        ],
+        "check": { "kind": "stars", "traits": ["DA_DemonVision19", "DA_Trickshot19"], "sum": 5 }
       },
       {
         "unit": "DA_Wukong19",
@@ -355,12 +362,14 @@
         "corroboratedBy": [
           "lineup-notes",
           "zhangmeng"
-        ]
+        ],
+        "check": { "kind": "field", "traits": ["DA_OceanSong19", "DA_Juggernaut19"], "count": 5 }
       },
       {
         "unit": "DA_AkaliKDA19",
         "level": null,
-        "condition": "在未解锁真实伤害阿卡丽的前提下，{DA_KDA19} 的不同弈子星级合计达到 12"
+        "condition": "在未解锁真实伤害阿卡丽的前提下，{DA_KDA19} 的不同弈子星级合计达到 12",
+        "check": { "kind": "stars", "traits": ["DA_KDA19"], "sum": 12 }
       },
       {
         "unit": "DA_Akali_TrueDamage19",
@@ -390,7 +399,8 @@
       {
         "unit": "DA_Mordekaiser19",
         "level": null,
-        "condition": "{DA_Pentakill19} 的不同弈子星级合计达到 9"
+        "condition": "{DA_Pentakill19} 的不同弈子星级合计达到 9",
+        "check": { "kind": "stars", "traits": ["DA_Pentakill19"], "sum": 9 }
       },
       {
         "unit": "DA_Pyke19",
@@ -398,7 +408,8 @@
         "condition": "战斗结束时持有 85 金币或以上",
         "corroboratedBy": [
           "lineup-notes"
-        ]
+        ],
+        "check": { "kind": "gold", "amount": 85 }
       },
       {
         "unit": "DA_Taliyah19",
@@ -455,10 +466,9 @@
       ],
       "otherwise": "不需要",
       "tooExpensive": "钱不够",
-      "costsInterest": "保利息"
+      "costsInterest": "保利息",
+      "keepsGold": "要解锁"
     },
-    "targetFrom": 0.3,
-    "rollFrom": 0.5,
     "stapleIn": 4,
     "lowHealth": 30,
     "levels": [
@@ -466,7 +476,8 @@
       { "round": "2-5", "level": 5 },
       { "round": "3-2", "level": 6 },
       { "round": "4-1", "level": 7 },
-      { "round": "4-5", "level": 8 }
+      { "round": "4-5", "level": 8 },
+      { "round": "5-5", "level": 9 }
     ],
     "tempos": {
       "reroll5": { "name": "低费追三星", "rollAt": 5, "slow": true, "levels": [{ "round": "2-1", "level": 4 }, { "round": "2-5", "level": 5 }] },

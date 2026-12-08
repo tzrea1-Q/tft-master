@@ -6,7 +6,7 @@ import type { EngineDb } from "./db.ts";
 import type { EngineLineup, LineupMatch } from "./lineups.ts";
 import { matchLineups } from "./lineups.ts";
 import { unitOdds, type UnitOdds } from "./odds.ts";
-import type { EngineSeason, SlotFact, SlotRule, TempoRule } from "./season.ts";
+import { stageOf, type EngineSeason, type SlotFact, type SlotRule, type TempoRule } from "./season.ts";
 import { countTraits } from "./traits.ts";
 
 export interface Position {
@@ -19,10 +19,14 @@ export interface Position {
   health: number | null;
   /** Candidate lineups, best first. */
   matches: readonly LineupMatch[];
-  /** The lineup the player locked. */
-  lockedId: string | null;
+  /** The lineup the plan is for; once `settled`, only `matches` are bought for. */
+  plan: { lineupId: string; settled: boolean } | null;
+  /** Units known to have been unlocked. */
+  unlocked?: readonly string[];
   /** Gold to be spent on something else this round, i.e. levelling. */
   reserve?: number;
+  /** Gold not to go below once it is there. */
+  floor?: number;
 }
 
 export interface SlotAdvice {
@@ -55,23 +59,26 @@ export function ownedCopies(board: readonly Piece[], bench: readonly BenchUnit[]
   return owned;
 }
 
-export const stageOf = (label: string | null) => (label ? Number(label.split("-")[0]) : null);
+/** The lineup being built. */
+export const targetLineup = (p: Position, lineups: readonly EngineLineup[]): EngineLineup | null =>
+  lineups.find((l) => l.id === p.plan?.lineupId) ?? null;
 
-/** The lineup being built: the locked one or, failing that, the best match once this much of it is there. */
-export function targetLineup(p: Position, lineups: readonly EngineLineup[], from: number): EngineLineup | null {
-  const best = p.matches[0];
-  const id = p.lockedId ?? (best && best.ratio >= from ? best.lineupId : null);
-  return lineups.find((l) => l.id === id) ?? null;
+/** The lineup's carries that do not have the stars to stop rolling for: three if it goes for that, otherwise two. */
+export function lackingCarries(lineup: EngineLineup, p: Pick<Position, "board" | "bench">, season: EngineSeason): string[] {
+  const slow = !!lineup.tempo && !!season.strategy.tempos[lineup.tempo].slow;
+  const owned = ownedCopies(p.board, p.bench);
+  return lineup.units
+    .filter((u) => u.carry && (!slow || u.star === 3) && (owned.get(u.unitId) ?? 0) < copies(slow ? 3 : 2))
+    .map((u) => u.unitId);
 }
 
-/** How to level and roll for the lineup being built; null while none is, or once its cheap carries have three stars. */
+/** How to level and roll for the lineup being built; null while none is, or once it is at its level and its carries are done. */
 export function tempoRule(p: Position, lineups: readonly EngineLineup[], season: EngineSeason): TempoRule | null {
-  const target = targetLineup(p, lineups, season.strategy.rollFrom);
+  const target = targetLineup(p, lineups);
   const rule = target?.tempo && season.strategy.tempos[target.tempo];
   if (!rule) return null;
-  const owned = ownedCopies(p.board, p.bench);
-  const done = rule.slow && target.units.every((u) => !u.carry || u.star < 3 || (owned.get(u.unitId) ?? 0) >= copies(3));
-  return done ? null : rule;
+  const there = rule.slow || (p.level ?? 0) >= rule.rollAt;
+  return there && !lackingCarries(target, p, season).length ? null : rule;
 }
 
 /** Whether to spend rather than save: the lineup's level is reached, or the player is about to lose. */
@@ -101,7 +108,7 @@ export function shopAdvice(
   shop: readonly ShopSlot[], p: Position, db: EngineDb, lineups: readonly EngineLineup[], season: EngineSeason,
 ): (SlotAdvice | null)[] {
   const stage = stageOf(p.label);
-  const target = targetLineup(p, lineups, season.strategy.targetFrom);
+  const target = targetLineup(p, lineups);
   const owned = ownedCopies(p.board, p.bench);
   const byId = new Map(db.units.map((u) => [u.id, u]));
   // Versions of one unit share their name, and the shop only shows that.
@@ -117,7 +124,7 @@ export function shopAdvice(
   const starts = stage !== null && stage <= 3
     ? matchLineups([...owned.keys()], lineups.map((l) => ({ ...l, units: (l.boards?.early ?? []).map(asUnit) })))
     : [];
-  const candidateIds = p.lockedId ? [p.lockedId] : [...p.matches, ...starts].filter((m) => m.ratio > 0).map((m) => m.lineupId);
+  const candidateIds = (p.plan?.settled ? p.matches : [...p.matches, ...starts].filter((m) => m.ratio > 0)).map((m) => m.lineupId);
   const candidates = lineups.filter((l) => candidateIds.includes(l.id));
   const inCandidates = names(candidates.flatMap(boardsOf));
   const inTarget = names(target?.units.map((u) => u.unitId) ?? []);
@@ -161,6 +168,7 @@ export function shopAdvice(
     const not = !rule ? words.otherwise
       : !rule.buy ? rule.word
       : gold !== null && gold < cost ? words.tooExpensive
+      : gold !== null && p.floor !== undefined && gold >= p.floor && gold - cost < p.floor ? words.keepsGold
       : rule.saveInterest && !rolling && (lost ?? 0) > 0 ? words.costsInterest
       : null;
     const buy = not === null;

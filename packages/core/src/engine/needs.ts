@@ -25,7 +25,7 @@ export function lineupNeeds(lineup: EngineLineup, p: Position, db: EngineDb, sea
     const star = [1, 2, 3].find((s) => have < 3 ** (s - 1));
     if (!star || star > wantedStar(unitId, have, [lineup], db)) return [];
     const missing = 3 ** (star - 1) - have;
-    const condition = have ? undefined : season.unlocks.units.find((u) => u.unit === unitId)?.condition;
+    const condition = have || p.unlocked?.includes(unitId) ? undefined : season.unlocks.units.find((u) => u.unit === unitId)?.condition;
     return [{
       unitId, star, missing,
       odds: p.level === null ? null : unitOdds({ unitId, want: missing, level: p.level, gold: p.gold, owned }, db, season),

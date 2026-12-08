@@ -23,13 +23,12 @@ export function ShopPanel({ view, advice, byId }: {
   byId: ReadonlyMap<string, CatalogUnit>;
 }) {
   const [open, setOpen] = useState<{ slot: number; unitId: string } | null>(null);
-  const { shop, economy } = advice;
-  if (!view.shop && !economy) return null;
+  const { shop } = advice;
+  if (!view.shop) return null;
   const shown = open && shop?.[open.slot];
   return <section class="block" aria-label="商店">
-    <header><h2>{view.shop ? "商店" : "运营"}</h2>{view.xp && <span class="muted">经验 {view.xp.have}/{view.xp.need}</span>}</header>
-    {economy && <p class={`economy ${economy.action}`}>{economy.text}</p>}
-    {view.shop && <ol class="shop">{view.shop.map((slot, i) => {
+    <header><h2>商店</h2>{view.xp && <span class="muted">经验 {view.xp.have}/{view.xp.need}</span>}</header>
+    <ol class="shop">{view.shop.map((slot, i) => {
       if (slot.kind !== "unit") return <li key={i} class="vacant">{slot.kind === "empty" ? "空" : "其他"}</li>;
       const unit = byId.get(slot.unitId);
       const name = unitName(slot.unitId, unit);
@@ -44,7 +43,7 @@ export function ShopPanel({ view, advice, byId }: {
           {verdict && <span class="verdict">{verdict.buy ? "✓" : "✗"} {verdict.word}</span>}
         </button>
       </li>;
-    })}</ol>}
+    })}</ol>
     {shown && shown.unitId === open.unitId && <Detail slot={shown} name={unitName(shown.unitId, byId.get(shown.unitId))} />}
   </section>;
 }

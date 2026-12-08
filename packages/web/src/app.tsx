@@ -7,6 +7,7 @@ import { uncertainTarget, type ClientMessage, type CoachView, type LlmSettingsVi
 import { CoachPanel, Composer } from "./coach.tsx";
 import { LineupPage, LineupProgress } from "./lineup.tsx";
 import { PiecesPage } from "./pieces.tsx";
+import { PlanPanel } from "./plan.tsx";
 import { SettingsPage } from "./settings.tsx";
 import { ShopPanel } from "./shop.tsx";
 import { unitName } from "./unit.tsx";
@@ -68,6 +69,7 @@ export function App({ hello, state, coach, settings, screen, connected, send, wi
 
   const match = <>
     <div class="scroll">
+      {view && advice && <PlanPanel view={view} advice={advice} disabled={!connected} act={act} />}
       <CoachPanel coach={coach} settings={settings} units={units} round={view?.round?.label ?? null}
         onSettings={() => setPage("settings")}
         onRetry={canAsk && coach ? () => send({ type: "ask", question: coach.question }) : null} />
@@ -77,7 +79,7 @@ export function App({ hello, state, coach, settings, screen, connected, send, wi
         <button disabled={!connected} onClick={() => act({ kind: "confirm", key: question.key })}>还在</button>
         <button disabled={!connected} onClick={() => act({ kind: "remove", key: question.key })}>卖了</button>
       </div>}
-      {!wide && view && best && <LineupProgress match={best} view={view} byId={byId} />}
+      {!wide && view && best && advice.plan.lineupId !== null && <LineupProgress match={best} view={view} byId={byId} />}
     </div>
     <Composer enabled={canAsk} send={send} />
   </>;
