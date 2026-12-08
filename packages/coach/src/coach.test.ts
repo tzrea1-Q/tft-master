@@ -1,11 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { NO_ADVICE } from "@tft-master/core";
+import { AUTO_QUESTION, NO_ADVICE, type PlanView } from "@tft-master/core";
 import { normalize, parseTencentJs, type GameDatabase } from "@tft-master/data";
 import { describe, expect, it } from "vitest";
 import { checkFormat, parseAdvice } from "./advice.ts";
 import { checkAdvice, mustRewrite } from "./check.ts";
+import { taskOf } from "./focus.ts";
 import { renderSituation } from "./situation.ts";
 
 const db = {
@@ -23,7 +24,10 @@ const db = {
 
 it("parses wrapped headings, standalone directives and citation prefixes", () => {
   const text = "**【指令】**　\n上甲\n**【理由】**\n　甲在场 [假设\n【展开】卖甲";
-  expect(parseAdvice(text)).toEqual({ directive: "上甲", reasons: ["甲在场 [假设"], expand: "卖甲" });
+  expect(parseAdvice(text)).toEqual({ directive: "上甲", reasons: ["甲在场 [假设"], expand: "卖甲", changeTo: null });
+  const change = { directive: "上甲", reasons: ["1. 强"], changeTo: "12" };
+  expect(parseAdvice("【指令】上甲\n【理由】\n1. 强\n【换路线】[攻略#12]")).toEqual({ ...change, expand: null });
+  expect(parseAdvice("【指令】上甲\n【理由】\n1. 强\n【展开】细节\n**【换路线】**攻略#12：更强")).toEqual({ ...change, expand: "细节" });
   expect(checkFormat(text)).toMatchObject({ ok: true, directiveLength: 2, reasons: 1, citations: 1 });
   expect(checkFormat("【指令】　\n【理由】理由").ok).toBe(false);
 });
@@ -76,6 +80,50 @@ it("renders the engine's word on the shop, the plan and what to do", () => {
   expect(text).toContain("本局计划（玩家看得到）：[攻略#7] 甲阵（倾向，还可能换，速升 8 级）；下一步：4-2 升 8 级。");
   expect(text).toContain("不要和它矛盾：升 7 级，花 8 金");
   expect(text).toContain("- 乙：差 2 张到 2★，每次刷新 13% 出现，平均花 30 金\n\n");
+});
+
+describe("the round's task", () => {
+  const match = (id: string) => ({ lineupId: id, name: `阵${id}`, ratio: 0.5, have: [], missing: [] });
+  const plan = { ...NO_ADVICE.plan, status: "leaning" as const, lineupId: "7", name: "阵7" };
+  const todo = [{ kind: "unlock" as const, text: "解锁甲" }, { kind: "save" as const, text: "存钱" }];
+  const render = (input: Partial<Parameters<typeof renderSituation>[0]>, p: PlanView = plan) => renderSituation({
+    label: "3-5", phase: "planning", board: null, health: 60, standing: 4, gold: null, level: null, bench: [], history: [], purchases: [],
+    question: AUTO_QUESTION, advice: { ...NO_ADVICE, plan: p, todo, matches: [match("7"), match("8")] }, ...input,
+  }, db, { formatTime: () => "" });
+
+  it("changes over the game", () => {
+    expect(taskOf(null)).toBeNull();
+    const tasks = { 留牌: "1-3", 选海克斯: "2-1", 前期运营: "2-5", 选秀: "2-3", 中期准备: "3-5", 大搜: "4-1", 按血量: "4-6", 收尾补强: "5-6" };
+    for (const [task, label] of Object.entries(tasks)) expect(taskOf(label), label).toContain(task);
+    expect(taskOf("3-2")).toContain("选海克斯");
+    expect(taskOf("5-3")).toContain("选秀");
+  });
+
+  it("keeps to the plan outside the rounds for changing it", () => {
+    const text = render({});
+    expect(text).toContain("这回合不换路线");
+    expect(text).not.toContain("攻略#8");
+    const window = render({ label: "3-2" });
+    expect(window).toContain("【换路线】攻略#编号");
+    expect(window).toContain("攻略#8");
+    const locked = render({ label: "3-2" }, { ...plan, status: "locked" });
+    expect(locked).toContain("这回合不换路线");
+    expect(locked).not.toContain("攻略#8");
+    const open = render({ label: "2-2" }, NO_ADVICE.plan);
+    expect(open).toContain("路线还没定");
+    expect(open).toContain("攻略#8");
+  });
+
+  it("gives way to a question of the player's", () => {
+    const text = render({ question: "要转攻略#8 吗？" });
+    expect(text).not.toContain("这回合的任务");
+    expect(text).toContain("[攻略#8] 阵8");
+  });
+
+  it("passes on what there is to do, ahead of the income only what does not hang on it", () => {
+    expect(render({ beforeIncome: true })).toContain("不要和它矛盾：解锁甲\n");
+    expect(render({})).toContain("不要和它矛盾：解锁甲；存钱\n");
+  });
 });
 
 it("validates concrete actions once and ignores expansion and item descriptions", () => {

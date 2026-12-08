@@ -72,7 +72,8 @@ export function App({ hello, state, coach, settings, screen, connected, send, wi
       {view && advice && <PlanPanel view={view} advice={advice} disabled={!connected} act={act} />}
       <CoachPanel coach={coach} settings={settings} units={units} round={view?.round?.label ?? null}
         onSettings={() => setPage("settings")}
-        onRetry={canAsk && coach ? () => send({ type: "ask", question: coach.question }) : null} />
+        onRetry={canAsk && coach ? () => send({ type: "ask", question: coach.question }) : null}
+        onRoute={connected && coach?.route && coach.route.lineupId !== advice?.plan.lineupId ? (lineupId) => act({ kind: "lockLineup", lineupId }) : null} />
       {view && advice && <ShopPanel view={view} advice={advice} byId={byId} />}
       {question && <div class="question">
         <span>买过的{unitName(question.unitId, byId.get(question.unitId))}还在吗？</span>

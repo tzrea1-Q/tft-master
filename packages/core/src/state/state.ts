@@ -250,6 +250,9 @@ export function nextPlanningLabel(label: string | null): string | null {
   return `${next.stage}-${next.step}`;
 }
 
+/** Augments are chosen in these. */
+export const AUGMENT_ROUNDS: readonly string[] = ["2-1", "3-2", "4-2"];
+
 /**
  * How long a planning phase lasts, from the log line that starts it: fixed per
  * round, and about 2 s more than the countdown on screen (twelve recorded games).
@@ -258,8 +261,7 @@ export function planningSeconds(label: string | null): number {
   if (label === "1-2") return 6;
   if (label === "1-3") return 18;
   if (label === "1-4" || label?.endsWith("-7")) return 22;
-  // Augments are chosen in these.
-  if (label === "2-1" || label === "3-2" || label === "4-2") return 52;
+  if (label && AUGMENT_ROUNDS.includes(label)) return 52;
   return 32;
 }
 

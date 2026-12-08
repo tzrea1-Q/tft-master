@@ -22,7 +22,7 @@ const settings: LlmSettingsView = {
 };
 const coach: CoachView = {
   id: 1, label: "2-1", question: AUTO_QUESTION, status: "thinking", text: "",
-  directive: null, reasons: [], expand: null, problems: [], rewritten: false, quick: false,
+  directive: null, reasons: [], expand: null, route: null, problems: [], rewritten: false, quick: false,
   error: null, firstTokenSeconds: null, totalSeconds: null,
 };
 
@@ -325,6 +325,18 @@ test("shows the plan, its next step and what to do this round", () => {
   expect(panel.getByText("从兔子阵改走这套")).toBeTruthy();
   expect(panel.getByText("速升 8 级 · 已定")).toBeTruthy();
   expect(panel.queryByText(/下一步/)).toBeNull();
+});
+
+test("lets the player take the route the coach suggests, this round and while it is not the plan's", () => {
+  const advice = { ...coach, status: "done" as const, directive: "改走兔子阵", route: { lineupId: "2", name: "【兔子阵】" } };
+  const { send, update } = setup({ coach: advice });
+  click("改走兔子阵");
+  expect(send).toHaveBeenCalledWith({ type: "manual", action: { kind: "lockLineup", lineupId: "2" } });
+  const now = state();
+  update({ coach: advice, state: { ...now, advice: { ...now.advice, plan: plan({ lineupId: "2" }) } } });
+  expect(screen.queryByRole("button", { name: "改走兔子阵" })).toBeNull();
+  update({ coach: advice, state: state("2-2") });
+  expect(screen.queryByRole("button", { name: "改走兔子阵" })).toBeNull();
 });
 
 test("offers the routes while the plan is open, and no target", () => {

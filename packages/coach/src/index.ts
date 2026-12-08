@@ -1,5 +1,6 @@
 // LLM coach (S6): knowledge retrieval, prompting, streaming, answer checks.
 export type * from "./types.ts";
+export { mayChange, taskOf } from "./focus.ts";
 export { renderSituation } from "./situation.ts";
 export { parseAdvice, checkFormat, rewriteRequest } from "./advice.ts";
 export { checkAdvice, mustRewrite } from "./check.ts";

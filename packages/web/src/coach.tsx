@@ -3,7 +3,7 @@
 import { useLayoutEffect, useState } from "preact/hooks";
 import { AUTO_QUESTION, MAX_QUESTION_CHARS, type CatalogUnit, type ClientMessage, type CoachView,
   type LlmSettingsView } from "@tft-master/core";
-import { parseReason, splitNames } from "./format.ts";
+import { lineupName, parseReason, splitNames } from "./format.ts";
 
 function Thinking() {
   const [seconds, setSeconds] = useState(0);
@@ -36,11 +36,12 @@ function Details({ coach }: { coach: CoachView }) {
   </details>;
 }
 
-function Answer({ coach, units, round, onRetry }: {
+function Answer({ coach, units, round, onRetry, onRoute }: {
   coach: CoachView;
   units: readonly CatalogUnit[];
   round: string | null;
   onRetry: (() => void) | null;
+  onRoute: ((lineupId: string) => void) | null;
 }) {
   const followUp = coach.question !== AUTO_QUESTION;
   const earlier = coach.label !== null && coach.label !== round;
@@ -61,6 +62,8 @@ function Answer({ coach, units, round, onRetry }: {
     </ul>}
     {coach.error && <p class="error">教练出错：{coach.error}</p>}
     {coach.status === "error" && onRetry && <button class="retry" onClick={onRetry}>再问一次</button>}
+    {coach.route && onRoute && !earlier && <button class="retry"
+      onClick={() => onRoute(coach.route!.lineupId)}>改走{lineupName(coach.route.name).short}</button>}
     {coach.reasons.length > 0 && <ul class="reasons">
       {coach.reasons.map(parseReason).map(({ text, sources, estimated }, index) => <li key={index}>
         {text}
@@ -72,7 +75,7 @@ function Answer({ coach, units, round, onRetry }: {
   </>;
 }
 
-export function CoachPanel({ coach, settings, units, round, onSettings, onRetry }: {
+export function CoachPanel({ coach, settings, units, round, onSettings, onRetry, onRoute }: {
   coach: CoachView | null;
   settings: LlmSettingsView | null;
   units: readonly CatalogUnit[];
@@ -81,6 +84,8 @@ export function CoachPanel({ coach, settings, units, round, onSettings, onRetry 
   onSettings: () => void;
   /** Asks the same question again; null while that is impossible. */
   onRetry: (() => void) | null;
+  /** Locks the lineup the coach suggests; null while that is impossible. */
+  onRoute: ((lineupId: string) => void) | null;
 }) {
   return <section class="directive" aria-label="教练">
     {settings?.configured === false
@@ -89,7 +94,7 @@ export function CoachPanel({ coach, settings, units, round, onSettings, onRetry 
           <p class="muted">填好 API Key，教练才能给建议。</p>
           {settings.editable && <button class="primary" onClick={onSettings}>去设置</button>}
         </>
-      : coach ? <Answer coach={coach} units={units} round={round} onRetry={onRetry} />
+      : coach ? <Answer coach={coach} units={units} round={round} onRetry={onRetry} onRoute={onRoute} />
       : round
         ? <><h1>等待教练</h1>
             <p class="muted">{settings?.autoAsk === false ? "自动提问已关闭，在下面问一句。" : "下个备战阶段会自动给出建议。"}</p></>
