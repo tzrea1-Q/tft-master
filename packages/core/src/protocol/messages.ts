@@ -200,6 +200,8 @@ export type ClientMessage =
   | { type: "manual"; action: ManualAction }
   | { type: "ask"; question: string }
   | { type: "setScreen"; enabled: boolean }
+  /** Open the folder of the user's guides, or read it again. Only from the desktop window. */
+  | { type: "guides"; action: "open" | "reload" }
   | {
       type: "setLlm";
       baseUrl: string;
@@ -285,6 +287,8 @@ export function parseClientMessage(text: string): ClientMessage | null {
     }
     case "setScreen":
       return typeof m.enabled === "boolean" ? { type: "setScreen", enabled: m.enabled } : null;
+    case "guides":
+      return m.action === "open" || m.action === "reload" ? { type: "guides", action: m.action } : null;
     case "setLlm": {
       const text = (v: unknown, max: number) => typeof v === "string" && v.trim().length > 0 && v.length <= max;
       if (!text(m.baseUrl, 300) || !text(m.model, 100) || typeof m.thinking !== "boolean" || typeof m.autoAsk !== "boolean") {

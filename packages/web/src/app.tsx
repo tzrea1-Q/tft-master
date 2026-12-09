@@ -58,6 +58,10 @@ export function App({ hello, state, coach, settings, screen, connected, send, wi
   const units = catalog?.units ?? [];
   const byId = new Map(units.map((unit) => [unit.id, unit]));
   const best = advice?.matches[0];
+  const planning = view?.round?.phase !== "combat";
+  // The roll card says when to stop.
+  const rolling = advice?.moments.some((m) => m.kind === "roll") ?? false;
+  const todo = (advice?.todo ?? []).filter((t) => !(rolling && t.kind === "roll"));
   const guide = catalog?.guides.find((g) => g.id === advice?.plan.lineupId);
   const question = view && advice ? uncertainTarget(view.bench, advice) : null;
   const act = (action: ManualAction) => send({ type: "manual", action });
@@ -72,12 +76,12 @@ export function App({ hello, state, coach, settings, screen, connected, send, wi
 
   const match = <>
     <div class="scroll">
-      {view && advice && <PlanPanel view={view} advice={advice} guide={guide} disabled={!connected} act={act} />}
-      {view && advice && <Moments advice={advice} catalog={catalog} byId={byId} disabled={!connected} act={act} />}
-      <CoachPanel coach={coach} settings={settings} units={units} round={view?.round?.label ?? null}
+      {view && advice && <PlanPanel view={view} advice={advice} guide={guide} planning={planning} disabled={!connected} act={act} />}
+      <CoachPanel coach={coach} settings={settings} units={units} round={view?.round?.label ?? null} todo={todo} planning={planning}
         onSettings={() => setPage("settings")}
         onRetry={canAsk && coach ? () => send({ type: "ask", question: coach.question }) : null}
         onRoute={connected && coach?.route && coach.route.lineupId !== advice?.plan.lineupId ? (lineupId) => act({ kind: "lockLineup", lineupId }) : null} />
+      {view && advice && <Moments advice={advice} catalog={catalog} byId={byId} disabled={!connected} act={act} />}
       {view && advice && <ShopPanel view={view} advice={advice} byId={byId} />}
       {question && <div class="question">
         <span>买过的{unitName(question.unitId, byId.get(question.unitId))}还在吗？</span>

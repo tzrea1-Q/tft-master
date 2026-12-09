@@ -37,6 +37,8 @@ export interface ServicesOptions {
   envFile: string | null;
   /** SQLite file for the game record; null records nothing (smoke test). */
   recordPath: string | null;
+  /** Shows a folder to the user (Electron's shell); absent where nothing can. */
+  openFolder?: ((dir: string) => void) | null;
   /** Starts the process that reads the screen; absent where that cannot be done. */
   startScreen?: (() => ScreenProcess) | null;
   log?: (line: string) => void;
@@ -70,13 +72,21 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
     : null;
   // A replay is not what is on the screen.
   const screen = new ScreenWatch({ session, start: opts.replay ? null : (opts.startScreen ?? null), settingsDir: opts.settingsDir, log });
+  const guidesDir = join(opts.settingsDir, "guides");
+  mkdirSync(guidesDir, { recursive: true });
+  /** Reads the guides again; there is nothing to read them against until the database is in. */
+  let reload: (() => Promise<void>) | null = null;
   const server = await startServer({
     session,
     staticDir: opts.staticDir,
     lan: opts.lan,
     port: opts.port,
     onClient: (message, ctx) => {
-      if (message.type !== "setScreen") coach.handle(message, ctx);
+      if (message.type === "guides") {
+        if (!ctx.local) return;
+        if (message.action === "open") opts.openFolder?.(guidesDir);
+        else void reload?.();
+      } else if (message.type !== "setScreen") coach.handle(message, ctx);
       else if (ctx.local) screen.setEnabled(message.enabled);
     },
   });
@@ -84,16 +94,18 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
 
   const { cacheDir } = opts;
   if (cacheDir) {
-    const guidesDir = join(opts.settingsDir, "guides");
-    mkdirSync(guidesDir, { recursive: true });
     void syncDatabase({ cacheDir })
       .then(async ({ db, source, lineupsRaw }) => {
         const season = seasonConfig(db.version.season);
-        const library = await loadLibrary({ db, lineupsRaw, guidesDir });
-        session.setData(db, library, season);
-        coach.setData(db, library.lineups);
+        reload = async () => {
+          const library = await loadLibrary({ db, lineupsRaw, guidesDir });
+          session.setData(db, library, season);
+          coach.setData(db, library.lineups);
+          log(`${library.lineups.length} ${library.own ? "guides of one's own" : "official lineups"}`);
+        };
+        await reload();
         screen.setVocabulary(vocabulary(db, season));
-        log(`Database loaded from ${source} (${db.version.version}), ${library.lineups.length} ${library.own ? "guides of one's own" : "official lineups"}`);
+        log(`Database loaded from ${source} (${db.version.version})`);
       })
       .catch((error: unknown) => log(`Database unavailable: ${String(error)}`));
   }

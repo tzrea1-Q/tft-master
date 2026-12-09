@@ -43,6 +43,12 @@ describe("parseClientMessage", () => {
     expect(parseClientMessage(text)).toBeNull();
   });
 
+  it("accepts what to do with the guides folder, and nothing else", () => {
+    expect(parseClientMessage(JSON.stringify({ type: "guides", action: "reload", x: 1 }))).toEqual({ type: "guides", action: "reload" });
+    expect(parseClientMessage(JSON.stringify({ type: "guides", action: "open" }))).toEqual({ type: "guides", action: "open" });
+    expect(parseClientMessage(JSON.stringify({ type: "guides", action: "delete" }))).toBeNull();
+  });
+
   it("accepts a question, trimmed, up to the length limit", () => {
     expect(parseClientMessage(JSON.stringify({ type: "ask", question: " 接下来怎么打？ " }))).toEqual({
       type: "ask",

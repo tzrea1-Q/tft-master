@@ -104,6 +104,13 @@ nav button:focus-visible { outline-offset: -3px; }
 .directive { padding: 20px 16px 18px; overflow-wrap: anywhere; }
 .directive h1 { font-size: 23px; line-height: 1.4; font-weight: 700; text-wrap: pretty; }
 .directive h1.long { font-size: 19px; }
+.directive h1.engine { font-size: 20px; }
+.directive h1.survive, .directive h1.unlock { color: var(--warn); }
+.directive .todo { margin-top: 8px; font-size: 13.5px; color: var(--soft); }
+.why { margin-top: 10px; }
+.why summary { width: fit-content; color: var(--mute); font-size: 13px; cursor: pointer; }
+.why .reasons { margin-top: 8px; }
+.why p { margin-top: 8px; font-size: 13px; color: var(--soft); white-space: pre-wrap; }
 .directive h1 + .muted { margin: 6px 0 12px; font-size: 13px; }
 .context { margin-bottom: 8px; }
 .name { white-space: nowrap; }
