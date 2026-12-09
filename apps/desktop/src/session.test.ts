@@ -30,12 +30,12 @@ describe("buildCatalog", () => {
     expect(catalog.units.map((u) => u.id)).toEqual(["DA_Gnar19", "DA_Ahri19"]);
     expect(catalog.units[1]).toEqual({
       id: "DA_Ahri19", name: "阿狸", cost: 4, traits: ["甲"],
-      image: "https://game.gtimg.cn/images/lol/act/img/tft/champions/da_19_ahri.png",
+      image: "/art/champions/da_19_ahri.png",
       initials: "al", pinyin: "ali", en: "ahri",
     });
     expect(catalog.units[0]?.image).toBeNull();
     expect(catalog.items).toEqual([
-      { id: "DA_Edge", name: "无尽之刃", image: "https://game.gtimg.cn/images/lol/act/img/tft/equip/da_edge.png" },
+      { id: "DA_Edge", name: "无尽之刃", image: "/art/equip/da_edge.png" },
     ]);
   });
 });
