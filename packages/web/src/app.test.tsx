@@ -46,7 +46,7 @@ function state(label = "2-1", units: Piece[] = [equipped], bench: BenchUnit[] = 
     type: "state",
     view: {
       round: { label, index: 1, phase: "planning", phaseAt: 0 },
-      health: 95, standing: 3, gold: null, level: null, xp: null, shop: null, lockedLineup: null, pickedLineup: null, augments: [], items: null, seen: null,
+      health: 95, standing: 3, gold: null, level: null, xp: null, shop: null, lockedLineup: null, pickedLineup: null, augments: [], items: null, ended: false, seen: null,
       board: { units, current: true, round: 1, source: "file" }, bench,
     },
     advice: { ...NO_ADVICE, plan: plan(), matches },
@@ -104,6 +104,12 @@ test("says it is connecting instead of showing stale vitals", () => {
   setup({ connected: false });
   expect(screen.getByText("正在连接…")).toBeTruthy();
   expect(screen.queryByText("95 血")).toBeNull();
+});
+
+test("says where the game ended, and nothing more of it", () => {
+  setup({ state: { ...state(), view: { ...state().view, round: null, board: null, ended: true, standing: 3 }, advice: NO_ADVICE } });
+  expect(screen.getByRole("heading", { name: "本局结束 · 第 3 名" })).toBeTruthy();
+  expect(screen.getByText("下一局开始后会自动读取。")).toBeTruthy();
 });
 
 test("waits for a game without asking anything of the player", () => {
@@ -311,9 +317,9 @@ function shopState(): State {
     advice: {
       ...now.advice,
       shop: [
-        { unitId: ahri.id, buy: true, word: "升星", owned: 2, missing: 1, star: 2, interest: 1,
+        { unitId: ahri.id, buy: true, strong: true, word: "升星", owned: 2, missing: 1, star: 2, interest: 1,
           odds: { perRefresh: 0.123, expectedGold: 23.6, withGold: 0.5 } },
-        { unitId: garen.id, buy: false, word: "不需要", owned: 1, missing: 2, star: 2, interest: 0, odds: null },
+        { unitId: garen.id, buy: false, strong: false, word: "不需要", owned: 1, missing: 2, star: 2, interest: 0, odds: null },
         null, null,
       ],
       needs: [{ unitId: ahri.id, star: 1, missing: 1, odds: { perRefresh: 0.005, expectedGold: 80, withGold: null }, unlock: null },
@@ -418,16 +424,17 @@ test("says what to buy from the shop, with the numbers on a tap", () => {
   const shop = within(screen.getByRole("region", { name: "商店" }));
   expect(shop.getByText("经验 12/60")).toBeTruthy();
   expect(shop.getByRole("button", { name: "盖伦，不买，不需要" })).toBeTruthy();
+  expect(shop.getByRole("button", { name: "阿狸，必买，升星" }).textContent).toContain("必买 升星");
   expect(shop.getByText("空")).toBeTruthy();
 
-  click("阿狸，买，升星");
+  click("阿狸，必买，升星");
   expect(shop.getByText(/有 2 张，再 1 张到 2★/)).toBeTruthy();
   expect(shop.getByText("每次刷新 12% 出现，凑 1 张平均花 24 金，现有金币有 50% 把握")).toBeTruthy();
   expect(shop.getByText("现在买，这回合少 1 金利息")).toBeTruthy();
-  click("阿狸，买，升星");
+  click("阿狸，必买，升星");
   expect(shop.queryByText(/再 1 张/)).toBeNull();
 
-  click("阿狸，买，升星");
+  click("阿狸，必买，升星");
   const sold = shopState();
   update({ state: { ...sold, view: { ...sold.view, shop: [{ kind: "empty" }, ...sold.view.shop!.slice(1)] },
     advice: { ...sold.advice, shop: [null, ...sold.advice.shop!.slice(1)] } } });
@@ -449,12 +456,16 @@ test("locks a lineup and lists what it still needs", () => {
 });
 
 test("turns screen recognition on and off, and says what it is doing", () => {
-  const reading: ScreenStatusView = { enabled: true, state: "reading", error: null, editable: true };
+  const reading: ScreenStatusView = { enabled: true, state: "reading", error: null, snapshots: true, editable: true };
   const { send, update } = setup({ screen: reading });
   click("设置");
   expect(screen.getByText("正在识别")).toBeTruthy();
   fireEvent.click(screen.getByLabelText("自动读取金币、等级和商店"));
   expect(send).toHaveBeenCalledWith({ type: "setScreen", enabled: false });
+  fireEvent.click(screen.getByLabelText("保存关键截图"));
+  expect(send).toHaveBeenCalledWith({ type: "snapshots", enabled: false });
+  click("打开截图文件夹");
+  expect(send).toHaveBeenLastCalledWith({ type: "snapshots", action: "open" });
   update({ screen: { ...reading, state: "error", error: "BitBlt failed" } });
   expect(screen.getByText("BitBlt failed")).toBeTruthy();
   update({ screen: { ...reading, editable: false } });

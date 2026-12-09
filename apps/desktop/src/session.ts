@@ -103,8 +103,10 @@ export class Session {
       if (!same) this.publish(event);
       return;
     }
-    // Mirrors `reduce`: the first carousel after the end-of-game stats starts a new game.
-    if (this.state.ended && event.type === "phaseEnd" && event.phase === "draft") {
+    // Mirrors `reduce`: the game ends for the player, a new one loads, or (its loading
+    // missed) the first carousel after the end-of-game stats starts it.
+    const over = event.type === "gameEnd" || event.type === "gameStart";
+    if (over || (this.state.ended && event.type === "phaseEnd" && event.phase === "draft")) {
       this.boards = [];
       this.purchases = [];
       this.plan = NO_PLAN;

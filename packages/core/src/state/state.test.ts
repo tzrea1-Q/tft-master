@@ -267,6 +267,21 @@ describe("screen readings", () => {
     expect(view(run([...events, { type: "gameEnd", at: 4000 }, { ...start, at: 5000 }]), 5100)).toMatchObject({ pickedLineup: null, augments: [] });
   });
 
+  it("keeps nothing of a game that is over but where it ended, and starts over with a new log", () => {
+    const act = (at: number, action: ManualAction): StateEvent => ({ type: "manual", at, action });
+    const played = [start, reading(2000, "1-2"), act(2100, { kind: "lockLineup", lineupId: "7" }), act(2200, { kind: "takeAugment", augmentId: "DA_A" }),
+      { type: "fileBoard", at: 2300, health: 40, standing: 4, board: [{ unitId: "DA_Kaisa19", star: 2, items: [] }] } satisfies StateEvent];
+    const over = run([...played, { type: "gameEnd", at: 3000 }]);
+    expect(view(over, 3100)).toMatchObject({
+      ended: true, round: null, board: null, bench: [], gold: null, shop: null, lockedLineup: null, augments: [], items: null, health: 40, standing: 4,
+    });
+    // The final write has the placement; the screen and the user change nothing any more.
+    const later = run([...played, { type: "gameEnd", at: 3000 }, { type: "fileBoard", at: 3200, health: 0, standing: 5, board: [] },
+      reading(3300, null), act(3400, { kind: "lockLineup", lineupId: "8" })]);
+    expect(view(later, 3500)).toMatchObject({ ended: true, board: null, standing: 5, gold: null, lockedLineup: null });
+    expect(view(run([...played, { type: "gameStart", at: 4000 }]), 4100)).toMatchObject({ ended: false, round: null, board: null, standing: null, augments: [] });
+  });
+
   it("keeps the items last seen on the item bench until it is seen again, for the game", () => {
     const bench = (at: number, items: string[] | null): StateEvent => ({ type: "screen", at, stage: "1-2", gold: 34, level: 6, items });
     expect(view(run([start]), 1500).items).toBeNull();

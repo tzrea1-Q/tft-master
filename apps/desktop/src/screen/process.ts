@@ -86,7 +86,29 @@ async function selfTest(): Promise<void> {
   }
 }
 
+/** The whole client area, if the game is in front; the same look at the screen as the HUD's, only larger. */
+function capture(tag: string): void {
+  const at = Date.now();
+  let pixels: Pixels | null = null;
+  try {
+    screen ??= openScreen();
+    const client = screen.gameInFront();
+    if (client) {
+      const shot = screen.grab(client);
+      const still = screen.gameInFront();
+      if (still && still.left === client.left && still.top === client.top) pixels = shot;
+    }
+  } catch (error) {
+    send({ type: "error", message: error instanceof Error ? error.message : String(error) });
+  }
+  send({ type: "captured", tag, at, pixels });
+}
+
 process.parentPort.on("message", ({ data }: { data: ToScreen }) => {
+  if (data.type === "capture") {
+    capture(data.tag);
+    return;
+  }
   if (data.type === "selfTest") {
     void selfTest();
     return;

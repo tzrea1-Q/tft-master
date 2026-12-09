@@ -49,6 +49,8 @@ export type SlotFact =
   | "fielded"
   /** In the lineup the plan is for. */
   | "target"
+  /** The plan's lineup is settled on, or locked. */
+  | "settled"
   /** In a board of a candidate lineup for this point in the game. */
   | "candidate"
   /** In the early boards of several lineups. */
@@ -63,6 +65,8 @@ export interface SlotRule {
   /** First and last stage the rule is for. */
   stages?: readonly [number, number];
   buy: boolean;
+  /** A must: what the lineup needs, not just something that may come in handy (S22). */
+  strong?: boolean;
   /** Not worth losing interest over, unless it is time to spend. */
   saveInterest?: boolean;
   /** The reason, in a word. */
@@ -79,8 +83,8 @@ export interface Strategy {
     costsInterest: string;
     keepsGold: string;
   };
-  /** Lineups whose early board a unit must be in to be a staple. */
-  stapleIn: number;
+  /** Share of the lineups whose early board a unit must be in to be a staple. */
+  stapleShare: number;
   /** At this health or less, survive first. */
   lowHealth: number;
   /** Player level to have by a round, in order, while no lineup is settled on. */

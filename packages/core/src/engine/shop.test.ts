@@ -4,6 +4,7 @@ import { economyAdvice } from "./economy.ts";
 import { lineupNeeds } from "./needs.ts";
 import { unitOdds } from "./odds.ts";
 import type { EngineLineup } from "./lineups.ts";
+import type { EngineSeason } from "./season.ts";
 import { shopAdvice, tempoOf, type Position } from "./shop.ts";
 import { testDb as db } from "./test-db.ts";
 import { testSeason as season } from "./test-season.ts";
@@ -62,6 +63,30 @@ describe("shop advice", () => {
     expect(verdicts(sells("DA_Ace19"), { plan, gold: 86, floor: 85 }, [lineup])).toEqual(["✗要解锁"]);
     expect(verdicts(sells("DA_Ace19"), { plan, gold: 89, floor: 85 }, [lineup])).toEqual(["✓目标"]);
     expect(verdicts(sells("DA_Ace19"), { plan, gold: 60, floor: 85 }, [lineup])).toEqual(["✓目标"]); // Not there yet anyway.
+  });
+
+  it("tells a must from what may come in handy", () => {
+    const strong = (shop: ShopSlot[], p: Partial<Position>, lineups: EngineLineup[] = []) =>
+      shopAdvice(shop, position(p), db, lineups, season).map((s) => s && `${s.strong ? "必买" : s.buy ? "可买" : "不买"}${s.word}`);
+    expect(strong(sells("DA_Dax19", "DA_Dax19"), { board: [piece("DA_Dax19")], gold: 55 })).toEqual(["必买升星", "必买升星"]);
+    expect(strong(sells("DA_Ace19"), { plan, gold: 11 }, [lineup])).toEqual(["必买目标"]);
+    expect(strong(sells("DA_Ace19"), { plan: { ...plan, settled: false }, gold: 11 }, [lineup])).toEqual(["可买目标"]);
+    expect(strong(sells("DA_Eve19"), { gold: 55, level: 3 })).toEqual(["可买补人口"]);
+    expect(strong(sells("DA_Eve19"), { gold: 1, level: 3 })).toEqual(["不买钱不够"]);
+  });
+
+  it("buys early for the few lineups starting the way the player has, and staples only of many lineups", () => {
+    const only = (...rules: EngineSeason["strategy"]["shop"]["rules"]): EngineSeason =>
+      ({ ...season, strategy: { ...season.strategy, stapleShare: 0.5, shop: { ...season.strategy.shop, rules } } });
+    const starting = (id: string, early: string[]): EngineLineup => ({ id, name: id, units: [], boards: { early, middle: [] } });
+    const lineups = [starting("1", ["DA_Dax19", "DA_Ace19"]), starting("2", ["DA_Dax19", "DA_Bolt19"]), starting("3", ["DA_Dax19", "DA_Cora19", "DA_Eve19"])];
+    const say = (s: EngineSeason, p: Partial<Position>, ...ids: string[]) =>
+      shopAdvice(sells(...ids), position({ label: "1-3", gold: 55, ...p }), db, lineups, s).map((v) => v && `${v.buy ? "✓" : "✗"}${v.word}`);
+    // The third lineup starts with Dax too, but less of it.
+    expect(say(only({ all: ["candidate"], buy: true, word: "过渡" }), { board: [piece("DA_Dax19")] }, "DA_Ace19", "DA_Bolt19", "DA_Cora19"))
+      .toEqual(["✓过渡", "✓过渡", "✗不需要"]);
+    // Dax starts all three, Ace one of them: half of them it takes.
+    expect(say(only({ all: ["staple"], buy: true, word: "开局强" }), {}, "DA_Dax19", "DA_Ace19")).toEqual(["✓开局强", "✗不需要"]);
   });
 
   it("applies a rule only in its stages", () => {

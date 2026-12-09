@@ -98,6 +98,18 @@ describe("Recorder", () => {
     expect(store.game(first!)).toMatchObject({ endedAt: 3, placement: 3 });
   });
 
+  it("starts a new game when the client opens a new log, though the last one's end was missed", () => {
+    const session = new Session({ now: () => 0 });
+    const store = new GameRecordStore(":memory:");
+    const recorder = new Recorder({ session, store, source: "live" });
+    session.apply({ type: "phaseEnd", at: 1, phase: "draft" });
+    const first = recorder.currentGameId;
+    session.apply({ type: "gameStart", at: 2 });
+    session.apply({ type: "phaseEnd", at: 3, phase: "draft" });
+    expect(recorder.currentGameId).not.toBe(first);
+    expect(store.games()).toHaveLength(2);
+  });
+
   it("keeps the placement when a write after the end has no standing", () => {
     const session = new Session({ now: () => 0 });
     const store = new GameRecordStore(":memory:");

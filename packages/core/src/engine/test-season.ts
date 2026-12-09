@@ -10,14 +10,15 @@ export const testSeason: EngineSeason = {
     shop: {
       rules: [
         { all: ["enough"], buy: false, word: "已够" },
-        { all: ["completesStar", "fielded"], buy: true, word: "升星" },
+        { all: ["completesStar", "fielded"], buy: true, strong: true, word: "升星" },
+        { all: ["target", "settled"], buy: true, strong: true, word: "目标" },
         { all: ["target"], buy: true, word: "目标" },
         { all: ["activatesTrait"], stages: [1, 2], buy: true, word: "开羁绊" },
         { all: ["shortOfUnits"], buy: true, saveInterest: true, word: "补人口" },
       ],
       otherwise: "不需要", tooExpensive: "钱不够", costsInterest: "保利息", keepsGold: "要解锁",
     },
-    stapleIn: 1, lowHealth: 30,
+    stapleShare: 0.01, lowHealth: 30,
     levels: [{ round: "2-1", level: 4 }, { round: "4-1", level: 7 }],
     tempos: {
       reroll5: { name: "", rollAt: 5, slow: true, levels: [{ round: "2-1", level: 5 }] },

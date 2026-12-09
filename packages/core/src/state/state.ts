@@ -47,6 +47,8 @@ export type StateEvent =
   /** `phase` just ended; the state works out which one comes next. */
   | { type: "phaseEnd"; at: number; phase: Phase }
   | { type: "gameEnd"; at: number }
+  /** A new game is loading: what was known of the last one is gone (S22). */
+  | { type: "gameStart"; at: number }
   | { type: "fileBoard"; at: number; health: number; standing: number; board: Piece[] }
   | { type: "purchase"; at: number; unitId: string }
   | { type: "starUp"; at: number; unitId: string; star: number }
@@ -139,6 +141,8 @@ export interface Seen {
 }
 
 export interface StateView {
+  /** The game is over for the player; the next has not begun. Only health and placement are left. */
+  ended: boolean;
   health: number | null;
   standing: number | null;
   round: { index: number; label: string | null; phase: Phase; phaseAt: number } | null;
@@ -407,11 +411,16 @@ export function reduce(state: GameState, event: StateEvent): GameState {
 function apply(state: GameState, event: StateEvent): GameState {
   switch (event.type) {
     case "gameEnd":
-      return { ...state, ended: true };
+      // Over for the player: nothing of the game is shown any more but where it ended (S22).
+      return state.ended ? state : { ...initialState(), ended: true, health: state.health, standing: state.standing };
+    case "gameStart":
+      return initialState();
     case "phaseEnd":
       if (state.ended && event.phase === "draft") return apply(initialState(), event);
-      return endPhase(state, event.phase, event.at);
+      return state.ended ? state : endPhase(state, event.phase, event.at);
     case "fileBoard": {
+      // The client's final write after the end has the placement, and nothing else to show.
+      if (state.ended) return { ...state, health: event.health, standing: event.standing };
       // The client writes the board as a planning phase ends, so this is what the
       // player took into combat. It also writes when somebody is knocked out.
       const final = state.phase === "combat" && state.fileRound !== state.round;
@@ -422,11 +431,13 @@ function apply(state: GameState, event: StateEvent): GameState {
       return { ...reconcile(next, event.board), board: { units: event.board, source: "file", round } };
     }
     case "purchase":
+      if (state.ended) return state;
       return addBench(takeFromShop(state, event.unitId), event.unitId, 1, "inferred");
     case "starUp":
-      return starUp(state, event.unitId, event.star);
+      return state.ended ? state : starUp(state, event.unitId, event.star);
     case "screen": {
       const { label } = state;
+      if (state.ended) return state;
       // Between rounds the log and the screen are out of step for a moment.
       if (event.stage && label && event.stage !== `${label.stage}-${label.step}`) return state;
       const { gold, level, xp, items } = event;
@@ -439,7 +450,7 @@ function apply(state: GameState, event: StateEvent): GameState {
       };
     }
     case "manual":
-      return manual(state, event.action);
+      return state.ended ? state : manual(state, event.action);
   }
 }
 
@@ -467,6 +478,7 @@ export function view(state: GameState, now: number): StateView {
       phase: state.phase,
       phaseAt: state.phaseAt!,
     },
+    ended: state.ended,
     health: state.health,
     standing: state.standing,
     board,

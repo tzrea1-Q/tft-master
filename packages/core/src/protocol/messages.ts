@@ -212,6 +212,8 @@ export interface ScreenStatus {
    */
   state: "off" | "starting" | "reading" | "noHud" | "away" | "error" | "unsupported";
   error: string | null;
+  /** Key moments are kept as screenshots on this machine, to improve recognition by (S22). */
+  snapshots: boolean;
 }
 
 /** Only the desktop window may turn it on or off. */
@@ -221,6 +223,9 @@ export type ClientMessage =
   | { type: "manual"; action: ManualAction }
   | { type: "ask"; question: string }
   | { type: "setScreen"; enabled: boolean }
+  /** Keep screenshots of key moments, or open the folder they are in. Only from the desktop window. */
+  | { type: "snapshots"; enabled: boolean }
+  | { type: "snapshots"; action: "open" }
   /** Open the folder of the user's guides, or read it again. Only from the desktop window. */
   | { type: "guides"; action: "open" | "reload" }
   | {
@@ -315,6 +320,9 @@ export function parseClientMessage(text: string): ClientMessage | null {
       return typeof m.enabled === "boolean" ? { type: "setScreen", enabled: m.enabled } : null;
     case "guides":
       return m.action === "open" || m.action === "reload" ? { type: "guides", action: m.action } : null;
+    case "snapshots":
+      return typeof m.enabled === "boolean" ? { type: "snapshots", enabled: m.enabled }
+        : m.action === "open" ? { type: "snapshots", action: "open" } : null;
     case "setLlm": {
       const text = (v: unknown, max: number) => typeof v === "string" && v.trim().length > 0 && v.length <= max;
       if (!text(m.baseUrl, 300) || !text(m.model, 100) || typeof m.thinking !== "boolean" || typeof m.autoAsk !== "boolean") {

@@ -35,7 +35,7 @@ describe("S19 season config", () => {
 
   it("has shop rules made of facts the engine knows, worded to fit a slot", () => {
     const facts: Record<SlotFact, true> = {
-      enough: true, completesStar: true, pair: true, fielded: true, target: true, candidate: true,
+      enough: true, completesStar: true, pair: true, fielded: true, target: true, settled: true, candidate: true,
       staple: true, activatesTrait: true, shortOfUnits: true,
     };
     for (const r of config.strategy.shop.rules) {

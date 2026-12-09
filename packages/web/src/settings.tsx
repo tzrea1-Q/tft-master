@@ -52,7 +52,11 @@ export function SettingsPage({ settings, screen, connected, secondScreenUrls, ve
       <label class="check"><input type="checkbox" checked={screen.enabled} disabled={!connected}
         onChange={(event) => send({ type: "setScreen", enabled: event.currentTarget.checked })} /> 自动读取金币、等级和商店</label>
       {screen.error && <p class="error">{screen.error}</p>}
-      <p class="muted">只在游戏窗口位于前台时看屏幕上的回合数和底栏，读完即丢，不保存截图。</p>
+      <p class="muted">只在游戏窗口位于前台时看屏幕上的回合数、底栏和装备栏，读完即丢。</p>
+      <label class="check"><input type="checkbox" checked={screen.snapshots} disabled={!connected || !screen.enabled}
+        onChange={(event) => send({ type: "snapshots", enabled: event.currentTarget.checked })} /> 保存关键截图</label>
+      <p class="muted">备战开始时和选海克斯的回合截整个游戏画面，用来改进识别。截图里有其他玩家的名字，只存在本机，保留最近 10 局。</p>
+      <div class="actions"><button disabled={!connected} onClick={() => send({ type: "snapshots", action: "open" })}>打开截图文件夹</button></div>
     </section>}
     <section class="block">
       {secondScreenUrls.length > 0 && <>

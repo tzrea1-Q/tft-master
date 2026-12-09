@@ -8,6 +8,7 @@ export type GameFileEvent =
   | { kind: "purchase"; at: number; unitId: string }
   | { kind: "starUp"; at: number; unitId: string; star: number }
   | { kind: "gameEnd"; at: number }
+  | { kind: "gameStart"; at: number }
   | {
       kind: "board";
       at: number;
@@ -24,6 +25,8 @@ export function fromGameFiles(event: GameFileEvent): StateEvent[] {
       return [{ type: "starUp", at: event.at, unitId: event.unitId, star: event.star }];
     case "gameEnd":
       return [{ type: "gameEnd", at: event.at }];
+    case "gameStart":
+      return [{ type: "gameStart", at: event.at }];
     case "board": {
       const { health, standing, board } = event.snapshot;
       return [

@@ -93,8 +93,10 @@ function Answer({ coach, units, round, todo, planning, onRetry, onRoute }: {
   </>;
 }
 
-export function CoachPanel({ coach, settings, units, round, todo = [], planning = true, onSettings, onRetry, onRoute }: {
+export function CoachPanel({ coach, settings, units, round, over = null, todo = [], planning = true, onSettings, onRetry, onRoute }: {
   coach: CoachView | null;
+  /** The game is over for the player: where they placed, if known. */
+  over?: { standing: number | null } | null;
   settings: LlmSettingsView | null;
   units: readonly CatalogUnit[];
   /** Label of the current round; null before a game. */
@@ -117,6 +119,8 @@ export function CoachPanel({ coach, settings, units, round, todo = [], planning 
           <p class="muted">填好 API Key，教练才能给建议。</p>
           {settings.editable && <button class="primary" onClick={onSettings}>去设置</button>}
         </>
+      : over ? <><h1>本局结束{over.standing ? ` · 第 ${over.standing} 名` : ""}</h1>
+          <p class="muted">下一局开始后会自动读取。</p></>
       : coach ? <Answer coach={coach} units={units} round={round} todo={todo} planning={planning} onRetry={onRetry} onRoute={onRoute} />
       : round && todo.length ? <EngineHeadline todo={todo} />
       : round

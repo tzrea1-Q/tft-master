@@ -107,6 +107,15 @@ export class Coach {
   }
 
   private onEvent(event: StateEvent): void {
+    if (event.type === "gameEnd" || event.type === "gameStart") {
+      // Nothing said about a game is any use once it is over (S22).
+      this.stop();
+      this.ahead = null;
+      this.current = null;
+      this.askedRound = -1;
+      this.opts.session.setCoach(null);
+      return;
+    }
     if (event.type !== "phaseEnd" && event.type !== "fileBoard") return;
     // The log may be catching up on several rounds at once: only the last one matters.
     clearTimeout(this.autoAskTimer);

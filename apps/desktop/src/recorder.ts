@@ -93,7 +93,7 @@ export class Recorder {
     const { store } = this.opts;
     // What is on the screen neither starts a game nor belongs to one that is over.
     if (event.type === "screen" && (this.gameId === null || this.ended)) return;
-    const newGame = event.type === "phaseEnd" && event.phase === "draft" && this.ended;
+    const newGame = event.type === "gameStart" || (event.type === "phaseEnd" && event.phase === "draft" && this.ended);
     if (this.gameId === null || newGame) {
       this.gameId = store.startGame({
         source: this.opts.source,

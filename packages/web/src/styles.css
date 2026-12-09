@@ -195,7 +195,8 @@ nav button:focus-visible { outline-offset: -3px; }
 .shop { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
 .shop button { display: grid; justify-items: center; align-content: start; gap: 3px; width: 100%; height: 100%; padding: 6px 2px; background: none; border: 1px solid transparent; }
 .shop button:disabled { opacity: 1; }
-.shop .buy { background: #1c3a33; border-color: var(--accent); }
+.shop .buy { border-color: var(--accent); }
+.shop .buy.must { background: #1c3a33; box-shadow: inset 0 0 0 1px var(--accent); }
 .shop .skip .portrait, .shop .skip .label { opacity: .5; }
 .shop button[aria-expanded="true"] { border-color: var(--mute); }
 .shop .vacant { display: grid; place-items: center; color: var(--mute); font-size: 12px; }

@@ -16,7 +16,13 @@ export const EOG_FILE = "TFTEoGStats.json";
 
 /** A board snapshot from TFTEoGStats.json; `raw` is the full text (all 8 players). */
 export type LiveBoardEvent = { kind: "board"; at: number; snapshot: OwnSnapshot; raw: string };
-export type LiveEvent = LogEvent | LiveBoardEvent;
+/** The client opened a new log: it does so for each game, so a new game is loading (S22). */
+export interface LiveGameStartEvent {
+  kind: "gameStart";
+  at: number;
+}
+
+export type LiveEvent = LogEvent | LiveBoardEvent | LiveGameStartEvent;
 
 export interface LiveSourceOptions {
   /** The client's log directory. */
@@ -104,6 +110,12 @@ export class LiveGameFiles {
     }
     // A new client session writes a new log: start over.
     if (identity !== this.logIdentity || size < this.logOffset) {
+      // One log a game: a log that replaces another is the next game's, even if the last one's end was missed.
+      if (this.started && this.logIdentity !== undefined) {
+        this.gameStart = null;
+        this.gameEnded = false;
+        this.opts.onEvent({ kind: "gameStart", at: this.now() });
+      }
       this.logIdentity = identity;
       this.logOffset = 0;
       this.partial = Buffer.alloc(0);
