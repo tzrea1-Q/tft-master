@@ -1,8 +1,8 @@
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { gradeLineups, loadCompStats, loadLibrary, parseCompStats, parseGuide, type GameDatabase, type Lineup } from "./index.ts";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { loadLibrary, parseGuide, type GameDatabase } from "./index.ts";
 
 const unit = (n: number, cost: number) => ({ id: `DA_U${n}`, chessId: String(n), name: `弈子${n}`, cost, inShop: true });
 const db = {
@@ -29,6 +29,26 @@ describe("parseGuide", () => {
     expect(parseGuide({ ...guide, units: [{ unit: "弈子2", star: 3, carry: true }] }, db).tempo).toBe("reroll6");
   });
 
+  it("takes everything else a guide may say", () => {
+    expect(parseGuide({
+      ...guide, quality: "A", difficulty: "困难", stats: "前四 60%",
+      boards: { early: ["弈子1", { unit: "弈子2", at: [1, 2] }] },
+      codes: { late: "02abTFTSet19", early: "" },
+      gear: [{ unit: "弈子3", sets: [["大棒", "大棒"]], radiants: ["大棒"] }],
+      levels: [{ round: "4-1", level: 8 }, { round: "3-5", level: 7 }], rollAt: 8,
+    }, db)).toMatchObject({
+      grade: "A", difficulty: "困难", stats: "前四 60%",
+      boards: { early: ["DA_U1", "DA_U2"] }, start: [{ unitId: "DA_U1" }, { unitId: "DA_U2", at: { row: 1, col: 2 } }],
+      codes: { late: "02abTFTSet19" },
+      gear: [{ unitId: "DA_U3", sets: [["DA_Rod", "DA_Rod"]], artifacts: [], radiants: ["DA_Rod"], emblems: [] }],
+      pace: { levels: [{ round: "3-5", level: 7 }, { round: "4-1", level: 8 }], rollAt: 8 },
+    });
+    const bare = parseGuide({ ...guide, quality: "SS" }, db);
+    expect(bare).toMatchObject({ quality: "SS", codes: {}, gear: [], start: [] });
+    expect(bare).not.toHaveProperty("grade");
+    expect(bare).not.toHaveProperty("pace");
+  });
+
   it.each([
     [{ units: [{ unit: "谁" }] }, "没有这个弈子：谁"],
     [{ units: [{ unit: "弈子1", items: ["大棒", "大棒", "大棒", "大棒"] }] }, "超过 3 件"],
@@ -37,6 +57,9 @@ describe("parseGuide", () => {
     [{ units: [] }, "1–14"],
     [{ id: "abc" }, "数字"],
     [{ tempo: "fast7" }, "节奏"],
+    [{ levels: [{ round: "4-9", level: 8 }] }, "levels"],
+    [{ rollAt: "八" }, "rollAt"],
+    [{ gear: [{ unit: "谁" }] }, "没有这个弈子：谁"],
   ])("refuses %j", (change, message) => {
     expect(() => parseGuide({ ...guide, ...change }, db)).toThrow(message);
   });
@@ -47,74 +70,26 @@ const official = (id: string, ids: string[]) => ({
 });
 
 describe("loadLibrary", () => {
-  it("adds the user's guides, in place of official lineups that are the same", async () => {
+  const lineupsRaw = JSON.stringify({ lineup_list: [official("1", ["DA_U3", "DA_U4"]), official("3", ["DA_U1"])] });
+
+  it("is the user's guides alone, if there are any", async () => {
     await writeFile(join(dir, "a.json"), "\uFEFF" + JSON.stringify({ guides: [guide, guide, { name: "坏的" }] }));
     await writeFile(join(dir, "b.json"), "not json");
     await writeFile(join(dir, "c.txt"), "ignored");
-    const lineupsRaw = JSON.stringify({ lineup_list: [official("1", ["DA_U3", "DA_U4"]), official("2", ["DA_U4", "DA_U3"]), official("3", ["DA_U1"])] });
-    const library = await loadLibrary({ db, lineupsRaw, cacheDir: null, guidesDir: dir });
-    // The second has another carry.
-    expect(library.lineups.map((l) => l.id)).toEqual(["9001", "2", "3"]);
-    expect(library).toMatchObject({ own: 1, strengthDate: null });
+    const library = await loadLibrary({ db, lineupsRaw, guidesDir: dir });
+    expect(library.lineups.map((l) => l.id)).toEqual(["9001"]);
+    expect(library.own).toBe(true);
     expect(library.problems).toEqual(["a.json 我的阵容：id 重复", "a.json 坏的：id 要是数字", "b.json：不是 JSON"]);
   });
 
+  it("is the official lineups for who has none", async () => {
+    await writeFile(join(dir, "b.json"), "not json");
+    const library = await loadLibrary({ db, lineupsRaw, guidesDir: dir });
+    expect(library.lineups.map((l) => l.id)).toEqual(["1", "3"]);
+    expect(library).toMatchObject({ own: false, problems: ["b.json：不是 JSON"] });
+  });
+
   it("does without guides or lineups", async () => {
-    expect(await loadLibrary({ db, lineupsRaw: undefined, cacheDir: null, guidesDir: join(dir, "none") })).toMatchObject({ lineups: [], problems: [] });
-  });
-});
-
-const comp = (carry: number, rank: string, games: number, lineup: number[] = [3, 4]) =>
-  ({ lineup: lineup.map(String), main_c_chess: String(carry), avg_rank: rank, use_num: String(games), top_1_rate: "0.2", top_4_rate: "0.8" });
-const stats = (...list: unknown[]) => ({ data: { dtstatdate: "20990102", main_traits_data: [{ info: { list } }] } });
-
-describe("statistics", () => {
-  it("maps units and drops rows that make no sense", () => {
-    const rows = Array.from({ length: 19 }, () => comp(3, "2.5", 100));
-    const parsed = parseCompStats(stats(...rows, comp(3, "10.6", 100)), db);
-    expect(parsed.date).toBe("2099-01-02");
-    expect(parsed.comps).toHaveLength(19);
-    expect(parsed.comps[0]).toEqual({ unitIds: ["DA_U3", "DA_U4"], carryId: "DA_U3", avgRank: 2.5, games: 100 });
-  });
-
-  it("refuses last season's", () => {
-    expect(() => parseCompStats(stats(comp(99, "2.5", 100, [98, 99])), db)).toThrow();
-  });
-
-  it("asks once a day at most, and keeps the last when that fails", async () => {
-    const fetch = vi.fn(() => Promise.resolve(Response.json(stats(comp(3, "2.5", 100)))));
-    const load = (now: number) => loadCompStats({ cacheDir: dir, db, fetch, now });
-    expect((await load(1e12))?.date).toBe("2099-01-02");
-    expect((await load(1e12 + 3600_000))?.date).toBe("2099-01-02");
-    expect(fetch).toHaveBeenCalledOnce();
-    fetch.mockRejectedValue(new Error("offline"));
-    expect((await load(1e12 + 24 * 3600_000))?.date).toBe("2099-01-02");
-    expect(fetch).toHaveBeenCalledTimes(2);
-  });
-
-  it("has none when there never were any", async () => {
-    expect(await loadCompStats({ cacheDir: dir, db, fetch: () => Promise.reject(new Error("offline")) })).toBeNull();
-  });
-
-  it("keeps a month of days", async () => {
-    const days = join(dir, "2099.S99", "strength");
-    await mkdir(days, { recursive: true });
-    for (let d = 1; d <= 40; d++) await writeFile(join(days, `2098-01-${String(d).padStart(2, "0")}.json`), "{}");
-    await loadCompStats({ cacheDir: dir, db, fetch: () => Promise.resolve(Response.json(stats(comp(3, "2.5", 100)))) });
-    expect((await readdir(days)).filter((f) => f.endsWith(".json"))).toHaveLength(31);
-  });
-
-  it("grades lineups against those of their tempo", () => {
-    const lineup = (id: string, ids: string[], tempo: Lineup["tempo"] = "fast8") =>
-      ({ ...parseGuide({ ...guide, id }, db), tempo, units: ids.map((unitId, i) => ({ unitId, star: 2, items: [], carry: i === 0 })) });
-    const rows = (carryId: string, unitIds: string[], avgRank: number, games = 50_000) => ({ carryId, unitIds, avgRank, games });
-    const graded = gradeLineups(
-      [lineup("1", ["DA_U3"]), lineup("2", ["DA_U4"]), lineup("3", ["DA_U5"]), lineup("4", ["DA_U2"]), lineup("5", ["DA_U1"], "reroll5")],
-      { date: "2099-01-02", comps: [
-        rows("DA_U3", ["DA_U3"], 3.2), rows("DA_U4", ["DA_U4"], 2.4), rows("DA_U5", ["DA_U5"], 2.8),
-        rows("DA_U2", ["DA_U2"], 1, 500), rows("DA_U1", ["DA_U1"], 1.5), rows("DA_U3", ["DA_U1", "DA_U2"], 8),
-      ] });
-    expect(graded.map((l) => l.strength?.grade ?? null)).toEqual(["weak", "strong", "even", null, "even"]);
-    expect(graded[0]!.strength).toEqual({ grade: "weak", avgRank: 3.2, games: 50_000, date: "2099-01-02" });
+    expect(await loadLibrary({ db, lineupsRaw: undefined, guidesDir: join(dir, "none") })).toMatchObject({ lineups: [], problems: [] });
   });
 });

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/preact";
 import { afterEach, expect, test, vi } from "vitest";
-import { AUTO_QUESTION, NO_ADVICE, type BenchUnit, type ClientMessage, type CoachView, type LlmSettingsView, type Piece, type PlanView, type ScreenStatusView,
+import { AUTO_QUESTION, NO_ADVICE, type BenchUnit, type ClientMessage, type CoachView, type GuideView, type LlmSettingsView, type Piece, type PlanView, type ScreenStatusView,
   type ServerMessage, type Todo } from "@tft-master/core";
 import { App } from "./app.tsx";
 
@@ -11,8 +11,19 @@ const ahri = { id: "DA_Ahri19", name: "阿狸", initials: "al", pinyin: "ali", e
 const garen = { id: "DA_Garen19", name: "盖伦", initials: "gl", pinyin: "gailun", en: "garen", cost: 2, traits: ["斗士"], image: null };
 const sword = { id: "DA_Sword", name: "长剑", image: "https://example.test/sword.png" };
 const hello: Extract<ServerMessage, { type: "hello" }> = {
-  type: "hello", catalog: { version: "16.23", units: [ahri, garen], items: [sword], augments: { DA_Rhyme: { name: "狂斧", tier: 3 }, DA_Loan: { name: "贷款", tier: 2 } }, positioning: { 1: "左右互换" }, library: null }, secondScreenUrls: [],
+  type: "hello", catalog: { version: "16.23", units: [ahri, garen], items: [sword], augments: { DA_Rhyme: { name: "狂斧", tier: 3 }, DA_Loan: { name: "贷款", tier: 2 } }, guides: [], library: null }, secondScreenUrls: [],
 };
+const guide: GuideView = {
+  id: "1", name: "【狐狸阵】4法师", grade: "S", tempo: "速升 8 级", difficulty: "困难", stats: "前四 60%", updatedAt: "2099-01-01",
+  late: [{ unitId: ahri.id, star: 2, items: [sword.id], carry: true, at: { row: 4, col: 7 } }],
+  early: [{ unitId: garen.id, star: 1, items: [], carry: false, at: { row: 1, col: 2 } }],
+  codes: { late: "latecode", early: "earlycode" },
+  augments: { recommended: ["DA_Rhyme"], alternatives: ["DA_Loan"] }, needsAugment: [],
+  gear: [{ unitId: ahri.id, sets: [[sword.id]], artifacts: [], radiants: [], emblems: [sword.id] }],
+  notes: [{ title: "核心", stages: null, text: "靠阿狸" }, { title: "前期", stages: [1, 2], text: "拼连胜" }, { title: "中期", stages: [3, 4], text: "大搜" },
+    { title: "站位", stages: null, text: "左右互换" }],
+};
+const withGuides = { ...hello, catalog: { ...hello.catalog, guides: [guide, { ...guide, id: "2", name: "别的阵容", grade: "C" as const }] } };
 const equipped = { unitId: garen.id, star: 1, items: [sword.id] };
 const fox = { unitId: ahri.id, star: 1, items: [] };
 const lineup = { lineupId: "1", name: "【狐狸阵】4法师", ratio: 0.5, have: [garen.id], missing: [ahri.id] };
@@ -359,9 +370,9 @@ test("lets a player who has the augment lock a lineup that needs it", () => {
 });
 
 test("says how big the library is and what is wrong with the user's own guides", () => {
-  setup({ hello: { ...hello, catalog: { ...hello.catalog, library: { lineups: 30, own: 2, problems: ["a.json：不是 JSON"], strengthDate: "2099-01-02" } } } });
+  setup({ hello: { ...hello, catalog: { ...hello.catalog, library: { lineups: 30, own: true, problems: ["a.json：不是 JSON"] } } } });
   click("设置");
-  expect(screen.getByText("攻略 30 套，其中 2 套是你自己的；强度统计到 2099-01-02")).toBeTruthy();
+  expect(screen.getByText("攻略 30 套，来自你的攻略文件夹")).toBeTruthy();
   expect(screen.getByText("a.json：不是 JSON")).toBeTruthy();
 });
 
@@ -491,12 +502,55 @@ test("says what to roll for, when to stop and how likely that is", () => {
 
 test("shows where to stand on the match page when it matters, and always with the lineup", () => {
   const formation = { units: [{ unitId: ahri.id, carry: true, row: 4, col: 7 }], now: false };
-  const { update } = setup({ state: withMoments({ formation }) });
+  const { update } = setup({ hello: withGuides, state: withMoments({ formation }) });
   expect(screen.queryByRole("region", { name: "站位" })).toBeNull();
   update({ state: withMoments({ formation: { ...formation, now: true } }) });
   const map = screen.getByRole("region", { name: "站位" });
   expect(within(map).getByLabelText("阿狸，第 4 排第 7 格")).toBeTruthy();
   expect(map.textContent).toContain("左右互换");
+});
+
+const open = (title: HTMLElement) => {
+  fireEvent.click(title.closest("summary")!);
+  return within(title.closest("details")!);
+};
+
+test("says what the guide has to say about this stage", () => {
+  const { update } = setup({ hello: withGuides, state: state("2-1") });
+  const said = () => screen.getByText("攻略怎么说").closest("details")!.textContent;
+  expect(said()).toContain("拼连胜");
+  update({ state: state("3-2") });
+  expect(said()).toContain("大搜");
+  expect(said()).not.toContain("拼连胜");
+  update({ state: state("6-1") });
+  expect(screen.queryByText("攻略怎么说")).toBeNull();
+});
+
+test("lists the whole library, to read and to lock", () => {
+  const { send } = setup({ hello: withGuides, state: null });
   click("阵容");
-  expect(screen.getByText("站位").closest("details")).toBeTruthy();
+  const all = within(screen.getByRole("region", { name: "全部阵容" }));
+  expect(all.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["S狐狸阵速升 8 级 · 困难", "C别的阵容速升 8 级 · 困难"]);
+  const entry = open(all.getByText("别的阵容"));
+  click("锁定别的阵容");
+  expect(send).toHaveBeenCalledWith({ type: "manual", action: { kind: "lockLineup", lineupId: "2" } });
+  for (const text of ["狂斧", "贷款", "靠阿狸", "拼连胜", "左右互换"]) expect(entry.getByText(text)).toBeTruthy();
+  expect(entry.getByLabelText("阿狸的装备").textContent).toBe("首选转职");
+});
+
+test("shows a guide's boards and copies their codes", async () => {
+  const writeText = vi.fn(() => Promise.resolve());
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  setup({ hello: withGuides, state: null });
+  click("阵容");
+  const entry = open(within(screen.getByRole("region", { name: "全部阵容" })).getByText("狐狸阵"));
+  expect(entry.getByLabelText("阿狸，第 4 排第 7 格")).toBeTruthy();
+  fireEvent.click(entry.getByText("复制阵容码"));
+  expect(writeText).toHaveBeenCalledWith("latecode");
+  expect(await entry.findByText("已复制")).toBeTruthy();
+  fireEvent.click(entry.getByText("前期", { selector: "button" }));
+  expect(entry.getByLabelText("盖伦，第 1 排第 2 格")).toBeTruthy();
+  fireEvent.click(entry.getByText("复制阵容码"));
+  expect(writeText).toHaveBeenLastCalledWith("earlycode");
+  vi.unstubAllGlobals();
 });

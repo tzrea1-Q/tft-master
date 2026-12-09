@@ -15,4 +15,3 @@ export { DataFormatError, normalize, parseLenientJson, parseTencentJs } from "./
 export { extractUnlocks, parseLineupDetail, type UnitName, type UnlockMention } from "./unlocks.ts";
 export { parseLineups, parseLineupsWithReport, type Lineup, type LineupUnit } from "./lineups.ts";
 export { loadLibrary, parseGuide, type Library } from "./library.ts";
-export { gradeLineups, loadCompStats, parseCompStats, type CompStat, type CompStats } from "./strength.ts";

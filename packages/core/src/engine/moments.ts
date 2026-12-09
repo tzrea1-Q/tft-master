@@ -8,7 +8,7 @@ import type { EconomyAdvice } from "./economy.ts";
 import type { EngineLineup } from "./lineups.ts";
 import { unitOdds, type UnitOdds } from "./odds.ts";
 import { orderOf, type EngineSeason } from "./season.ts";
-import { interest, lackingCarries, ownedCopies, type Position } from "./shop.ts";
+import { interest, lackingCarries, ownedCopies, tempoOf, type Position } from "./shop.ts";
 import { unlockCondition } from "./unlocks.ts";
 
 export interface AugmentMoment {
@@ -46,7 +46,7 @@ export interface RollGoal {
 
 export type Moment = AugmentMoment | CarouselMoment | RollMoment;
 
-/** Where a lineup's units stand: rows 1 (the front) to 4, columns 1 to 7. */
+/** Where the units of the plan's lineup stand: rows 1 (the front) to 4, columns 1 to 7. */
 export interface Formation {
   units: { unitId: string; row: number; col: number; carry: boolean }[];
   /** The game has come to where it matters. */
@@ -119,7 +119,7 @@ const FALLBACK_UNTIL = "4-5";
 export function rollMoment(
   phase: Phase, p: Position, gold: number | null, economy: EconomyAdvice | null, target: EngineLineup, fallback: string | null, db: EngineDb, season: EngineSeason,
 ): RollMoment | null {
-  const rule = target.tempo && season.strategy.tempos[target.tempo];
+  const rule = tempoOf(target, season);
   if (phase !== "planning" || !rule || p.level === null || !economy) return null;
   const levelFirst = economy.action === "level" && !rule.slow && p.level + 1 === rule.rollAt
     && economy.price !== undefined && (p.gold ?? 0) - economy.price >= season.economy.interest.perGold;

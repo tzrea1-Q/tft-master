@@ -4,6 +4,7 @@
 import type { ComponentChildren } from "preact";
 import type { Advice, Catalog, CatalogUnit, ManualAction } from "@tft-master/core";
 import { lineupName, oddsText } from "./format.ts";
+import { Augments } from "./guide.tsx";
 import { WithAugment } from "./lineup.tsx";
 import { ItemIcon, unitName } from "./unit.tsx";
 
@@ -17,15 +18,6 @@ interface Names {
 
 function Card({ title, children }: { title: string; children: ComponentChildren }) {
   return <section class="moment" aria-label={title}><h2>{title}</h2>{children}</section>;
-}
-
-const TIERS: Record<number, string> = { 1: "银", 2: "金", 3: "彩" };
-
-function Augments({ ids, catalog }: { ids: readonly string[]; catalog: Catalog | undefined }) {
-  return <ul class="augments">{ids.map((id) => {
-    const augment = catalog?.augments[id];
-    return augment && <li key={id} class={`tier${augment.tier}`} title={TIERS[augment.tier]}>{augment.name}</li>;
-  })}</ul>;
 }
 
 function Augment({ moment, planned, catalog, children }: {

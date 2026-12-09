@@ -32,6 +32,18 @@ describe("rankRoutes", () => {
     expect(rank([piece("DA_Eve19")])[0]).toBe("ocean");
   });
 
+  it("goes by the early board in the third stage too, unless there is one in between", () => {
+    const start: EngineLineup = { ...rock, boards: { early: ["DA_Dax19"], middle: [] } };
+    expect(rank([piece("DA_Dax19"), piece("DA_Eve19")], "3-1", [start, ocean])[0]).toBe("ocean");
+    expect(rank([piece("DA_Dax19")], "3-1", [start, ocean])[0]).toBe("rock");
+    expect(rankRoutes({ label: "4-1", board: [piece("DA_Dax19")], bench: [] }, [start], season)[0]!.score).toBe(0);
+  });
+
+  it("counts any of the sets for the carry", () => {
+    const other: EngineLineup = { ...rock, id: "other", gear: [{ unitId: "DA_Ace19", sets: [["DA_Edge"], ["DA_Cap"]], artifacts: [], radiants: [], emblems: [] }] };
+    expect(rank([piece("DA_Cora19", 1, ["DA_Cap"])], "4-1", [rock, other])[0]).toBe("other");
+  });
+
   it("counts the carry and the items for it", () => {
     const board = [piece("DA_Cora19"), piece("DA_Eve19")];
     expect(rank([...board, piece("DA_Bolt19")], "4-1")[0]).toBe("ocean");
@@ -44,7 +56,7 @@ describe("rankRoutes", () => {
   });
 
   it("prefers the stronger of two that are equally near", () => {
-    const twin: EngineLineup = { ...rock, id: "twin", strength: { grade: "strong" } as EngineLineup["strength"] & object };
+    const twin: EngineLineup = { ...rock, id: "twin", grade: "S" };
     expect(rank([piece("DA_Cora19")], "2-5", [rock, twin])[0]).toBe("twin");
   });
 });

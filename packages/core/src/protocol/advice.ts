@@ -1,6 +1,6 @@
 import {
   augmentMoment, carouselMoment, countTraits, economyAdvice, formationOf, lineupNeeds, matchLineups, nextPlan, nextStep, NO_PLAN, rankRoutes,
-  rollMoment, shopAdvice, sinceSeen, stageOf, unlockedNow, unlockGoals,
+  rollMoment, shopAdvice, sinceSeen, stageOf, tempoOf, unlockedNow, unlockGoals,
   type EngineDb, type EngineLineup, type EngineSeason, type Moment, type PlanState, type Position,
 } from "../engine/index.ts";
 import type { BenchUnit, StateView } from "../state/index.ts";
@@ -90,7 +90,7 @@ export function advise(
     status: plan.status,
     lineupId: target.id,
     name: target.name,
-    tempo: (season && target.tempo && season.strategy.tempos[target.tempo].name) || null,
+    tempo: (season && tempoOf(target, season)?.name) || null,
     // What is more urgent must not be contradicted.
     next: season && !urgent ? nextStep(target, position, db, season) : null,
     changedFrom: plan.change && plan.change.label === place.label ? (library.find((l) => l.id === plan.change!.from)?.name ?? null) : null,

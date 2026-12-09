@@ -1,4 +1,4 @@
-import type { Strength, Tempo } from "@tft-master/core";
+import type { EngineLineup, Gear, Grade, Tempo } from "@tft-master/core";
 import type { GameDatabase } from "./model.ts";
 import { DataFormatError, normalizeUnitId, object, parseLenientJson } from "./tencent.ts";
 
@@ -11,7 +11,7 @@ export interface LineupUnit {
   at?: { row: number; col: number };
 }
 
-/** Free-text guidance of a lineup, keyed by topic. Tencent's text: cached locally, never committed. */
+/** Free-text guidance of a lineup, keyed by topic. Not our text: cached locally, never committed. */
 export interface LineupNotes {
   /** What it wins by. */
   core?: string;
@@ -24,6 +24,8 @@ export interface LineupNotes {
   augments?: string;
   positioning?: string;
   matchups?: string;
+  /** Facts about what it is made of. */
+  tips?: string;
 }
 
 export interface Lineup {
@@ -35,8 +37,11 @@ export interface Lineup {
   units: LineupUnit[];
   /** Units fielded on the way to the final board. */
   boards: { early: string[]; middle: string[] };
+  /** The early board again, for a guide that says where they stand. */
+  start: LineupUnit[];
+  /** The codes the game's own planner takes for the boards. */
+  codes: { early?: string; late?: string };
   unlockUnitIds: string[];
-  levels: { early?: string; middle?: string; final?: string };
   /** Augment ids. */
   augments: { recommended: string[]; alternatives: string[] };
   tempo: Tempo;
@@ -47,7 +52,12 @@ export interface Lineup {
   /** Components to take from the carousel, the most wanted first. */
   components: string[];
   notes: LineupNotes;
-  strength?: Strength | null;
+  pace?: NonNullable<EngineLineup["pace"]>;
+  gear: Gear[];
+  grade?: Grade;
+  /** For the UI. */
+  difficulty?: string;
+  stats?: string;
 }
 
 /** Null if there is no such place on the board. */
@@ -126,11 +136,6 @@ export function parseLineupsWithReport(raw: string, db: GameDatabase): { lineups
         }
       }
 
-      const levels: Lineup["levels"] = {};
-      if (detail.needLevel_early != null) levels.early = String(detail.needLevel_early);
-      if (detail.needLevel_middle != null) levels.middle = String(detail.needLevel_middle);
-      if (detail.needLevel != null) levels.final = String(detail.needLevel);
-
       const notes: LineupNotes = {};
       for (const [key, field] of NOTE_FIELDS) {
         const text = detail[field];
@@ -164,7 +169,9 @@ export function parseLineupsWithReport(raw: string, db: GameDatabase): { lineups
         unlockUnitIds: Array.isArray(detail.hero_task_id_list)
           ? detail.hero_task_id_list.filter((id): id is string => typeof id === "string").map(normalizeUnitId)
           : [],
-        levels,
+        start: [],
+        codes: {},
+        gear: [],
         augments: { recommended: idList(hexbuff.recomm), alternatives: idList(hexbuff.replace) },
         tempo: inferTempo(units, db),
         enter,

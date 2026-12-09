@@ -3,9 +3,9 @@
 // them, not only by how much of the final board is there: early on, none is.
 
 import type { EngineDb } from "./db.ts";
-import type { EngineLineup } from "./lineups.ts";
+import type { EngineLineup, Grade } from "./lineups.ts";
 import { orderOf, stageOf, type EngineSeason } from "./season.ts";
-import { lackingCarries, ownedCopies, type Position } from "./shop.ts";
+import { lackingCarries, ownedCopies, tempoOf, type Position } from "./shop.ts";
 
 export type PlanStatus =
   /** Too early to say. */
@@ -38,7 +38,7 @@ const BOARD_NOW = [0, 0.6, 0.6, 0.4];
 /** What else counts: having the carry, its items, and how the lineup does in general. */
 const CARRY = 0.2;
 const ITEMS = 0.15;
-const STRENGTH = { strong: 0.04, even: 0, weak: -0.04 };
+const STRENGTH: Record<Grade, number> = { S: 0.06, A: 0.04, B: 0, C: -0.04, D: -0.06 };
 /** Going for three stars is for when the copies come, not a direction to take without. */
 const REROLL_FROM = 4;
 /** Copies of a carry that leave no doubt. */
@@ -66,9 +66,12 @@ export function rankRoutes(p: Pick<Position, "label" | "board" | "bench">, lineu
     const carries = l.units.filter((u) => u.carry && (!reroll || u.star === 3));
     const copies = Math.max(0, ...carries.map((u) => owned.get(u.unitId) ?? 0));
     if (reroll && copies < REROLL_FROM) return [];
-    const now = unique((stage <= 2 ? l.boards?.early : l.boards?.middle) ?? []);
+    // Not every guide says what to field in between.
+    const now = unique((stage >= 3 && l.boards?.middle.length ? l.boards.middle : l.boards?.early) ?? []);
     const part = now.length ? (BOARD_NOW[stage] ?? 0) : 0;
-    const wanted = new Set(l.units.filter((u) => u.carry).flatMap((u) => u.items));
+    const wanted = new Set(l.units.filter((u) => u.carry).flatMap((u) => [
+      ...u.items, ...(l.gear ?? []).filter((g) => g.unitId === u.unitId).flatMap((g) => g.sets.flat()),
+    ]));
     // One item alone proves little.
     const items = worn.filter((id) => wanted.has(id)).length / Math.max(2, worn.length);
     return [{
@@ -76,7 +79,7 @@ export function rankRoutes(p: Pick<Position, "label" | "board" | "bench">, lineu
       score: part * share(now) + (1 - part) * share(final(l))
         + CARRY * Math.min(1, copies / (reroll ? SURE.reroll : SURE.fast))
         + ITEMS * items
-        + STRENGTH[l.strength?.grade ?? "even"],
+        + STRENGTH[l.grade ?? "B"],
     }];
   }).sort((a, b) => b.score - a.score || (a.lineupId < b.lineupId ? 1 : -1));
 }
@@ -117,7 +120,7 @@ export function nextPlan(
 
 /** What to head for next with this lineup, for the UI. */
 export function nextStep(lineup: EngineLineup, p: Position, db: EngineDb, season: EngineSeason): string | null {
-  const rule = lineup.tempo && season.strategy.tempos[lineup.tempo];
+  const rule = tempoOf(lineup, season);
   if (!rule) return null;
   const names = (ids: readonly string[]) => ids.slice(0, 3).map((id) => db.units.find((u) => u.id === id)?.name ?? id).join("、");
   const lacking = lackingCarries(lineup, p, season);

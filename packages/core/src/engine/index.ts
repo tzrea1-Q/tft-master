@@ -1,10 +1,12 @@
 export type { EngineDb, EngineItem, EngineTrait, EngineUnit } from "./db.ts";
 export {
+  GRADES,
   matchLineups,
   type EngineLineup,
   type EngineLineupUnit,
+  type Gear,
+  type Grade,
   type LineupMatch,
-  type Strength,
   type Tempo,
 } from "./lineups.ts";
 export { countTraits, type TraitCount } from "./traits.ts";
@@ -19,9 +21,9 @@ export {
 } from "./validate.ts";
 export { itemPlan, type Holder, type ItemOption } from "./item-plan.ts";
 export { orderOf, stageOf } from "./season.ts";
-export type { EngineSeason, SlotFact, SlotRule, Strategy, TempoRule, UnlockCheck } from "./season.ts";
+export type { EngineSeason, LevelGoal, SlotFact, SlotRule, Strategy, TempoRule, UnlockCheck } from "./season.ts";
 export { unitOdds, type UnitOdds } from "./odds.ts";
-export { shopAdvice, type Position, type SlotAdvice } from "./shop.ts";
+export { shopAdvice, tempoOf, type Position, type SlotAdvice } from "./shop.ts";
 export { economyAdvice, type EconomyAdvice, type SaveFor } from "./economy.ts";
 export { lineupNeeds, type UnitNeed } from "./needs.ts";
 export { canChangeRoute, nextPlan, nextStep, NO_PLAN, rankRoutes, type PlanState, type PlanStatus, type Route } from "./plan.ts";
