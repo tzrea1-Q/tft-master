@@ -76,7 +76,7 @@ export function App({ hello, state, coach, settings, screen, connected, send, wi
 
   const match = <>
     <div class="scroll">
-      {view && advice && <PlanPanel view={view} advice={advice} guide={guide} planning={planning} disabled={!connected} act={act} />}
+      {view && advice && <PlanPanel view={view} advice={advice} guide={guide} items={catalog?.items ?? []} planning={planning} disabled={!connected} act={act} />}
       <CoachPanel coach={coach} settings={settings} units={units} round={view?.round?.label ?? null} todo={todo} planning={planning}
         onSettings={() => setPage("settings")}
         onRetry={canAsk && coach ? () => send({ type: "ask", question: coach.question }) : null}

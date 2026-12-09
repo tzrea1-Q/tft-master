@@ -2,7 +2,9 @@
 // process of its own: reading takes 0.1 to 0.4 s of computing, and if a native
 // call ever crashes, the assistant goes on without it.
 
-import { createReader, hudAreas, readHud, type Pixels, type Reader, type Rect, type Vocabulary } from "@tft-master/vision";
+import {
+  benchArea, createReader, hudAreas, iconSet, readBench, readHud, type Icons, type Pixels, type Reader, type Rect, type Vocabulary,
+} from "@tft-master/vision";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -27,6 +29,7 @@ function loadReader(): Promise<Reader> {
 
 let screen: Screen | null = null;
 let vocabulary: Vocabulary | null = null;
+let icons: Icons | null = null;
 let on = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let lastError = "";
@@ -39,11 +42,13 @@ async function look(): Promise<Look> {
   const areas = hudAreas(client);
   const grab = (r: Rect) => screen!.grab({ ...r, left: client.left + r.left, top: client.top + r.top });
   const pixels = { top: grab(areas.top), bottom: grab(areas.bottom) };
+  const bench = icons && grab(benchArea(client));
   // Another window may have come up in front meanwhile; what was caught is then not the game's.
   const still = screen.gameInFront();
   if (!still || still.left !== client.left || still.top !== client.top) return { kind: "away", at };
   const hud = await readHud(client, pixels, await loadReader(), vocabulary!);
-  return hud ? { kind: "hud", at, hud } : { kind: "noHud", at };
+  if (!hud) return { kind: "noHud", at };
+  return { kind: "hud", at, hud, bench: icons && bench ? await readBench(client, bench, icons, await loadReader()) : null };
 }
 
 async function loop(): Promise<void> {
@@ -84,6 +89,10 @@ async function selfTest(): Promise<void> {
 process.parentPort.on("message", ({ data }: { data: ToScreen }) => {
   if (data.type === "selfTest") {
     void selfTest();
+    return;
+  }
+  if (data.type === "icons") {
+    icons = iconSet(data.icons);
     return;
   }
   if (data.type === "vocabulary") vocabulary = { units: new Map(data.units), xpToNextLevel: data.xpToNextLevel };

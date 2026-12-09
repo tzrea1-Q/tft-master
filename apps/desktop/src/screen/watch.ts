@@ -2,7 +2,7 @@
 // setting, and puts what it finds into the session.
 
 import { SCREEN_READING_TTL_MS, type ScreenStatus } from "@tft-master/core";
-import type { HudReading, Vocabulary } from "@tft-master/vision";
+import type { BenchSlot, HudReading, Vocabulary } from "@tft-master/vision";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Session } from "../session.ts";
@@ -30,6 +30,7 @@ const AWAY_HOLD_MS = 60_000;
 export class ScreenWatch {
   private process: ScreenProcess | null = null;
   private vocabulary: Vocabulary | null = null;
+  private icons: [string, Uint8Array][] | null = null;
   private enabled: boolean;
   private status: ScreenStatus["state"] = "starting";
   private error: string | null = null;
@@ -47,6 +48,12 @@ export class ScreenWatch {
   setVocabulary(vocabulary: Vocabulary): void {
     this.vocabulary = vocabulary;
     this.run();
+  }
+
+  /** The item icons to know the item bench by; without them the bench is not read. */
+  setIcons(icons: [string, Uint8Array][]): void {
+    this.icons = icons;
+    this.process?.send({ type: "icons", icons });
   }
 
   setEnabled(enabled: boolean): void {
@@ -100,6 +107,7 @@ export class ScreenWatch {
       this.fail(`识别进程退出（${code}）`);
     });
     process.send({ type: "vocabulary", units: [...this.vocabulary.units], xpToNextLevel: { ...this.vocabulary.xpToNextLevel } });
+    if (this.icons) process.send({ type: "icons", icons: this.icons });
     process.send({ type: "look", on: true });
   }
 
@@ -113,7 +121,7 @@ export class ScreenWatch {
     const phaseAt = session.view().round?.phaseAt ?? null;
     if (look.kind === "hud") {
       this.last = { hud: look.hud, readAt: look.at, phaseAt };
-      this.put(look.at, look.hud);
+      this.put(look.at, look.hud, look.bench);
     } else if (look.kind === "away" && this.last?.phaseAt === phaseAt && look.at - this.last.readAt <= AWAY_HOLD_MS) {
       // Reading the assistant or asking it something, the player is not spending gold.
       this.put(look.at, this.last.hud);
@@ -123,8 +131,10 @@ export class ScreenWatch {
     this.setStatus(look.kind === "hud" ? "reading" : look.kind);
   }
 
-  private put(at: number, hud: HudReading): void {
-    this.opts.session.apply({ type: "screen", at, ...hud });
+  private put(at: number, hud: HudReading, bench: BenchSlot[] | null = null): void {
+    // An item seen on the bench once per copy; what cannot be named is left out.
+    const items = bench?.flatMap((s) => (s.kind === "item" ? Array<string>(s.count).fill(s.itemId) : []));
+    this.opts.session.apply({ type: "screen", at, ...hud, ...(items ? { items } : {}) });
     clearTimeout(this.expiry);
     // Nothing else may happen meanwhile to take an expired reading off the page.
     this.expiry = setTimeout(() => this.opts.session.refresh(), SCREEN_READING_TTL_MS + 100);

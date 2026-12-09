@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-only",
-  "description": "Reads gold, level, XP and the shop from pixels of the game's HUD (issue 19).",
+  "description": "Reads gold, level, XP, the shop (issue 19) and the item bench (S21) from pixels of the game's HUD.",
   "exports": {
     ".": "./src/index.ts",
     "./hud": "./src/hud.ts"

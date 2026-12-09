@@ -31,7 +31,8 @@ const SHOWN = 2;
 /** Going for three stars with nothing pointing to it is no way to go. */
 const opened = (r: Recommendation) => r.kind === "fast" || r.reasons.length > 0;
 
-const handOf = (view: StateView) => ({ ...placeOf(view), augments: view.augments });
+// Items on the bench count towards the direction as much as items on units (S21).
+const handOf = (view: StateView) => ({ ...placeOf(view), held: view.items ?? [], augments: view.augments });
 
 const placeOf = (view: StateView) => ({ label: view.round?.label ?? null, board: view.board?.units ?? [], bench: view.bench });
 
@@ -63,7 +64,7 @@ export function advise(
   const target = lineups.find((l) => l.id === plan.lineupId) ?? null;
 
   // With nothing to go by every lineup is as good as the next.
-  const known = unitIds.length > 0 || place.bench.length > 0 || view.augments.length > 0;
+  const known = unitIds.length > 0 || place.bench.length > 0 || view.augments.length > 0 || (view.items?.length ?? 0) > 0;
   const recommended = known && season ? recommend(handOf(view), lineups, season, db) : null;
   const ranked = recommended?.routes.filter(opened) ?? (unitIds.length ? matchLineups(unitIds, lineups) : []);
   const ids = [...new Set([...(target ? [target.id] : []), ...ranked.map((r) => r.lineupId)])].slice(0, CANDIDATES);
