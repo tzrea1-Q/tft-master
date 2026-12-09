@@ -24,10 +24,10 @@ export function Portrait({ id, unit, star, look }: PortraitProps) {
   const [broken, setBroken] = useState(false);
   const name = unitName(id, unit);
   return <span class={`portrait c${unit?.cost ?? 0}${look ? ` ${look}` : ""}`} title={name}>
+    {/* The initial shows until the portrait has loaded over it, and stays if it never does. */}
     <span class="face">
-      {unit?.image && !broken
-        ? <img src={unit.image} alt="" onError={() => setBroken(true)} />
-        : <span aria-hidden="true">{name.slice(0, 1)}</span>}
+      <span aria-hidden="true">{name.slice(0, 1)}</span>
+      {unit?.image && !broken && <img src={unit.image} alt="" onError={() => setBroken(true)} />}
     </span>
     {star && <span class="stars" aria-label={`${star}星`}>{"★".repeat(star)}</span>}
   </span>;

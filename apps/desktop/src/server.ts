@@ -21,6 +21,8 @@ export interface ServerOptions {
   /** 0 picks a free port. */
   port?: number;
   token?: string;
+  /** Answers /art/ paths (artCache); absent: those are not found. */
+  art?: ((pathname: string) => Promise<Buffer | null>) | null;
   /** Messages other than manual entry (questions, settings). `local`: from this machine. */
   onClient?: (message: Exclude<ClientMessage, { type: "manual" }>, ctx: { local: boolean }) => void;
 }
@@ -98,10 +100,29 @@ async function serveStatic(root: string, req: IncomingMessage, res: ServerRespon
   }
 }
 
+async function serveArt(art: ServerOptions["art"], pathname: string, res: ServerResponse): Promise<void> {
+  const body = art ? await art(pathname) : null;
+  if (!body) {
+    res.writeHead(404).end();
+    return;
+  }
+  res.writeHead(200, {
+    "Content-Type": "image/png",
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "max-age=86400",
+  });
+  res.end(body);
+}
+
 export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const token = opts.token ?? randomBytes(16).toString("hex");
   const root = normalize(opts.staticDir);
-  const http = createServer((req, res) => void serveStatic(root, req, res));
+  const art = opts.art;
+  const http = createServer((req, res) => {
+    const { pathname } = new URL(req.url ?? "/", "http://x");
+    if (pathname.startsWith("/art/") && req.method === "GET") void serveArt(art, pathname, res);
+    else void serveStatic(root, req, res);
+  });
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
 
   http.on("upgrade", (req, socket, head) => {

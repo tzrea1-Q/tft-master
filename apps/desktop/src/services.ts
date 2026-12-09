@@ -9,6 +9,7 @@ import { GameRecordStore } from "@tft-master/record";
 import { vocabulary } from "@tft-master/vision/hud";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { artCache } from "./art.ts";
 import { Coach } from "./coach.ts";
 import { SettingsStore, type KeyCipher } from "./llm-settings.ts";
 import { Recorder } from "./recorder.ts";
@@ -81,6 +82,8 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
     staticDir: opts.staticDir,
     lan: opts.lan,
     port: opts.port,
+    // Kept next to the database; nothing to show without one (smoke test).
+    art: opts.cacheDir ? artCache({ dir: join(opts.settingsDir, "art") }) : null,
     onClient: (message, ctx) => {
       if (message.type === "guides") {
         if (!ctx.local) return;

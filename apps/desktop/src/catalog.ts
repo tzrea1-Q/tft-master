@@ -4,8 +4,7 @@
 import { GRADES, tempoOf, type Catalog, type CatalogUnit, type EngineSeason, type GuideView } from "@tft-master/core";
 import type { GameDatabase, Library, Lineup } from "@tft-master/data";
 import { pinyin } from "pinyin-pro";
-
-const ART = "https://game.gtimg.cn/images/lol/act/img/tft/";
+import { artUrl } from "./art.ts";
 
 const syllables = (name: string, pattern?: "first") =>
   pinyin(name, { toneType: "none", type: "array", ...(pattern ? { pattern } : {}) })
@@ -55,7 +54,7 @@ export function buildCatalog(db: GameDatabase | null, library: Library | null, s
       name: u.name,
       cost: u.cost,
       traits: u.traitIds.map((id) => traitName.get(id) ?? id),
-      image: u.image ? `${ART}champions/${u.image}` : null,
+      image: artUrl("champions", u.image),
       initials: syllables(u.name, "first"),
       pinyin: syllables(u.name),
       en: u.id.replace(/^DA_/, "").replace(/\d+$/, "").toLowerCase(),
@@ -63,7 +62,7 @@ export function buildCatalog(db: GameDatabase | null, library: Library | null, s
   }
   units.sort((a, b) => a.cost - b.cost || a.pinyin.localeCompare(b.pinyin));
   // Databases cached by an older version may have no item images yet.
-  const items = db.items.map(({ id, name, image }) => ({ id, name, image: image ? `${ART}equip/${image}` : null }));
+  const items = db.items.map(({ id, name, image }) => ({ id, name, image: artUrl("equip", image) }));
   const asked = new Set(library?.lineups.flatMap((l) => [...l.needsAugment, ...l.augments.recommended, ...l.augments.alternatives]));
   const augments = Object.fromEntries(db.augments.filter((a) => asked.has(a.id)).map(({ id, name, tier }) => [id, { name, tier }]));
   const gradeOf = (g: GuideView) => (g.grade ? GRADES.indexOf(g.grade) : GRADES.length);
