@@ -1,4 +1,4 @@
-import { app, BrowserWindow, safeStorage, utilityProcess } from "electron";
+import { app, BrowserWindow, safeStorage, shell, utilityProcess } from "electron";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "./replay.ts";
@@ -60,6 +60,7 @@ app.whenReady().then(async () => {
     envFile: app.isPackaged ? null : join(homedir(), ".config", "tft-master", "llm.env"),
     recordPath: smoke ? null : join(app.getPath("userData"), "records.sqlite"),
     startScreen: process.platform === "win32" && !smoke ? startScreen : null,
+    openFolder: (dir) => void shell.openPath(dir),
     // The client writes its game files under %LOCALAPPDATA%\TFT\Saved\Logs (issue 15).
     liveDir:
       args.liveDir ??

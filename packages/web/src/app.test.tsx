@@ -330,7 +330,10 @@ test("shows the plan, its next step and what to do this round", () => {
   expect(panel.getByText("狐狸阵")).toBeTruthy();
   expect(panel.getByText("速升 8 级 · 倾向")).toBeTruthy();
   expect(panel.getByText("下一步：4-2 升 8 级，搜阿狸两星")).toBeTruthy();
-  expect(panel.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["解锁阿狸", "存钱，再 3 金多 1 利息"]);
+  // Until the coach has spoken, the engine's first word is the headline.
+  const now_ = within(screen.getByRole("region", { name: "教练" }));
+  expect(now_.getByRole("heading").textContent).toBe("解锁阿狸");
+  expect(now_.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["存钱，再 3 金多 1 利息"]);
   expect(panel.queryByText(/改走/)).toBeNull();
   update({ state: { ...now, advice: { ...now.advice, plan: plan({ status: "settled", next: null, changedFrom: "【兔子阵】" }) } } });
   expect(panel.getByText("从兔子阵改走这套")).toBeTruthy();
@@ -460,14 +463,14 @@ test("sets data-ready after rendering the first state", () => {
 
 const withMoments = (advice: Partial<State["advice"]>): State => ({ ...state(), advice: { ...state().advice, ...advice } });
 
-test("names the augments to take for the plan, above the coach", () => {
+test("names the augments to take for the plan, below the coach", () => {
   const { send } = setup({ coach: { ...coach, status: "done", directive: "存钱" }, state: withMoments({
     moments: [{ kind: "augment", routes: [{ lineupId: "1", name: "【狐狸阵】4法师", first: ["DA_Rhyme"], others: ["DA_Loan"] }] }],
     withAugment: [{ lineupId: "9", name: "【奥拉夫专属】6主宰", augmentIds: ["DA_Rhyme"] }],
   }) });
   const card = screen.getByRole("region", { name: "选海克斯，有就拿" });
   expect([...card.querySelectorAll("dl > div")].map((row) => row.textContent)).toEqual(["首选狂斧", "备选贷款"]);
-  expect(card.compareDocumentPosition(screen.getByRole("region", { name: "教练" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(card.compareDocumentPosition(screen.getByRole("region", { name: "教练" })) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   fireEvent.click(within(card).getByRole("button", { name: "锁定奥拉夫专属" }));
   expect(send).toHaveBeenLastCalledWith({ type: "manual", action: { kind: "lockLineup", lineupId: "9" } });
 });
@@ -553,4 +556,39 @@ test("shows a guide's boards and copies their codes", async () => {
   fireEvent.click(entry.getByText("复制阵容码"));
   expect(writeText).toHaveBeenLastCalledWith("earlycode");
   vi.unstubAllGlobals();
+});
+
+test("puts the coach first, then the engine's word, and keeps the reasons for combat", () => {
+  const todo: Todo[] = [{ kind: "level", text: "升 5 级，花 4 金" }, { kind: "roll", text: "可以搜牌，阿狸两星就停" }];
+  const answered = { ...coach, status: "done" as const, label: "3-2", directive: "上阿狸", reasons: ["- 伤害够 [攻略#1]"] };
+  const at = (label: string, phase: "planning" | "combat", moments: State["advice"]["moments"] = []) => {
+    const now = state(label);
+    return { ...now, view: { ...now.view, round: { ...now.view.round!, label, phase } }, advice: { ...now.advice, todo, moments } };
+  };
+  const { update } = setup({ coach: answered, state: at("3-2", "planning") });
+  const panel = () => within(screen.getByRole("region", { name: "教练" }));
+  expect(panel().getByRole("heading").textContent).toBe("上阿狸");
+  expect(panel().getByText("升 5 级，花 4 金")).toBeTruthy();
+  expect(panel().getByText("伤害够").closest("details")!.open).toBe(false);
+  update({ coach: answered, state: at("3-2", "combat") });
+  expect(panel().getByText("伤害够").closest("details")!.open).toBe(true);
+  // The roll card says it already.
+  const roll = { kind: "roll" as const, level: 8, levelFirst: false, units: [], fallback: null };
+  update({ coach: answered, state: at("3-2", "planning", [roll]) });
+  expect(panel().queryByText("可以搜牌，阿狸两星就停")).toBeNull();
+  // A new round, and the coach is still thinking about it.
+  update({ coach: { ...answered, id: 2, label: "3-3", status: "thinking", directive: null, reasons: [] }, state: at("3-3", "planning") });
+  expect(panel().getByRole("heading").textContent).toBe("升 5 级，花 4 金");
+  expect(panel().getByText(/教练思考中/)).toBeTruthy();
+  update({ coach: answered, state: at("3-3", "planning") });
+  expect(panel().getByRole("heading").textContent).toBe("升 5 级，花 4 金");
+  expect(panel().getByText("3-2 的建议：上阿狸")).toBeTruthy();
+});
+
+test("opens and reads the guides folder again from the desktop window", () => {
+  const { send } = setup();
+  click("设置");
+  click("打开攻略文件夹");
+  click("重新读取");
+  expect(send.mock.calls.slice(-2)).toEqual([[{ type: "guides", action: "open" }], [{ type: "guides", action: "reload" }]]);
 });
