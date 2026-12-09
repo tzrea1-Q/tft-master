@@ -267,6 +267,16 @@ describe("screen readings", () => {
     expect(view(run([...events, { type: "gameEnd", at: 4000 }, { ...start, at: 5000 }]), 5100)).toMatchObject({ pickedLineup: null, augments: [] });
   });
 
+  it("keeps the items last seen on the item bench until it is seen again, for the game", () => {
+    const bench = (at: number, items: string[] | null): StateEvent => ({ type: "screen", at, stage: "1-2", gold: 34, level: 6, items });
+    expect(view(run([start]), 1500).items).toBeNull();
+    const seen = [start, bench(2000, ["DA_Tear", "DA_Tear"])];
+    expect(view(run(seen), 60_000).items).toEqual(["DA_Tear", "DA_Tear"]);
+    expect(view(run([...seen, bench(3000, null), reading(3500, "1-2")]), 4000).items).toEqual(["DA_Tear", "DA_Tear"]);
+    expect(view(run([...seen, bench(3000, [])]), 4000).items).toEqual([]);
+    expect(view(run([...seen, { type: "gameEnd", at: 4000 }, { ...start, at: 5000 }]), 5100).items).toBeNull();
+  });
+
   it("gives no XP for a level the user corrected", () => {
     const v = view(run([start, reading(2000, "1-2"), { type: "manual", at: 2100, action: { kind: "setLevel", value: 7 } }]), 3000);
     expect(v).toMatchObject({ level: { value: 7, source: "manual" }, xp: null });

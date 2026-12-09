@@ -69,6 +69,8 @@ export interface ScreenReading {
   level?: number;
   xp?: Xp | null;
   shop?: ShopSlot[];
+  /** Items on the item bench, one id per item (two of one item: twice); null when the bench cannot be seen. */
+  items?: string[] | null;
 }
 
 /** Screen-recognition readings older than this are not used (issue 21). */
@@ -119,6 +121,8 @@ export interface GameState {
   pickedLineup: string | null;
   /** Augments the user said they took, in order. */
   augments: string[];
+  /** The items last seen on the item bench, and when; they stay until seen again. */
+  items: { ids: string[]; at: number } | null;
   /** The latest reading since planning began. */
   screen: (ScreenReading & { at: number }) | null;
   /** The gold and level last known, and the planning round they were known in. */
@@ -150,6 +154,8 @@ export interface StateView {
   lockedLineup: string | null;
   pickedLineup: string | null;
   augments: string[];
+  /** Items last seen on the item bench (screen), one id per item; null when never seen this game. */
+  items: string[] | null;
   /** To go by while `gold` and `level` are not known, as when planning has just begun. */
   seen: Seen | null;
 }
@@ -173,6 +179,7 @@ export function initialState(): GameState {
     lockedLineup: null,
     pickedLineup: null,
     augments: [],
+    items: null,
   };
 }
 
@@ -422,9 +429,14 @@ function apply(state: GameState, event: StateEvent): GameState {
       const { label } = state;
       // Between rounds the log and the screen are out of step for a moment.
       if (event.stage && label && event.stage !== `${label.stage}-${label.step}`) return state;
-      const { gold, level, xp } = event;
+      const { gold, level, xp, items } = event;
       const known = gold !== undefined && level !== undefined;
-      return { ...state, screen: event, seen: known ? { gold, level, xp: xp ?? null, round: state.round } : state.seen };
+      return {
+        ...state,
+        screen: event,
+        seen: known ? { gold, level, xp: xp ?? null, round: state.round } : state.seen,
+        items: items ? { ids: items, at: event.at } : state.items,
+      };
     }
     case "manual":
       return manual(state, event.action);
@@ -462,6 +474,7 @@ export function view(state: GameState, now: number): StateView {
     lockedLineup: state.lockedLineup,
     pickedLineup: state.pickedLineup,
     augments: state.augments,
+    items: state.items?.ids ?? null,
     gold: resolve(state, "gold", now),
     level,
     xp: level?.source === "screen" ? (screen?.xp ?? null) : null,

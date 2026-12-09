@@ -9,7 +9,7 @@ import { GameRecordStore } from "@tft-master/record";
 import { vocabulary } from "@tft-master/vision/hud";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { artCache } from "./art.ts";
+import { artCache, artUrl } from "./art.ts";
 import { Coach } from "./coach.ts";
 import { SettingsStore, type KeyCipher } from "./llm-settings.ts";
 import { Recorder } from "./recorder.ts";
@@ -77,13 +77,14 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
   mkdirSync(guidesDir, { recursive: true });
   /** Reads the guides again; there is nothing to read them against until the database is in. */
   let reload: (() => Promise<void>) | null = null;
+  // Kept next to the database; nothing to show without one (smoke test).
+  const art = opts.cacheDir ? artCache({ dir: join(opts.settingsDir, "art") }) : null;
   const server = await startServer({
     session,
     staticDir: opts.staticDir,
     lan: opts.lan,
     port: opts.port,
-    // Kept next to the database; nothing to show without one (smoke test).
-    art: opts.cacheDir ? artCache({ dir: join(opts.settingsDir, "art") }) : null,
+    art,
     onClient: (message, ctx) => {
       if (message.type === "guides") {
         if (!ctx.local) return;
@@ -108,6 +109,13 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
         };
         await reload();
         screen.setVocabulary(vocabulary(db, season));
+        // The item bench is known by the icons the pages show (S21); fetched once, then kept.
+        if (art && opts.startScreen && !opts.replay) {
+          void itemIcons(db.items, art).then((icons) => {
+            screen.setIcons(icons);
+            log(`${icons.length} of ${db.items.length} item icons to read the item bench by`);
+          });
+        }
         log(`Database loaded from ${source} (${db.version.version})`);
       })
       .catch((error: unknown) => log(`Database unavailable: ${String(error)}`));
@@ -157,4 +165,23 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
       store?.close();
     },
   };
+}
+
+/** Each item's icon, a few downloads at a time; those that cannot be had are left out. */
+async function itemIcons(
+  items: readonly { id: string; image: string }[], art: (pathname: string) => Promise<Buffer | null>,
+): Promise<[string, Uint8Array][]> {
+  const icons: [string, Uint8Array][] = [];
+  const queue = items.flatMap((i) => {
+    const url = artUrl("equip", i.image);
+    return url ? [[i.id, url] as const] : [];
+  });
+  const worker = async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      const png = await art(next[1]).catch(() => null);
+      if (png) icons.push([next[0], new Uint8Array(png)]);
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  return icons;
 }

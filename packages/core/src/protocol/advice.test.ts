@@ -56,6 +56,13 @@ describe("advise", () => {
     expect(locked.withAugment).toEqual([]);
   });
 
+  it("goes by the items on the item bench as by the items units wear", () => {
+    const at = { ...now, round: { index: 2, label: "2-1", phase: "planning" as const, phaseAt: 0 } };
+    expect(advise(at, testDb, [], season).recommend.direction).toMatchObject({ kind: null, ap: 0 });
+    const held = { ...at, items: ["DA_Component_NeedlesslyLargeRod", "DA_Component_NeedlesslyLargeRod", "DA_Cap"] };
+    expect(advise(held, testDb, [], season).recommend.direction).toEqual({ kind: "ap", ad: 0, ap: 3 });
+  });
+
   it("puts the locked lineup before better matches", () => {
     expect(advise(now, db, lineups).matches[0]).toMatchObject({ lineupId: "1", ratio: 1 });
     const locked = lock("4");

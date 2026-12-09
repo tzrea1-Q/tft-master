@@ -1,4 +1,4 @@
-import type { HudReading } from "@tft-master/vision";
+import type { BenchSlot, HudReading } from "@tft-master/vision";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -35,9 +35,9 @@ function setup(dir = mkdtempSync(join(tmpdir(), "tftm-screen-"))) {
   watch.setVocabulary({ units: new Map([["阿狸", "DA_Ahri19"]]), xpToNextLevel: { 4: 10 } });
   return {
     dir, session, watch, processes, messages,
-    look: (kind: Look["kind"], at: number) => {
+    look: (kind: Look["kind"], at: number, bench: BenchSlot[] | null = null) => {
       now = at;
-      processes.at(-1)!.emit({ type: "look", look: kind === "hud" ? { kind, at, hud } : { kind, at } });
+      processes.at(-1)!.emit({ type: "look", look: kind === "hud" ? { kind, at, hud, bench } : { kind, at } });
     },
     at: (t: number) => void (now = t),
     status: () => messages.findLast((m) => m.type === "screen")?.screen,
@@ -86,6 +86,30 @@ describe("ScreenWatch", () => {
     expect(again.processes).toHaveLength(0);
     again.watch.setEnabled(true);
     expect(again.processes).toHaveLength(1);
+  });
+
+  it("counts each item on the item bench once per copy, and keeps them while the bench is out of sight", () => {
+    const t = setup();
+    const icons: [string, Uint8Array][] = [["DA_Tear", new Uint8Array([1])]];
+    t.watch.setIcons(icons);
+    expect(t.processes[0]!.sent.at(-1)).toEqual({ type: "icons", icons });
+    t.look("hud", 2000, [
+      { kind: "item", itemId: "DA_Tear", count: 2 }, { kind: "other" }, { kind: "item", itemId: "DA_Sword", count: 1 }, { kind: "empty" },
+    ]);
+    expect(t.session.view().items).toEqual(["DA_Tear", "DA_Tear", "DA_Sword"]);
+    t.look("hud", 3500, null);
+    t.look("noHud", 5000);
+    expect(t.session.view().items).toEqual(["DA_Tear", "DA_Tear", "DA_Sword"]);
+    t.look("hud", 6500, Array<BenchSlot>(10).fill({ kind: "empty" }));
+    expect(t.session.view().items).toEqual([]);
+  });
+
+  it("sends the icons to a process started after they came", () => {
+    const t = setup();
+    t.watch.setIcons([["DA_Tear", new Uint8Array([1])]]);
+    t.watch.setEnabled(false);
+    t.watch.setEnabled(true);
+    expect(t.processes.at(-1)!.sent.map((m) => m.type)).toEqual(["vocabulary", "icons", "look"]);
   });
 
   it("reports a crash instead of failing with it", () => {

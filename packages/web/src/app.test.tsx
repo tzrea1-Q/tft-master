@@ -46,7 +46,7 @@ function state(label = "2-1", units: Piece[] = [equipped], bench: BenchUnit[] = 
     type: "state",
     view: {
       round: { label, index: 1, phase: "planning", phaseAt: 0 },
-      health: 95, standing: 3, gold: null, level: null, xp: null, shop: null, lockedLineup: null, pickedLineup: null, augments: [], seen: null,
+      health: 95, standing: 3, gold: null, level: null, xp: null, shop: null, lockedLineup: null, pickedLineup: null, augments: [], items: null, seen: null,
       board: { units, current: true, round: 1, source: "file" }, bench,
     },
     advice: { ...NO_ADVICE, plan: plan(), matches },
@@ -377,6 +377,14 @@ test("recommends both kinds of lineup with what points to them, to head for or l
   expect(send).toHaveBeenLastCalledWith({ type: "manual", action: { kind: "pickLineup", lineupId: "1" } });
   fireEvent.click(panel.getByRole("button", { name: "锁定蜜蜂" }));
   expect(send).toHaveBeenLastCalledWith({ type: "manual", action: { kind: "lockLineup", lineupId: "3" } });
+});
+
+test("shows what the screen saw on the item bench, next to the direction it points", () => {
+  const now = state("2-3");
+  setup({ state: { ...now, view: { ...now.view, items: ["DA_Sword", "DA_Sword", "DA_Unknown"] }, advice: { ...now.advice, recommend } } });
+  const held = screen.getByLabelText("装备栏");
+  expect(within(held).getByRole("img", { name: "长剑" })).toBeTruthy();
+  expect(held.textContent).toBe("装备栏×2");
 });
 
 test("folds the recommendations away once the lineup is locked or the big roll is near", () => {
