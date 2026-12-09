@@ -88,6 +88,8 @@ describe("local server", () => {
   it("pushes the round as game 2 is replayed", async () => {
     const { session, server } = await setup();
     const { messages } = await connect(wsUrl(server));
+    // The socket opens before the first message is through.
+    await until(() => messages.length > 0);
     expect(messages[0]?.type).toBe("hello");
 
     await replayInto(session, game2, { speed: Infinity });
