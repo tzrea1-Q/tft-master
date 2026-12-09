@@ -24,9 +24,17 @@ describe("parseGuide", () => {
     expect(parseGuide({ ...guide, needsAugment: ["独奏"], components: ["大棒"], notes: { early: " 连胜 ", other: "x" }, enter: { text: "有大棒" } }, db)).toMatchObject({
       id: "9001", tempo: "fast8", needsAugment: ["DA_Solo"], components: ["DA_Rod"], notes: { early: "连胜" },
       units: [{ unitId: "DA_U3", star: 2, items: ["DA_Rod"], carry: true, at: { row: 4, col: 7 } }, { unitId: "DA_U4", items: [], carry: false }],
-      enter: { items: [], units: [], augments: [], text: "有大棒" },
+      enter: { items: [], units: [], traits: [], augments: [], itemKinds: [], augmentKinds: [], text: "有大棒" },
     });
     expect(parseGuide({ ...guide, units: [{ unit: "弈子2", star: 3, carry: true }] }, db).tempo).toBe("reroll6");
+  });
+
+  it("takes the opening a guide is for, by name and kind", () => {
+    const traits = [{ id: "DA_Band", name: "乐队" }];
+    expect(parseGuide({ ...guide, enter: { units: ["弈子1"], traits: ["乐队"], items: ["大棒"], itemKinds: ["ap"], augments: ["独奏"], augmentKinds: ["economy", "hero"] } }, { ...db, traits } as GameDatabase).enter)
+      .toEqual({ units: ["DA_U1"], traits: ["DA_Band"], items: ["DA_Rod"], itemKinds: ["ap"], augments: ["DA_Solo"], augmentKinds: ["economy", "hero"] });
+    expect(() => parseGuide({ ...guide, enter: { itemKinds: ["magic"] } }, db)).toThrow("itemKinds 只能写 ad、ap、tank");
+    expect(() => parseGuide({ ...guide, enter: { traits: ["没有"] } }, db)).toThrow("没有这个羁绊");
   });
 
   it("takes everything else a guide may say", () => {

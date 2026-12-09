@@ -56,18 +56,18 @@ function Needs({ advice, level, byId }: { advice: Advice; level: number | undefi
   </details>;
 }
 
-/** For a player who took an augment that a lineup hangs on: the assistant cannot see that. */
+/** Lineups that hang on an augment: saying it was taken brings them in. */
 export function WithAugment({ advice, augments, disabled, act }: {
   advice: Advice; augments: Catalog["augments"]; disabled: boolean; act: (action: ManualAction) => void;
 }) {
   if (!advice.withAugment.length) return null;
   return <details class="block more">
     <summary>拿到专属海克斯了？</summary>
-    <ul class="exclusive">{advice.withAugment.map(({ lineupId, name, augmentIds }) => <li key={lineupId}>
-      <span><b>{augmentIds.map((id) => augments[id]?.name ?? id).join(" / ")}</b> <span class="muted">{lineupName(name).short}</span></span>
-      <button class="lock" aria-label={`锁定${lineupName(name).short}`} disabled={disabled}
-        onClick={() => act({ kind: "lockLineup", lineupId })}>锁定</button>
-    </li>)}</ul>
+    <ul class="exclusive">{advice.withAugment.flatMap(({ lineupId, name, augmentIds }) => augmentIds.map((id) => <li key={`${lineupId}-${id}`}>
+      <span><b>{augments[id]?.name ?? id}</b> <span class="muted">{lineupName(name).short}</span></span>
+      <button class="lock" aria-label={`拿了${augments[id]?.name ?? id}`} disabled={disabled}
+        onClick={() => act({ kind: "takeAugment", augmentId: id })}>拿了</button>
+    </li>))}</ul>
   </details>;
 }
 

@@ -4,6 +4,7 @@
 import type { ComponentChildren } from "preact";
 import type { Advice, Catalog, CatalogUnit, ManualAction } from "@tft-master/core";
 import { lineupName, oddsText } from "./format.ts";
+import { AugmentPicker } from "./augments.tsx";
 import { Augments } from "./guide.tsx";
 import { WithAugment } from "./lineup.tsx";
 import { ItemIcon, unitName } from "./unit.tsx";
@@ -20,8 +21,10 @@ function Card({ title, children }: { title: string; children: ComponentChildren 
   return <section class="moment" aria-label={title}><h2>{title}</h2>{children}</section>;
 }
 
-function Augment({ moment, planned, catalog, children }: {
-  moment: MomentOf<"augment">; planned: boolean; catalog: Catalog | undefined; children: ComponentChildren;
+function Augment({ moment, planned, catalog, take, children }: {
+  moment: MomentOf<"augment">; planned: boolean; catalog: Catalog | undefined;
+  take: { taken: readonly string[]; disabled: boolean; act: (action: ManualAction) => void };
+  children: ComponentChildren;
 }) {
   const [plan] = moment.routes;
   // What several of the routes want commits to none of them.
@@ -31,8 +34,10 @@ function Augment({ moment, planned, catalog, children }: {
     : [["都合适", shared] as const, ...moment.routes.map((r) => [lineupName(r.name).short, r.first.filter((id) => !shared.includes(id))] as const)];
   return <Card title={planned ? "选海克斯，有就拿" : "选海克斯，看想走哪套"}>
     <dl class="picks-by">{rows.filter(([, ids]) => ids.length).map(([name, ids]) => <div key={name}>
-      <dt>{name}</dt><dd><Augments ids={ids} catalog={catalog} /></dd>
+      <dt>{name}</dt><dd><Augments ids={ids} catalog={catalog} take={take} /></dd>
     </div>)}</dl>
+    <p class="muted">拿了哪个就点一下，推荐度会跟着变。</p>
+    <AugmentPicker catalog={catalog} taken={take.taken} disabled={take.disabled} act={take.act} />
     {children}
   </Card>;
 }
@@ -61,15 +66,17 @@ function Roll({ moment, byId }: { moment: MomentOf<"roll"> } & Names) {
   </Card>;
 }
 
-export function Moments({ advice, catalog, byId, disabled, act }: {
+export function Moments({ advice, taken, catalog, byId, disabled, act }: {
   advice: Advice;
+  /** Augments the player said they took. */
+  taken: readonly string[];
   disabled: boolean;
   act: (action: ManualAction) => void;
 } & Names) {
   return <>{advice.moments.map((moment) => {
     switch (moment.kind) {
       case "augment":
-        return <Augment key="augment" moment={moment} planned={advice.plan.lineupId !== null} catalog={catalog}>
+        return <Augment key="augment" moment={moment} planned={advice.plan.lineupId !== null} catalog={catalog} take={{ taken, disabled, act }}>
           <WithAugment advice={advice} augments={catalog?.augments ?? {}} disabled={disabled} act={act} />
         </Augment>;
       case "carousel":

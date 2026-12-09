@@ -1,4 +1,4 @@
-import type { EngineLineup, Gear, Grade, Tempo } from "@tft-master/core";
+import type { EngineLineup, Gear, Grade, Opening, Tempo } from "@tft-master/core";
 import type { GameDatabase } from "./model.ts";
 import { DataFormatError, normalizeUnitId, object, parseLenientJson } from "./tencent.ts";
 
@@ -45,8 +45,8 @@ export interface Lineup {
   /** Augment ids. */
   augments: { recommended: string[]; alternatives: string[] };
   tempo: Tempo;
-  /** What makes it playable: item, unit and augment ids, or in words. */
-  enter: { items: string[]; units: string[]; augments: string[]; text?: string };
+  /** What makes it playable: unit, item and augment ids, the kinds of items and augments, and in words. */
+  enter: Opening & { text?: string };
   /** One of `enter.augments` is a must. */
   needsAugment: string[];
   /** Components to take from the carousel, the most wanted first. */
@@ -156,6 +156,9 @@ export function parseLineupsWithReport(raw: string, db: GameDatabase): { lineups
         items: strings(conditions.equipids),
         units: strings(conditions.heroids).map(normalizeUnitId),
         augments: strings(conditions.buffids),
+        traits: [],
+        itemKinds: [],
+        augmentKinds: [],
       };
 
       lineups.push({

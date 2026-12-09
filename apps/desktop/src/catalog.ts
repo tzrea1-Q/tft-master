@@ -63,8 +63,8 @@ export function buildCatalog(db: GameDatabase | null, library: Library | null, s
   units.sort((a, b) => a.cost - b.cost || a.pinyin.localeCompare(b.pinyin));
   // Databases cached by an older version may have no item images yet.
   const items = db.items.map(({ id, name, image }) => ({ id, name, image: artUrl("equip", image) }));
-  const asked = new Set(library?.lineups.flatMap((l) => [...l.needsAugment, ...l.augments.recommended, ...l.augments.alternatives]));
-  const augments = Object.fromEntries(db.augments.filter((a) => asked.has(a.id)).map(({ id, name, tier }) => [id, { name, tier }]));
+  // Every augment, for saying which one was taken (issue 24).
+  const augments = Object.fromEntries(db.augments.map(({ id, name, tier }) => [id, { name, tier, initials: syllables(name, "first"), pinyin: syllables(name) }]));
   const gradeOf = (g: GuideView) => (g.grade ? GRADES.indexOf(g.grade) : GRADES.length);
   const guides = (library?.lineups ?? []).map((l) => guideView(l, season)).sort((a, b) => gradeOf(a) - gradeOf(b));
   return {

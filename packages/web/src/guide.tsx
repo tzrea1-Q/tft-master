@@ -3,7 +3,7 @@
 
 import { useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import type { Catalog, CatalogUnit, Gear, GuideView } from "@tft-master/core";
+import type { Catalog, CatalogUnit, Gear, GuideView, ManualAction } from "@tft-master/core";
 import { FORMATION_HINT, FormationMap } from "./formation.tsx";
 import { ItemIcon, Portrait, unitName } from "./unit.tsx";
 
@@ -76,10 +76,21 @@ function Items({ gear, catalog, byId }: { gear: Gear } & Names) {
 
 const TIERS: Record<number, string> = { 1: "银", 2: "金", 3: "彩" };
 
-export function Augments({ ids, catalog }: { ids: readonly string[]; catalog: Catalog | undefined }) {
+/** With `take`, each can be tapped to say it was taken, and tapped again to say it was not. */
+export function Augments({ ids, catalog, take }: {
+  ids: readonly string[];
+  catalog: Catalog | undefined;
+  take?: { taken: readonly string[]; disabled: boolean; act: (action: ManualAction) => void } | undefined;
+}) {
   return <ul class="augments">{ids.map((id) => {
     const augment = catalog?.augments[id];
-    return augment && <li key={id} class={`tier${augment.tier}`} title={TIERS[augment.tier]}>{augment.name}</li>;
+    if (!augment) return null;
+    if (!take) return <li key={id} class={`tier${augment.tier}`} title={TIERS[augment.tier]}>{augment.name}</li>;
+    const taken = take.taken.includes(id);
+    return <li key={id} class={`tier${augment.tier}`}>
+      <button aria-pressed={taken} disabled={take.disabled} title={taken ? "点一下取消" : "拿了就点一下"}
+        onClick={() => take.act({ kind: taken ? "dropAugment" : "takeAugment", augmentId: id })}>{augment.name}</button>
+    </li>;
   })}</ul>;
 }
 

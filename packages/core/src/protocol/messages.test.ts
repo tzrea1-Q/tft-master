@@ -16,6 +16,9 @@ describe("parseClientMessage", () => {
       { kind: "setLevel", value: 8 },
       { kind: "lockLineup", lineupId: "14452" },
       { kind: "lockLineup", lineupId: null },
+      { kind: "pickLineup", lineupId: "14452" },
+      { kind: "takeAugment", augmentId: "DA_Kennen19_HeroAugment" },
+      { kind: "dropAugment", augmentId: "DA_AdvancedLoan" },
     ];
     for (const action of actions) {
       expect(parseClientMessage(msg(action))).toEqual({ type: "manual", action });
@@ -37,6 +40,8 @@ describe("parseClientMessage", () => {
     ["bad star", msg({ kind: "addBench", unitId: "DA_Ahri19", star: 7 })],
     ["bad unit id", msg({ kind: "addBench", unitId: "<img>", star: 1 })],
     ["a lineup id that is not one", msg({ kind: "lockLineup", lineupId: "../x" })],
+    ["no lineup to pick", msg({ kind: "pickLineup", lineupId: null })],
+    ["an augment id that is not one", msg({ kind: "takeAugment", augmentId: "<b>" })],
     ["negative gold", msg({ kind: "setGold", value: -1 })],
     ["too many items", msg({ kind: "setBoard", units: [{ unitId: "A", star: 1, items: ["a", "b", "c", "d"] }] })],
   ])("rejects %s", (_name, text) => {

@@ -15,6 +15,8 @@ export {
   type LibraryView,
   type LlmSettingsView,
   type PlanView,
+  type RecommendedRoute,
+  type RecommendView,
   type ScreenStatus,
   type ScreenStatusView,
   type ServerMessage,

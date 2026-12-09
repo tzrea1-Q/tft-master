@@ -11,7 +11,7 @@ const ahri = { id: "DA_Ahri19", name: "阿狸", initials: "al", pinyin: "ali", e
 const garen = { id: "DA_Garen19", name: "盖伦", initials: "gl", pinyin: "gailun", en: "garen", cost: 2, traits: ["斗士"], image: null };
 const sword = { id: "DA_Sword", name: "长剑", image: "https://example.test/sword.png" };
 const hello: Extract<ServerMessage, { type: "hello" }> = {
-  type: "hello", catalog: { version: "16.23", units: [ahri, garen], items: [sword], augments: { DA_Rhyme: { name: "狂斧", tier: 3 }, DA_Loan: { name: "贷款", tier: 2 } }, guides: [], library: null }, secondScreenUrls: [],
+  type: "hello", catalog: { version: "16.23", units: [ahri, garen], items: [sword], augments: { DA_Rhyme: { name: "狂斧", tier: 3, initials: "kf", pinyin: "kuangfu" }, DA_Loan: { name: "贷款", tier: 2, initials: "dk", pinyin: "daikuan" } }, guides: [], library: null }, secondScreenUrls: [],
 };
 const guide: GuideView = {
   id: "1", name: "【狐狸阵】4法师", grade: "S", tempo: "速升 8 级", difficulty: "困难", stats: "前四 60%", updatedAt: "2099-01-01",
@@ -46,7 +46,7 @@ function state(label = "2-1", units: Piece[] = [equipped], bench: BenchUnit[] = 
     type: "state",
     view: {
       round: { label, index: 1, phase: "planning", phaseAt: 0 },
-      health: 95, standing: 3, gold: null, level: null, xp: null, shop: null, lockedLineup: null, seen: null,
+      health: 95, standing: 3, gold: null, level: null, xp: null, shop: null, lockedLineup: null, pickedLineup: null, augments: [], seen: null,
       board: { units, current: true, round: 1, source: "file" }, bench,
     },
     advice: { ...NO_ADVICE, plan: plan(), matches },
@@ -328,7 +328,7 @@ test("shows the plan, its next step and what to do this round", () => {
   const { update } = setup({ state: { ...now, advice: { ...now.advice, todo } } });
   const panel = within(screen.getByRole("region", { name: "计划" }));
   expect(panel.getByText("狐狸阵")).toBeTruthy();
-  expect(panel.getByText("速升 8 级 · 倾向")).toBeTruthy();
+  expect(panel.getByText("速升 8 级 · 目标")).toBeTruthy();
   expect(panel.getByText("下一步：4-2 升 8 级，搜阿狸两星")).toBeTruthy();
   // Until the coach has spoken, the engine's first word is the headline.
   const now_ = within(screen.getByRole("region", { name: "教练" }));
@@ -337,7 +337,7 @@ test("shows the plan, its next step and what to do this round", () => {
   expect(panel.queryByText(/改走/)).toBeNull();
   update({ state: { ...now, advice: { ...now.advice, plan: plan({ status: "settled", next: null, changedFrom: "【兔子阵】" }) } } });
   expect(panel.getByText("从兔子阵改走这套")).toBeTruthy();
-  expect(panel.getByText("速升 8 级 · 已定")).toBeTruthy();
+  expect(panel.getByText("速升 8 级 · 目标")).toBeTruthy();
   expect(panel.queryByText(/下一步/)).toBeNull();
 });
 
@@ -353,23 +353,47 @@ test("lets the player take the route the coach suggests, this round and while it
   expect(screen.queryByRole("button", { name: "改走兔子阵" })).toBeNull();
 });
 
-test("offers the routes while the plan is open, and no target", () => {
-  const now = state();
+const recommend: State["advice"]["recommend"] = {
+  reroll: [{ lineupId: "3", name: "【蜜蜂】追三星", kind: "reroll", score: 44, reasons: ["蜜蜂2星", "拿了「狂斧」"], tempo: "5 级追三星" }],
+  fast: [
+    { lineupId: "1", name: "【狐狸阵】4法师", kind: "fast", score: 38, reasons: ["有女神之泪", "2 件法系装"], tempo: "速升 8 级" },
+    { lineupId: "2", name: "【兔子阵】", kind: "fast", score: 21, reasons: [], tempo: "速升 8 级" },
+  ],
+  direction: { kind: "ap", ad: 0, ap: 2 },
+};
+
+test("recommends both kinds of lineup with what points to them, to head for or lock", () => {
+  const now = state("2-3");
   const bench = [benchUnit("b1", "inferred")];
-  const { send } = setup({ state: { ...now, view: { ...now.view, bench }, advice: { ...now.advice, plan: NO_ADVICE.plan } } });
+  const { send } = setup({ state: { ...now, view: { ...now.view, bench }, advice: { ...now.advice, plan: NO_ADVICE.plan, recommend } } });
   expect(screen.queryByText("1 / 2，还缺 1 个")).toBeNull();
   expect(screen.queryByText(/还在吗/)).toBeNull();
-  click("走狐狸阵");
-  expect(send).toHaveBeenCalledWith({ type: "manual", action: { kind: "lockLineup", lineupId: "1" } });
+  const panel = within(screen.getByRole("region", { name: "计划" }));
+  expect(panel.getByRole("heading", { name: "追三星" })).toBeTruthy();
+  expect(panel.getByRole("heading", { name: /过渡 · 法系/ }).textContent).toBe("过渡 · 法系（物理装 0 · 法系装 2）");
+  expect(panel.getByLabelText("推荐度 44")).toBeTruthy();
+  expect(panel.getByText("蜜蜂2星 · 拿了「狂斧」")).toBeTruthy();
+  fireEvent.click(panel.getByRole("button", { name: "选狐狸阵" }));
+  expect(send).toHaveBeenLastCalledWith({ type: "manual", action: { kind: "pickLineup", lineupId: "1" } });
+  fireEvent.click(panel.getByRole("button", { name: "锁定蜜蜂" }));
+  expect(send).toHaveBeenLastCalledWith({ type: "manual", action: { kind: "lockLineup", lineupId: "3" } });
 });
 
-test("lets a player who has the augment lock a lineup that needs it", () => {
+test("folds the recommendations away once the lineup is locked or the big roll is near", () => {
+  const now = state("4-1");
+  setup({ state: { ...now, advice: { ...now.advice, recommend } } });
+  const panel = within(screen.getByRole("region", { name: "计划" }));
+  expect(panel.getByText("推荐度").closest("details")!.open).toBe(false);
+  expect(panel.getByText("速升 8 级 · 目标")).toBeTruthy();
+});
+
+test("lets a player who has the augment a lineup hangs on say so", () => {
   const now = state();
   const { send } = setup({ state: { ...now, advice: { ...now.advice, withAugment: [{ lineupId: "9", name: "【奥拉夫专属】6主宰", augmentIds: ["DA_Rhyme"] }] } } });
   click("阵容");
   expect(screen.getByText("狂斧")).toBeTruthy();
-  click("锁定奥拉夫专属");
-  expect(send).toHaveBeenCalledWith({ type: "manual", action: { kind: "lockLineup", lineupId: "9" } });
+  click("拿了狂斧");
+  expect(send).toHaveBeenCalledWith({ type: "manual", action: { kind: "takeAugment", augmentId: "DA_Rhyme" } });
 });
 
 test("says how big the library is and what is wrong with the user's own guides", () => {
@@ -471,8 +495,23 @@ test("names the augments to take for the plan, below the coach", () => {
   const card = screen.getByRole("region", { name: "选海克斯，有就拿" });
   expect([...card.querySelectorAll("dl > div")].map((row) => row.textContent)).toEqual(["首选狂斧", "备选贷款"]);
   expect(card.compareDocumentPosition(screen.getByRole("region", { name: "教练" })) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
-  fireEvent.click(within(card).getByRole("button", { name: "锁定奥拉夫专属" }));
-  expect(send).toHaveBeenLastCalledWith({ type: "manual", action: { kind: "lockLineup", lineupId: "9" } });
+  fireEvent.click(within(card).getByRole("button", { name: "拿了狂斧" }));
+  expect(send).toHaveBeenLastCalledWith({ type: "manual", action: { kind: "takeAugment", augmentId: "DA_Rhyme" } });
+});
+
+test("takes the augment the player taps or finds, and drops it on a second thought", () => {
+  const now = withMoments({ moments: [{ kind: "augment", routes: [{ lineupId: "1", name: "【狐狸阵】4法师", first: ["DA_Rhyme"], others: [] }] }] });
+  const { send, update } = setup({ state: now });
+  const card = within(screen.getByRole("region", { name: "选海克斯，有就拿" }));
+  fireEvent.click(card.getByRole("button", { name: "狂斧" }));
+  expect(send).toHaveBeenLastCalledWith({ type: "manual", action: { kind: "takeAugment", augmentId: "DA_Rhyme" } });
+  fireEvent.input(card.getByRole("searchbox", { name: "搜索海克斯" }), { target: { value: "dk" } });
+  fireEvent.click(card.getByRole("button", { name: "贷款" }));
+  expect(send).toHaveBeenLastCalledWith({ type: "manual", action: { kind: "takeAugment", augmentId: "DA_Loan" } });
+  update({ state: { ...now, view: { ...now.view, augments: ["DA_Rhyme"] } } });
+  expect(card.getByRole("button", { name: "狂斧" }).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(card.getByRole("button", { name: "没拿狂斧" }));
+  expect(send).toHaveBeenLastCalledWith({ type: "manual", action: { kind: "dropAugment", augmentId: "DA_Rhyme" } });
 });
 
 test("with no plan yet, sets apart the augments that suit several routes", () => {

@@ -20,6 +20,11 @@ export type ManualAction =
   | { kind: "setLevel"; value: number }
   /** Locks the lineup to build; null goes back to the best match. */
   | { kind: "lockLineup"; lineupId: string | null }
+  /** Heads for a lineup without locking it: another may take over if clearly better. */
+  | { kind: "pickLineup"; lineupId: string }
+  /** The player took an augment, or did not after all. */
+  | { kind: "takeAugment"; augmentId: string }
+  | { kind: "dropAugment"; augmentId: string }
   | { kind: "remove"; key: string }
   | { kind: "setStar"; key: string; star: number };
 
@@ -69,6 +74,9 @@ export interface ScreenReading {
 /** Screen-recognition readings older than this are not used (issue 21). */
 export const SCREEN_READING_TTL_MS = 5000;
 
+/** Augments a player takes in a game. */
+const AUGMENTS = 3;
+
 /** Bench slots in the game. */
 export const BENCH_SLOTS = 9;
 
@@ -107,6 +115,10 @@ export interface GameState {
   manual: Partial<Record<Stat, { value: number; round: number }>>;
   /** Lineup the user decided on, for this game. */
   lockedLineup: string | null;
+  /** Lineup the user last picked, for this game. */
+  pickedLineup: string | null;
+  /** Augments the user said they took, in order. */
+  augments: string[];
   /** The latest reading since planning began. */
   screen: (ScreenReading & { at: number }) | null;
   /** The gold and level last known, and the planning round they were known in. */
@@ -136,6 +148,8 @@ export interface StateView {
   board: (Board & { current: boolean }) | null;
   bench: BenchUnit[];
   lockedLineup: string | null;
+  pickedLineup: string | null;
+  augments: string[];
   /** To go by while `gold` and `level` are not known, as when planning has just begun. */
   seen: Seen | null;
 }
@@ -157,6 +171,8 @@ export function initialState(): GameState {
     screen: null,
     seen: null,
     lockedLineup: null,
+    pickedLineup: null,
+    augments: [],
   };
 }
 
@@ -339,6 +355,13 @@ function manual(state: GameState, action: ManualAction): GameState {
       };
     case "lockLineup":
       return { ...state, lockedLineup: action.lineupId };
+    case "pickLineup":
+      return { ...state, pickedLineup: action.lineupId };
+    case "takeAugment":
+      // One for each of the three augment rounds.
+      return state.augments.includes(action.augmentId) ? state : { ...state, augments: [...state.augments, action.augmentId].slice(-AUGMENTS) };
+    case "dropAugment":
+      return { ...state, augments: state.augments.filter((id) => id !== action.augmentId) };
     case "setGold":
     case "setLevel": {
       const stat: Stat = action.kind === "setGold" ? "gold" : "level";
@@ -437,6 +460,8 @@ export function view(state: GameState, now: number): StateView {
     board,
     bench: state.bench,
     lockedLineup: state.lockedLineup,
+    pickedLineup: state.pickedLineup,
+    augments: state.augments,
     gold: resolve(state, "gold", now),
     level,
     xp: level?.source === "screen" ? (screen?.xp ?? null) : null,

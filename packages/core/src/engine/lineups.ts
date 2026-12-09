@@ -28,6 +28,26 @@ export interface Gear {
   emblems: string[];
 }
 
+/** What items lean to: attack damage, ability power or holding the line. */
+export const ITEM_KINDS = ["ad", "ap", "tank"] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+
+/** Augments a lineup may ask for by kind: gold, an artifact, an emblem (转职), or the one made for a unit. */
+export const AUGMENT_KINDS = ["economy", "artifact", "emblem", "hero"] as const;
+export type AugmentKind = (typeof AUGMENT_KINDS)[number];
+
+/** The opening a lineup is for (issue 24): any of these points to it. */
+export interface Opening {
+  /** Units to have a pair or two stars of early. */
+  units: string[];
+  /** Traits to have several different units of early. */
+  traits: string[];
+  items: string[];
+  itemKinds: ItemKind[];
+  augments: string[];
+  augmentKinds: AugmentKind[];
+}
+
 /** Structurally compatible with @tft-master/data's Lineup. */
 export interface EngineLineup {
   id: string;
@@ -45,6 +65,7 @@ export interface EngineLineup {
   /** To take from the carousel, the most wanted first. */
   components?: string[];
   grade?: Grade;
+  enter?: Opening;
 }
 
 /** Where a grade is among all; lineups without one are in the middle. */

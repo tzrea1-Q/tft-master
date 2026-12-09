@@ -57,7 +57,7 @@ const lineups: Lineup[] = [
     start: [], codes: {}, pace: { levels: [{ round: "4-1", level: 8 }], rollAt: 8 },
     gear: [{ unitId: "DA_Bee99", sets: [["DA_Edge", "DA_Badge"], ["DA_Edge"]], artifacts: [], radiants: [], emblems: ["DA_Badge"] }],
     augments: { recommended: ["DA_Gold"], alternatives: [] },
-    tempo: "fast8", enter: { items: ["DA_Sword"], units: ["DA_Ant99"], augments: ["DA_Gold"], text: "连胜开局" }, needsAugment: ["DA_Gold"],
+    tempo: "fast8", enter: { items: ["DA_Sword"], units: ["DA_Ant99"], augments: ["DA_Gold"], traits: [], itemKinds: [], augmentKinds: [], text: "连胜开局" }, needsAugment: ["DA_Gold"],
     components: ["DA_Glove", "DA_Sword"], grade: "S",
     notes: { early: "<p>前期连胜</p>", matchups: "怕控制" },
   },
@@ -65,7 +65,7 @@ const lineups: Lineup[] = [
     id: "8", name: "【护卫】", quality: "A", author: "", updatedAt: "",
     units: [{ unitId: "DA_Ant99", star: 2, items: [], carry: false }],
     boards: { early: [], middle: [] }, unlockUnitIds: [], start: [], codes: {}, gear: [], augments: { recommended: [], alternatives: [] }, notes: {},
-    tempo: "reroll5", enter: { items: [], units: [], augments: [] }, needsAugment: [], components: [],
+    tempo: "reroll5", enter: { items: [], units: [], augments: [], traits: [], itemKinds: [], augmentKinds: [] }, needsAugment: [], components: [],
   },
 ];
 

@@ -51,6 +51,7 @@ Labels: wayfinder:map
 - [攻略库的高质量来源与新鲜度](issues/20-strategy-sources-freshness.md)：主信号用掌盟按天阵容统计（只看相对排名、每天自存档；钻石以上切片暂不可用），「数据检索」接口作第二视角，需先校验；过期判定以版本和热补为硬门槛，上线前发布的标「理论」，统计排名连续下滑则降权；MVP 收录 5 个自动来源 + 4 个经 article2md 人工收录的来源；article2md 需补 `published` 字段和掌盟适配器。
 - [LLM 选型实测](issues/22-llm-selection.md)：只用 deepseek-flash（复盘也用），对局中开思考模式，中位 9.4 秒、最长 20 秒，一局约 0.4–0.7 元；指令由引擎出，引擎同时校验 LLM 建议是否可执行；精简检索后上下文约 7K token；盲评 flash 对掌小盟 9:1。
 - [Windows 实机技术验证](issues/19-windows-tech-validation.md)：三轮共 10 局，技术路线全部可行，截屏、读文件、热键都不需要管理员权限。GDI BitBlt 不黑屏，截整窗约 40–70ms；对局文件原地重写，在备战**结束**时写入，读取零错误；PP-OCRv5 mobile 只跑识别，窗口化和 4K 都能读；截屏必须以游戏在前台为前提；全局热键可用；第二屏手机能打开；ACE 未见异常。
+- [前期定阵：两类阵容的推荐度](issues/24-early-route-recommendation.md)：不给明确结论，给推荐度并让用户选、锁；开局条件是主要依据（结构化后计算）；追三星（赌狗）阵容着重看开局条件和主 C 张数，速升阵容前期先按装备和海克斯类型定物理 / 法系方向；海克斯由用户点选录入，装备栏做屏幕识别（S21）。
 
 ## Not yet specified
 

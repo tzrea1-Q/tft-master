@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Piece } from "../state/index.ts";
 import type { EngineLineup } from "./lineups.ts";
-import { nextPlan, nextStep, NO_PLAN, rankRoutes, type PlanState, type Route } from "./plan.ts";
+import { nextPlan, nextStep, NO_PLAN, type PlanState, type Route } from "./plan.ts";
 import type { Position } from "./shop.ts";
 import { testDb as db } from "./test-db.ts";
 import { testSeason as season } from "./test-season.ts";
@@ -24,54 +24,25 @@ const reroll: EngineLineup = {
 };
 const lineups = [rock, ocean, reroll];
 
-describe("rankRoutes", () => {
-  const rank = (board: Piece[], label = "2-5", of = lineups) => rankRoutes({ label, board, bench: [] }, of, season).map((r) => r.lineupId);
-
-  it("goes by the board to have by now, not only the final one", () => {
-    expect(rank([piece("DA_Cora19")])[0]).toBe("rock");
-    expect(rank([piece("DA_Eve19")])[0]).toBe("ocean");
-  });
-
-  it("goes by the early board in the third stage too, unless there is one in between", () => {
-    const start: EngineLineup = { ...rock, boards: { early: ["DA_Dax19"], middle: [] } };
-    expect(rank([piece("DA_Dax19"), piece("DA_Eve19")], "3-1", [start, ocean])[0]).toBe("ocean");
-    expect(rank([piece("DA_Dax19")], "3-1", [start, ocean])[0]).toBe("rock");
-    expect(rankRoutes({ label: "4-1", board: [piece("DA_Dax19")], bench: [] }, [start], season)[0]!.score).toBe(0);
-  });
-
-  it("counts any of the sets for the carry", () => {
-    const other: EngineLineup = { ...rock, id: "other", gear: [{ unitId: "DA_Ace19", sets: [["DA_Edge"], ["DA_Cap"]], artifacts: [], radiants: [], emblems: [] }] };
-    expect(rank([piece("DA_Cora19", 1, ["DA_Cap"])], "4-1", [rock, other])[0]).toBe("other");
-  });
-
-  it("counts the carry and the items for it", () => {
-    const board = [piece("DA_Cora19"), piece("DA_Eve19")];
-    expect(rank([...board, piece("DA_Bolt19")], "4-1")[0]).toBe("ocean");
-    expect(rank([...board, piece("DA_Fen19", 1, ["DA_Edge", "DA_Edge"])], "4-1")[0]).toBe("rock");
-  });
-
-  it("goes for three stars only when the copies are there", () => {
-    expect(rank([piece("DA_Dax19", 2)])).not.toContain("reroll");
-    expect(rank([piece("DA_Dax19", 2), piece("DA_Dax19")])[0]).toBe("reroll");
-  });
-
-  it("prefers the stronger of two that are equally near", () => {
-    const twin: EngineLineup = { ...rock, id: "twin", grade: "S" };
-    expect(rank([piece("DA_Cora19")], "2-5", [rock, twin])[0]).toBe("twin");
-  });
-});
-
 describe("nextPlan", () => {
   const routes = (rock: number, ocean: number): Route[] =>
     [{ lineupId: "rock", score: rock }, { lineupId: "ocean", score: ocean }].sort((a, b) => b.score - a.score);
-  const next = (plan: PlanState, r: Route[], label: string | null, locked: string | null = null) => nextPlan(plan, r, label, locked, lineups, season);
+  const next = (plan: PlanState, r: Route[], label: string | null, locked: string | null = null, picked: string | null = null) =>
+    nextPlan(plan, r, label, locked, lineups, season, picked);
   const leaning = next(NO_PLAN, routes(0.5, 0.4), "2-5");
 
   it("leans towards a route from 2-5 on, if there is one", () => {
     expect(next(NO_PLAN, routes(0.9, 0.1), "2-3")).toEqual(NO_PLAN);
-    expect(next(NO_PLAN, routes(0.2, 0.1), "2-5")).toEqual(NO_PLAN);
+    expect(next(NO_PLAN, routes(0.1, 0.05), "2-5")).toEqual(NO_PLAN);
     expect(next(NO_PLAN, [], "2-5")).toEqual(NO_PLAN);
     expect(leaning).toMatchObject({ status: "leaning", lineupId: "rock", change: null });
+  });
+
+  it("heads for what the player picked at once, and leaves it only for one clearly better, in a round for changing", () => {
+    const picked = next(NO_PLAN, routes(0.5, 0.3), "2-2", null, "ocean");
+    expect(picked).toMatchObject({ status: "leaning", lineupId: "ocean", picked: "ocean", change: null });
+    expect(next(picked, routes(0.5, 0.3), "2-5", null, "ocean").lineupId).toBe("ocean");
+    expect(next(picked, routes(0.5, 0.3), "3-2", null, "ocean")).toMatchObject({ lineupId: "rock", change: { from: "ocean" } });
   });
 
   it("is settled at 4-2, or at 3-2 to go for three stars", () => {

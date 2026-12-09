@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialState, reduce, view, type StateEvent } from "./index.ts";
+import { initialState, reduce, view, type ManualAction, type StateEvent } from "./index.ts";
 
 const run = (events: StateEvent[]) => events.reduce(reduce, initialState());
 
@@ -256,6 +256,15 @@ describe("screen readings", () => {
     const lock: StateEvent = { type: "manual", at: 1500, action: { kind: "lockLineup", lineupId: "7" } };
     expect(view(run([start, lock, combat(2000), planning(3000)]), 3100).lockedLineup).toBe("7");
     expect(view(run([start, lock, { type: "gameEnd", at: 4000 }, { ...start, at: 5000 }]), 5100).lockedLineup).toBeNull();
+  });
+
+  it("keeps the augments taken and the lineup picked for the game, three augments at most", () => {
+    const act = (at: number, action: ManualAction): StateEvent => ({ type: "manual", at, action });
+    const events = [start, act(1500, { kind: "pickLineup", lineupId: "8" }),
+      ...["A", "B", "B", "C", "D"].map((id, i) => act(1600 + i, { kind: "takeAugment", augmentId: `DA_${id}` })),
+      act(1700, { kind: "dropAugment", augmentId: "DA_C" })];
+    expect(view(run(events), 1800)).toMatchObject({ pickedLineup: "8", augments: ["DA_B", "DA_D"] });
+    expect(view(run([...events, { type: "gameEnd", at: 4000 }, { ...start, at: 5000 }]), 5100)).toMatchObject({ pickedLineup: null, augments: [] });
   });
 
   it("gives no XP for a level the user corrected", () => {

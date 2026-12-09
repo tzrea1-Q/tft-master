@@ -2,7 +2,9 @@
 // sent as JSON over one WebSocket. The desktop window and the second screen
 // load the same page and speak the same protocol.
 
-import type { EconomyAdvice, EngineLineupUnit, Formation, Gear, Grade, LineupMatch, Moment, PlanStatus, SlotAdvice, TraitCount, UnitNeed } from "../engine/index.ts";
+import type {
+  Direction, EconomyAdvice, EngineLineupUnit, Formation, Gear, Grade, LineupMatch, Moment, PlanStatus, Recommendation, SlotAdvice, TraitCount, UnitNeed,
+} from "../engine/index.ts";
 import type { ManualAction, Piece, StateView } from "../state/index.ts";
 
 /** A unit the entry drawer can offer, with the keys its search matches on. */
@@ -26,7 +28,7 @@ export interface CatalogUnit {
 export interface CatalogItem {
   id: string;
   name: string;
-  /** Icon URL on Tencent's CDN, loaded by the page at runtime; null if unknown. */
+  /** Icon on the local server (fetched from Tencent's CDN at runtime); null if unknown. */
   image: string | null;
 }
 
@@ -34,6 +36,9 @@ export interface CatalogAugment {
   name: string;
   /** 1 silver, 2 gold, 3 prismatic. */
   tier: number;
+  /** Search keys, as for units. */
+  initials: string;
+  pinyin: string;
 }
 
 export interface Catalog {
@@ -41,7 +46,7 @@ export interface Catalog {
   version: string | null;
   units: CatalogUnit[];
   items: CatalogItem[];
-  /** The augments lineups want, by id. */
+  /** Every augment of the season, by id, for saying which one was taken. */
   augments: Record<string, CatalogAugment>;
   /** The strategy library, best first. */
   guides: GuideView[];
@@ -126,6 +131,22 @@ export interface Advice {
   needs: UnitNeed[];
   /** Lineups left out of `matches` because they need an augment, for a player who has it. */
   withAugment: { lineupId: string; name: string; augmentIds: string[] }[];
+  /** How much each kind of lineup is worth heading for (issue 24). */
+  recommend: RecommendView;
+}
+
+/** One lineup's recommendation, as the page shows it. */
+export interface RecommendedRoute extends Recommendation {
+  name: string;
+  tempo: string | null;
+}
+
+export interface RecommendView {
+  /** Going for three stars: decided by the opening. */
+  reroll: RecommendedRoute[];
+  /** Levelling for a strong carry: early on a direction. */
+  fast: RecommendedRoute[];
+  direction: Direction;
 }
 
 export type ServerMessage =
@@ -253,6 +274,11 @@ function parseAction(v: unknown): ManualAction | null {
     }
     case "lockLineup":
       return a.lineupId === null || isId(a.lineupId) ? { kind: "lockLineup", lineupId: a.lineupId } : null;
+    case "pickLineup":
+      return isId(a.lineupId) ? { kind: "pickLineup", lineupId: a.lineupId } : null;
+    case "takeAugment":
+    case "dropAugment":
+      return isId(a.augmentId) ? { kind: a.kind, augmentId: a.augmentId } : null;
     case "setGold":
       return isCount(a.value, 999) ? { kind: "setGold", value: a.value } : null;
     case "setLevel":

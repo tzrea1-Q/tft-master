@@ -99,6 +99,18 @@ describe("the plan", () => {
     expect(leaning.targetUnitIds).toEqual(["DA_Cora19", "DA_Ace19"]);
   });
 
+  it("recommends a lineup that hangs on an augment once the player says they took it", () => {
+    const made: EngineLineup = { id: "made", name: "专属", tempo: "reroll5", units: [u("DA_Dax19", true)], needsAugment: ["DA_Made"] };
+    const all = [...lineups, made];
+    const ids = (v: StateView) => {
+      const a = advise(v, testDb, all, season, updatePlan(NO_PLAN, v, testDb, all, season));
+      return [...a.recommend.reroll, ...a.recommend.fast].map((r) => r.lineupId);
+    };
+    expect(ids(at("2-1"))).not.toContain("made");
+    expect(ids(at("2-1", { augments: ["DA_Made"] }))[0]).toBe("made");
+    expect(advise(at("2-1", { augments: ["DA_Made"] }), testDb, all, season).withAugment).toEqual([]);
+  });
+
   it("names the route it changed from in that round only", () => {
     const changed = { ...NO_PLAN, status: "leaning" as const, lineupId: "rock", change: { from: "ocean", label: "3-2" } };
     expect(play(at("3-2"), changed).plan.changedFrom).toBe("海洋");
