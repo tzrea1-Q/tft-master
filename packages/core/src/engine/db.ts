@@ -23,8 +23,16 @@ export interface EngineItem {
   recipe: string[];
 }
 
+export interface EngineAugment {
+  id: string;
+  name: string;
+  description: string;
+}
+
 export interface EngineDb {
   units: EngineUnit[];
   traits: EngineTrait[];
   items: EngineItem[];
+  /** For telling what kind an augment the player took is; absent in older callers. */
+  augments?: EngineAugment[];
 }

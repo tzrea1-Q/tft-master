@@ -1,15 +1,18 @@
 import {
-  augmentMoment, carouselMoment, countTraits, economyAdvice, formationOf, lineupNeeds, matchLineups, nextPlan, nextStep, NO_PLAN, rankRoutes,
+  augmentMoment, carouselMoment, countTraits, economyAdvice, formationOf, lineupNeeds, matchLineups, nextPlan, nextStep, NO_PLAN, recommend,
   rollMoment, shopAdvice, sinceSeen, stageOf, tempoOf, unlockedNow, unlockGoals,
-  type EngineDb, type EngineLineup, type EngineSeason, type Moment, type PlanState, type Position,
+  type EngineDb, type EngineLineup, type EngineSeason, type Moment, type PlanState, type Position, type Recommendation, type Recommendations,
 } from "../engine/index.ts";
 import type { BenchUnit, StateView } from "../state/index.ts";
-import type { Advice, PlanView, Todo } from "./messages.ts";
+import type { Advice, PlanView, RecommendView, Todo } from "./messages.ts";
 
 const NO_PLAN_VIEW: PlanView = { status: "open", lineupId: null, name: null, tempo: null, next: null, changedFrom: null };
 
+const NO_RECOMMEND: RecommendView = { reroll: [], fast: [], direction: { kind: null, ad: 0, ap: 0 } };
+
 export const NO_ADVICE: Advice = {
   plan: NO_PLAN_VIEW, todo: [], moments: [], formation: null, matches: [], traits: [], targetUnitIds: [], shop: null, economy: null, needs: [], withAugment: [],
+  recommend: NO_RECOMMEND,
 };
 
 const CANDIDATES = 3;
@@ -19,9 +22,16 @@ const WHEN_SETTLED = 2;
 const UNLOCK_STAGE = 3;
 const UNLOCK_GAP = 2;
 
-/** Nothing shows which augments the player took, so lineups that hang on one wait to be locked. */
+/** Lineups that hang on an augment wait until the player says they took it, or picks or locks one. */
 const gated = (l: EngineLineup, view: StateView, plan: PlanState) =>
-  l.id !== view.lockedLineup && l.id !== plan.lineupId && !!l.needsAugment?.length;
+  l.id !== view.lockedLineup && l.id !== plan.lineupId && !!l.needsAugment?.length && !l.needsAugment.some((id) => view.augments.includes(id));
+
+/** Shown in each group of the recommendations. */
+const SHOWN = 2;
+/** Going for three stars with nothing pointing to it is no way to go. */
+const opened = (r: Recommendation) => r.kind === "fast" || r.reasons.length > 0;
+
+const handOf = (view: StateView) => ({ ...placeOf(view), augments: view.augments });
 
 const placeOf = (view: StateView) => ({ label: view.round?.label ?? null, board: view.board?.units ?? [], bench: view.bench });
 
@@ -35,8 +45,9 @@ export function updatePlan(
   const place = placeOf(view);
   const shop = view.shop?.flatMap((s) => (s.kind === "unit" ? [s.unitId] : [])) ?? [];
   const unlocked = unlockedNow({ ...place, gold: combatGold, level: view.level?.value ?? null }, shop, db, season);
+  const routes = recommend(handOf(view), lineups, season, db).routes.filter(opened).map((r) => ({ lineupId: r.lineupId, score: r.score / 100 }));
   return {
-    ...nextPlan(plan, rankRoutes(place, lineups, season), place.label, locked, lineups, season),
+    ...nextPlan(plan, routes, place.label, locked, lineups, season, view.pickedLineup),
     unlocked: [...new Set([...plan.unlocked, ...unlocked])],
   };
 }
@@ -51,8 +62,10 @@ export function advise(
   const unitIds = place.board.map((p) => p.unitId);
   const target = lineups.find((l) => l.id === plan.lineupId) ?? null;
 
-  // With no units every lineup matches equally badly.
-  const ranked = !unitIds.length && !place.bench.length ? [] : season ? rankRoutes(place, lineups, season) : matchLineups(unitIds, lineups);
+  // With nothing to go by every lineup is as good as the next.
+  const known = unitIds.length > 0 || place.bench.length > 0 || view.augments.length > 0;
+  const recommended = known && season ? recommend(handOf(view), lineups, season, db) : null;
+  const ranked = recommended?.routes.filter(opened) ?? (unitIds.length ? matchLineups(unitIds, lineups) : []);
   const ids = [...new Set([...(target ? [target.id] : []), ...ranked.map((r) => r.lineupId)])].slice(0, CANDIDATES);
   const matches = ids.flatMap((id) => matchLineups(unitIds, lineups.filter((l) => l.id === id)));
 
@@ -126,6 +139,7 @@ export function advise(
     economy,
     needs: season && target ? lineupNeeds(target, position, db, season) : [],
     withAugment: library.filter((l) => gated(l, view, plan)).map((l) => ({ lineupId: l.id, name: l.name, augmentIds: l.needsAugment! })),
+    recommend: recommended ? recommendView(recommended, lineups, season) : NO_RECOMMEND,
   };
 }
 
@@ -137,4 +151,16 @@ export function uncertainTarget(bench: readonly BenchUnit[], advice: Advice): Be
   const missing = advice.plan.lineupId === null ? [] : (advice.matches[0]?.missing ?? []);
   const confirmed = new Set(bench.filter((u) => u.status === "confirmed").map((u) => u.unitId));
   return bench.findLast((u) => u.status !== "confirmed" && missing.includes(u.unitId) && !confirmed.has(u.unitId)) ?? null;
+}
+
+/** The best of each kind. A reroll lineup shows once something points to it: without its units it is no way to go. */
+function recommendView({ routes, direction }: Recommendations, lineups: readonly EngineLineup[], season: EngineSeason | null): RecommendView {
+  const view = (kind: "reroll" | "fast") => routes
+    .filter((r) => r.kind === kind && opened(r))
+    .slice(0, SHOWN)
+    .map((r) => {
+      const l = lineups.find((x) => x.id === r.lineupId)!;
+      return { ...r, name: l.name, tempo: (season && tempoOf(l, season)?.name) || null };
+    });
+  return { reroll: view("reroll"), fast: view("fast"), direction };
 }

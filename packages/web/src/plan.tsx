@@ -1,10 +1,13 @@
-// The plan for the game and what to do this round (issue 23): the engine's, so
-// it is there before the coach has thought.
+// The plan for the game and how much each lineup is worth heading for (issues
+// 23, 24): the engine's, so it is there before the coach has thought.
 
-import type { Advice, GuideView, ManualAction, StateView } from "@tft-master/core";
+import type { Advice, GuideView, ManualAction, RecommendedRoute, StateView } from "@tft-master/core";
 import { lineupName } from "./format.ts";
 
-const STATUS = { open: "", leaning: "倾向", settled: "已定", locked: "已锁定" };
+/** Until the big roll the recommendations are what to decide by; after it they fold away. */
+const DECIDING_UNTIL = 3;
+
+const DIRECTION = { ad: "物理", ap: "法系" } as const;
 
 export function PlanPanel({ view, advice, guide, planning, disabled, act }: {
   view: StateView;
@@ -16,25 +19,48 @@ export function PlanPanel({ view, advice, guide, planning, disabled, act }: {
   disabled: boolean;
   act: (action: ManualAction) => void;
 }) {
-  const { plan, matches, moments } = advice;
-  if (!view.round || (!plan.lineupId && !matches.length)) return null;
+  const { plan, moments, recommend } = advice;
+  const any = recommend.reroll.length + recommend.fast.length > 0;
+  if (!view.round || (!plan.lineupId && !any)) return null;
   // The roll card says what the next step would.
   const next = moments.some((m) => m.kind === "roll") ? null : plan.next;
   const stage = Number(view.round.label?.split("-")[0]);
   const say = guide?.notes.filter(({ stages }) => stages && stage >= stages[0] && stage <= stages[1]) ?? [];
+  const locked = plan.status === "locked";
+  const list = any && <Recommend advice={advice} locked={view.lockedLineup} disabled={disabled} act={act} />;
   return <section class="plan" aria-label="计划">
-    {plan.name !== null ? <>
+    {plan.name !== null && <>
       <p class="route"><b>{lineupName(plan.name).short}</b>
-        <span class="muted">{[plan.tempo, STATUS[plan.status]].filter(Boolean).join(" · ")}</span></p>
+        <span class="muted">{[plan.tempo, locked ? "已锁定" : "目标"].filter(Boolean).join(" · ")}</span></p>
       {plan.changedFrom !== null && <p class="changed">从{lineupName(plan.changedFrom).short}改走这套</p>}
       {next !== null && <p>下一步：{next}</p>}
       {say.length > 0 && <details class="say" open={!planning} key={String(planning)}><summary>攻略怎么说</summary>{say.map(({ title, text }) => <p key={title}><b>{title}</b> {text}</p>)}</details>}
-    </> : matches.length > 0 && <>
-      <p class="muted">还没定阵容，可以走：</p>
-      <ul class="routes">{matches.map(({ lineupId, name }) => <li key={lineupId}>
-        <button class="lock" disabled={disabled} aria-label={`走${lineupName(name).short}`}
-          onClick={() => act({ kind: "lockLineup", lineupId })}>{lineupName(name).short}</button>
-      </li>)}</ul>
     </>}
+    {list && (stage <= DECIDING_UNTIL && !locked ? list : <details class="say"><summary>推荐度</summary>{list}</details>)}
   </section>;
+}
+
+/** Going for three stars and levelling, each its best few; tap a name to head for it, or lock it. */
+function Recommend({ advice, locked, disabled, act }: {
+  advice: Advice; locked: string | null; disabled: boolean; act: (action: ManualAction) => void;
+}) {
+  const { reroll, fast, direction } = advice.recommend;
+  const way = direction.kind && DIRECTION[direction.kind];
+  const row = (r: RecommendedRoute) => {
+    const name = lineupName(r.name).short;
+    const target = advice.plan.lineupId === r.lineupId;
+    return <li key={r.lineupId} class={target ? "target" : undefined}>
+      <button class="pick" disabled={disabled || target} aria-label={`选${name}`} onClick={() => act({ kind: "pickLineup", lineupId: r.lineupId })}>
+        <b>{name}</b><span class="score" aria-label={`推荐度 ${r.score}`}>{r.score}</span>
+      </button>
+      <span class="why muted">{r.reasons.join(" · ")}</span>
+      <button class="lock" aria-pressed={locked === r.lineupId} disabled={disabled} aria-label={`${locked === r.lineupId ? "解锁" : "锁定"}${name}`}
+        onClick={() => act({ kind: "lockLineup", lineupId: locked === r.lineupId ? null : r.lineupId })}>{locked === r.lineupId ? "已锁" : "锁定"}</button>
+    </li>;
+  };
+  return <div class="recommend">
+    {reroll.length > 0 && <><h3>追三星</h3><ul>{reroll.map(row)}</ul></>}
+    {fast.length > 0 && <><h3>过渡{way ? ` · ${way}` : ""}{direction.ad + direction.ap > 0 && <span class="muted">（物理装 {direction.ad} · 法系装 {direction.ap}）</span>}</h3>
+      <ul>{fast.map(row)}</ul></>}
+  </div>;
 }

@@ -81,7 +81,7 @@ export function App({ hello, state, coach, settings, screen, connected, send, wi
         onSettings={() => setPage("settings")}
         onRetry={canAsk && coach ? () => send({ type: "ask", question: coach.question }) : null}
         onRoute={connected && coach?.route && coach.route.lineupId !== advice?.plan.lineupId ? (lineupId) => act({ kind: "lockLineup", lineupId }) : null} />
-      {view && advice && <Moments advice={advice} catalog={catalog} byId={byId} disabled={!connected} act={act} />}
+      {view && advice && <Moments advice={advice} taken={view.augments} catalog={catalog} byId={byId} disabled={!connected} act={act} />}
       {view && advice && <ShopPanel view={view} advice={advice} byId={byId} />}
       {question && <div class="question">
         <span>买过的{unitName(question.unitId, byId.get(question.unitId))}还在吗？</span>

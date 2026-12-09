@@ -1,7 +1,7 @@
 // The strategy library (issue 23): the guides the user keeps in a folder of their
 // own, which are read here and go nowhere else, or else the official lineups.
 
-import { GRADES, orderOf, type Gear, type LevelGoal } from "@tft-master/core";
+import { AUGMENT_KINDS, GRADES, ITEM_KINDS, orderOf, type Gear, type LevelGoal } from "@tft-master/core";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { inferTempo, parseLineups, parsePlace, type Lineup, type LineupNotes, type LineupUnit } from "./lineups.ts";
@@ -22,6 +22,11 @@ const NOTES: readonly string[] = [
 ] satisfies (keyof LineupNotes)[];
 const MAX_UNITS = 14;
 
+const kindOf = <K extends string>(kinds: readonly K[], field: string) => (v: unknown): K => {
+  if (!kinds.includes(v as K)) throw new DataFormatError(`${field} 只能写 ${kinds.join("、")}：${String(v)}`);
+  return v as K;
+};
+
 /**
  * One guide from a user's file. It may name units, items and augments by id or
  * the way the game does. Throws with what is wrong with it.
@@ -39,6 +44,7 @@ export function parseGuide(value: unknown, db: GameDatabase): Lineup {
   const unit = resolve([...db.units].sort((a, b) => Number(b.inShop) - Number(a.inShop)), "弈子");
   const item = resolve(db.items, "装备");
   const augment = resolve(db.augments, "海克斯");
+  const trait = resolve(db.traits, "羁绊");
 
   const id = text(g.id);
   if (!/^\d{1,12}$/.test(id)) throw new DataFormatError("id 要是数字");
@@ -103,7 +109,10 @@ export function parseGuide(value: unknown, db: GameDatabase): Lineup {
     enter: {
       items: list(enter.items).map(item),
       units: list(enter.units).map(unit),
+      traits: list(enter.traits).map(trait),
       augments: list(enter.augments).map(augment),
+      itemKinds: list(enter.itemKinds).map(kindOf(ITEM_KINDS, "itemKinds")),
+      augmentKinds: list(enter.augmentKinds).map(kindOf(AUGMENT_KINDS, "augmentKinds")),
       ...(text(enter.text) && { text: text(enter.text) }),
     },
     needsAugment: list(g.needsAugment).map(augment),

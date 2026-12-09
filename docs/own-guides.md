@@ -26,7 +26,7 @@
       "levels": [{ "round": "4-1", "level": 8 }],
       "components": ["女神之泪", "无用大棒"],
       "augments": { "recommended": ["玻璃大炮"], "alternatives": [] },
-      "enter": { "text": "开局有眼泪或大棒" },
+      "enter": { "items": ["女神之泪", "无用大棒"], "itemKinds": ["ap"], "text": "开局有眼泪或大棒" },
       "notes": { "core": "……", "early": "……", "middle": "……", "late": "……" }
     }
   ]
@@ -44,7 +44,7 @@
 | `gear` | 各弈子的装备：`sets` 是成套的，首选在前；`artifacts` 神器、`radiants` 光明装、`emblems` 转职是单件 |
 | `components` | 选秀优先拿的散件，最想要的在前 |
 | `needsAugment` | 没有就不该玩的海克斯，有其中一个即可。写了就不会自动推荐，要在「阵容」页锁定 |
-| `enter` | 适合玩的开局：`text` 用一句话说，或用 `items`、`units`、`augments` 列出来 |
+| `enter` | 适合玩的开局，选路线时按它算推荐度：`units`（开局有对子或两星的弈子）、`traits`（开局有好几个不同弈子的羁绊）、`items`（散件、成装、神器或纹章）、`itemKinds`（`ad` 物理、`ap` 法系）、`augments`（具体的海克斯）、`augmentKinds`（`economy` 经济、`artifact` 神器、`emblem` 转职、`hero` 专属），任意一项命中都算；`text` 用一句话说，只显示、不参与计算 |
 | `notes` | 打法，教练会看：`core`、`early`、`middle`、`late`，以及 `rolling`、`unlock`、`items`、`augments`、`positioning`、`matchups`、`tips` |
 | `quality` | 评级。写 S、A、B、C、D 时，选路线会优先评级高的 |
 | `author`、`updatedAt`、`difficulty`、`stats` | 可选，只用来显示或给教练看 |

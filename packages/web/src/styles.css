@@ -70,7 +70,18 @@ nav button:focus-visible { outline-offset: -3px; }
 .route { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .route b { font-size: 15px; color: var(--text); }
 .changed, .todo .survive, .todo .unlock { color: var(--warn); }
-.routes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+/* Recommendations (issue 24): name and score to head for it, what points to it, a lock. */
+.recommend { display: grid; gap: 4px; margin-top: 2px; }
+.recommend h3 { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: var(--mute); }
+.recommend h3 .muted { font-weight: 400; }
+.recommend ul { display: grid; gap: 4px; }
+.recommend li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; }
+.recommend li.target .pick { box-shadow: inset 0 0 0 1px var(--accent); }
+.recommend .pick { display: inline-flex; align-items: baseline; gap: 6px; padding: 2px 8px; min-height: 28px; text-align: left; }
+.recommend .pick:disabled { opacity: 1; cursor: default; }
+.recommend .pick b { color: var(--text); font-size: 13.5px; }
+.recommend .score { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; }
+.recommend .why { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
 .todo { display: grid; gap: 2px; }
 .todo li { position: relative; padding-left: 14px; }
 .todo li::before { content: "›"; position: absolute; left: 2px; }
@@ -91,6 +102,18 @@ nav button:focus-visible { outline-offset: -3px; }
 .augments .tier1 { --tier: #b9c4cb; }
 .augments .tier2 { --tier: #f2b632; }
 .augments .tier3 { --tier: #d58cff; }
+.augments li:has(> button) { padding: 0; border: 0; }
+.augments button { padding: 2px 8px; min-height: 26px; border: 1px solid var(--line); border-left: 3px solid var(--tier, var(--line)); border-radius: 6px; background: none; color: var(--text); }
+.augments button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #0d1f1a; }
+.augment-picker { display: grid; gap: 6px; margin-top: 8px; }
+.augment-picker input { width: 100%; }
+.augment-picker .taken, .augment-picker .found { display: flex; flex-wrap: wrap; gap: 5px; }
+.augment-picker .taken li { display: inline-flex; align-items: center; gap: 2px; padding-left: 8px; border: 1px solid var(--accent); border-radius: 6px; }
+.augment-picker .x { min-height: 24px; padding: 0 6px; border: 0; background: none; color: var(--mute); }
+.augment-picker .found button { padding: 2px 8px; border-left: 3px solid var(--tier, var(--line)); }
+.augment-picker .tier1 { --tier: #b9c4cb; }
+.augment-picker .tier2 { --tier: #f2b632; }
+.augment-picker .tier3 { --tier: #d58cff; }
 .grab { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; counter-reset: grab; }
 .grab li { display: flex; align-items: center; gap: 8px; counter-increment: grab; }
 .grab li::before { content: counter(grab); width: 1em; color: var(--mute); }
