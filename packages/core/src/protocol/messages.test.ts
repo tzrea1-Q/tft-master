@@ -48,6 +48,13 @@ describe("parseClientMessage", () => {
     expect(parseClientMessage(text)).toBeNull();
   });
 
+  it("accepts turning key screenshots on or off and opening their folder, and nothing else", () => {
+    expect(parseClientMessage(JSON.stringify({ type: "snapshots", enabled: false }))).toEqual({ type: "snapshots", enabled: false });
+    expect(parseClientMessage(JSON.stringify({ type: "snapshots", action: "open" }))).toEqual({ type: "snapshots", action: "open" });
+    expect(parseClientMessage(JSON.stringify({ type: "snapshots", enabled: "yes" }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ type: "snapshots", action: "delete" }))).toBeNull();
+  });
+
   it("accepts what to do with the guides folder, and nothing else", () => {
     expect(parseClientMessage(JSON.stringify({ type: "guides", action: "reload", x: 1 }))).toEqual({ type: "guides", action: "reload" });
     expect(parseClientMessage(JSON.stringify({ type: "guides", action: "open" }))).toEqual({ type: "guides", action: "open" });

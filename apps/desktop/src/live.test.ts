@@ -88,7 +88,8 @@ describe("live game files", () => {
       const collapse = (xs: string[]) => xs.filter((x, i) => x !== xs[i - 1]);
       expect(collapse(got)).toEqual(collapse(expected));
       expect(got.length).toBeGreaterThanOrEqual(collapse(expected).length);
-      expect(live.record().view.round?.label).toBe("6-6"); // what would have come next
+      // The game is over: only where it ended is left (S22).
+      expect(live.record().view).toMatchObject({ ended: true, round: null, board: null, standing: replayed.record().view.standing });
       expect(source.selfPuuid).toBe("anonymized-local-player-puuid");
     } finally {
       rmSync(dir, { recursive: true, force: true });

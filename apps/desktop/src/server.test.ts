@@ -98,8 +98,13 @@ describe("local server", () => {
     const seen = [...new Set(labels(messages))];
     expect(seen.slice(0, 5)).toEqual(["1-2", "1-3", "1-4", "2-1", "2-2"]);
     expect(seen).toContain("4-7");
-    const last = messages.at(-1);
-    expect(last?.type === "state" && last.view.board?.units.length).toBeGreaterThan(0);
+    const states = messages.flatMap((m) => (m.type === "state" ? [m.view] : []));
+    expect(states.some((v) => (v.board?.units.length ?? 0) > 0)).toBe(true);
+    // Once the game is over only where it ended is left (S22).
+    const last = () => messages.findLast((m) => m.type === "state");
+    await until(() => { const m = last(); return m?.type === "state" && m.view.ended; });
+    const m = last();
+    expect(m?.type === "state" && m.view).toMatchObject({ ended: true, board: null });
   });
 
   it("applies actions from the page and echoes the new state to every page", async () => {

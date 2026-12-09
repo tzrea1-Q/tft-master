@@ -32,6 +32,8 @@ export interface Position {
 export interface SlotAdvice {
   unitId: string;
   buy: boolean;
+  /** To buy, and a must (S22): what the lineup needs rather than what may come in handy. */
+  strong: boolean;
   /** The reason, in a word. */
   word: string;
   /** One-star copies owned. */
@@ -46,6 +48,9 @@ export interface SlotAdvice {
 }
 
 const copies = (star: number) => 3 ** (star - 1);
+
+/** Lineups starting the way the player has, besides the candidates, that the shop buys for early on. */
+const STARTS = 2;
 
 /**
  * One-star copies owned, by unit. Those that left the board and may have been
@@ -139,12 +144,15 @@ export function shopAdvice(
   const starts = stage !== null && stage <= 3
     ? matchLineups([...owned.keys()], lineups.map((l) => ({ ...l, units: (l.boards?.early ?? []).map(asUnit) })))
     : [];
-  const candidateIds = (p.plan?.settled ? p.matches : [...p.matches, ...starts].filter((m) => m.ratio > 0)).map((m) => m.lineupId);
+  // Not every lineup that shares a unit: the best few that are taking shape (S22).
+  const shaping = [...p.matches.filter((m) => m.ratio > 0), ...starts.filter((m) => m.ratio > 0).slice(0, STARTS)];
+  const candidateIds = (p.plan?.settled ? p.matches : shaping).map((m) => m.lineupId);
   const candidates = lineups.filter((l) => candidateIds.includes(l.id));
   const inCandidates = names(candidates.flatMap(boardsOf));
   const inTarget = names(target?.units.map((u) => u.unitId) ?? []);
   const fielded = names(p.board.map((u) => u.unitId));
-  const early = lineups.map((l) => names(l.boards?.early ?? []));
+  const early = lineups.filter((l) => l.boards?.early.length).map((l) => names(l.boards!.early));
+  const stapleIn = Math.max(1, Math.ceil(season.strategy.stapleShare * early.length));
   const ownedByName = new Map<string, number>();
   for (const [id, n] of owned) ownedByName.set(name(id), (ownedByName.get(name(id)) ?? 0) + n);
   const inShop = new Map<string, number>();
@@ -172,8 +180,9 @@ export function shopAdvice(
       pair: have > 0,
       fielded: fielded.has(unit),
       target: inTarget.has(unit),
+      settled: p.plan?.settled === true,
       candidate: inCandidates.has(unit),
-      staple: early.filter((l) => l.has(unit)).length >= season.strategy.stapleIn,
+      staple: early.filter((l) => l.has(unit)).length >= stapleIn,
       activatesTrait: !fielded.has(unit) && tiers([...boardIds, unitId]).some((t) => !tiersNow.has(t)),
       shortOfUnits: p.level !== null && bodies < p.level,
     };
@@ -189,7 +198,7 @@ export function shopAdvice(
     const buy = not === null;
     const word = not ?? rule!.word;
     const odds = p.level === null ? null : unitOdds({ unitId, want: missing, level: p.level, gold, owned }, db, season);
-    return { rank: index < 0 ? rules.length : index, advice: { unitId, buy, word, owned: have - taken, missing, star, interest: lost, odds } };
+    return { rank: index < 0 ? rules.length : index, advice: { unitId, buy, strong: buy && rule?.strong === true, word, owned: have - taken, missing, star, interest: lost, odds } };
   };
 
   // The gold goes to the best reasons first: each slot is judged with what the ones before it leave.

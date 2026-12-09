@@ -1,6 +1,6 @@
 // Between the main process and the one that looks at the screen.
 
-import type { BenchSlot, HudReading } from "@tft-master/vision";
+import type { BenchSlot, HudReading, Pixels } from "@tft-master/vision";
 
 /** What a look at the screen found. */
 export type Look =
@@ -16,10 +16,14 @@ export type ToScreen =
   | { type: "look"; on: boolean }
   /** The season's item icons as Tencent serves them (PNG), to know the item bench by. */
   | { type: "icons"; icons: [id: string, png: Uint8Array][] }
+  /** A screenshot of the game's client area, to keep (S22). */
+  | { type: "capture"; tag: string }
   /** Check that everything loads and works on this machine, without a game. */
   | { type: "selfTest" };
 
 export type FromScreen =
   | { type: "look"; look: Look }
   | { type: "error"; message: string }
+  /** The screenshot asked for; null when the game was not in front. */
+  | { type: "captured"; tag: string; at: number; pixels: Pixels | null }
   | { type: "selfTest"; ok: boolean; message: string };

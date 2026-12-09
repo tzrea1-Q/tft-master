@@ -8,6 +8,13 @@ import { Portrait, unitName } from "./unit.tsx";
 
 type Slot = NonNullable<NonNullable<Advice["shop"]>[number]>;
 
+/** Three ways a slot can go (S22): what the lineup needs, what may come in handy, and the rest. */
+const TIERS = {
+  must: { css: "buy must", say: "必买", mark: "必买" },
+  may: { css: "buy", say: "可买", mark: "可买" },
+  skip: { css: "skip", say: "不买", mark: "✗" },
+} as const;
+
 function Detail({ slot, name }: { slot: Slot; name: string }) {
   return <div class="slot-detail" role="status">
     <p><b>{name}</b>：{slot.missing > 0 ? `有 ${slot.owned} 张，再 ${slot.missing} 张到 ${slot.star}★` : `有 ${slot.owned} 张，够了`}</p>
@@ -34,13 +41,14 @@ export function ShopPanel({ view, advice, byId }: {
       const name = unitName(slot.unitId, unit);
       const verdict = shop?.[i];
       const active = open?.slot === i && open.unitId === slot.unitId;
+      const tier = verdict && TIERS[verdict.strong ? "must" : verdict.buy ? "may" : "skip"];
       return <li key={i}>
-        <button class={verdict ? (verdict.buy ? "buy" : "skip") : ""} aria-expanded={active} disabled={!verdict}
-          aria-label={verdict ? `${name}，${verdict.buy ? "买" : "不买"}，${verdict.word}` : name}
+        <button class={tier?.css ?? ""} aria-expanded={active} disabled={!verdict}
+          aria-label={verdict ? `${name}，${tier!.say}，${verdict.word}` : name}
           onClick={() => setOpen(active ? null : { slot: i, unitId: slot.unitId })}>
           <Portrait id={slot.unitId} unit={unit} />
           <span class="label">{name}</span>
-          {verdict && <span class="verdict">{verdict.buy ? "✓" : "✗"} {verdict.word}</span>}
+          {verdict && <span class="verdict">{tier!.mark} {verdict.word}</span>}
         </button>
       </li>;
     })}</ol>

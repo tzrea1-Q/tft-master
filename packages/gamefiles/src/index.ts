@@ -22,4 +22,4 @@ export { identifySelf, SelfNotFoundError } from "./self.ts";
 export { loadRecording, type Recording, type TimelineEvent } from "./recording.ts";
 export { replay, type ReplayOptions } from "./replay.ts";
 export { formatBoard, parseChessNames } from "./format.ts";
-export { EOG_FILE, LiveGameFiles, LOG_FILE, type LiveBoardEvent, type LiveEvent, type LiveSourceOptions } from "./live.ts";
+export { EOG_FILE, LiveGameFiles, LOG_FILE, type LiveBoardEvent, type LiveEvent, type LiveGameStartEvent, type LiveSourceOptions } from "./live.ts";

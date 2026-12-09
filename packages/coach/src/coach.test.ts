@@ -72,7 +72,7 @@ it("renders the engine's word on the shop, the plan and what to do", () => {
       plan: { status: "leaning", lineupId: "7", name: "甲阵", tempo: "速升 8 级", next: "4-2 升 8 级", changedFrom: null },
       todo: [{ kind: "level", text: "升 7 级，花 8 金" }],
       matches: [{ lineupId: "7", name: "甲阵", ratio: 0.5, have: ["a"], missing: ["b"] }],
-      shop: [{ unitId: "a", buy: true, word: "升星", owned: 2, missing: 1, star: 2, interest: 0, odds }, null],
+      shop: [{ unitId: "a", buy: true, strong: true, word: "升星", owned: 2, missing: 1, star: 2, interest: 0, odds }, null],
       needs: [{ unitId: "b", star: 2, missing: 2, odds, unlock: null }, { unitId: "a", star: 1, missing: 1, odds, unlock: "……" }],
     },
   }, db, { formatTime: () => "" });

@@ -6,6 +6,7 @@ import { fromGameFiles } from "@tft-master/core";
 import { loadLibrary, seasonConfig, syncDatabase } from "@tft-master/data";
 import { LiveGameFiles } from "@tft-master/gamefiles";
 import { GameRecordStore } from "@tft-master/record";
+import type { Pixels } from "@tft-master/vision";
 import { vocabulary } from "@tft-master/vision/hud";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -14,6 +15,7 @@ import { Coach } from "./coach.ts";
 import { SettingsStore, type KeyCipher } from "./llm-settings.ts";
 import { Recorder } from "./recorder.ts";
 import { replayInto } from "./replay.ts";
+import { Snapshots } from "./screen/snapshots.ts";
 import { ScreenWatch, type ScreenProcess } from "./screen/watch.ts";
 import { startServer, type RunningServer } from "./server.ts";
 import { Session } from "./session.ts";
@@ -40,6 +42,8 @@ export interface ServicesOptions {
   recordPath: string | null;
   /** Shows a folder to the user (Electron's shell); absent where nothing can. */
   openFolder?: ((dir: string) => void) | null;
+  /** JPEG for the screenshots kept of key moments (Electron's encoder); without it none are kept. */
+  encodeJpeg?: ((pixels: Pixels) => Uint8Array) | null;
   /** Starts the process that reads the screen; absent where that cannot be done. */
   startScreen?: (() => ScreenProcess) | null;
   log?: (line: string) => void;
@@ -72,7 +76,22 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
     ? new Recorder({ session, store, source: opts.replay ? "replay" : "live", log })
     : null;
   // A replay is not what is on the screen.
-  const screen = new ScreenWatch({ session, start: opts.replay ? null : (opts.startScreen ?? null), settingsDir: opts.settingsDir, log });
+  let snapshots: Snapshots | null = null;
+  const screen = new ScreenWatch({
+    session, start: opts.replay ? null : (opts.startScreen ?? null), settingsDir: opts.settingsDir, log,
+    onCapture: (tag, at, pixels) => snapshots?.save(tag, at, pixels),
+    onBench: (bench) => snapshots?.noteBench(bench),
+  });
+  // Screenshots of key moments, kept on this machine to improve recognition by (S22).
+  const snapshotsDir = join(opts.settingsDir, "snapshots");
+  const { encodeJpeg } = opts;
+  if (!opts.replay && opts.startScreen && encodeJpeg) {
+    snapshots = new Snapshots({
+      session, dir: snapshotsDir, encode: encodeJpeg, log,
+      capture: (tag) => screen.capture(tag),
+      enabled: () => screen.keepsSnapshots,
+    });
+  }
   const guidesDir = join(opts.settingsDir, "guides");
   mkdirSync(guidesDir, { recursive: true });
   /** Reads the guides again; there is nothing to read them against until the database is in. */
@@ -90,6 +109,13 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
         if (!ctx.local) return;
         if (message.action === "open") opts.openFolder?.(guidesDir);
         else void reload?.();
+      } else if (message.type === "snapshots") {
+        if (!ctx.local) return;
+        if ("enabled" in message) screen.setSnapshots(message.enabled);
+        else {
+          mkdirSync(snapshotsDir, { recursive: true });
+          opts.openFolder?.(snapshotsDir);
+        }
       } else if (message.type !== "setScreen") coach.handle(message, ctx);
       else if (ctx.local) screen.setEnabled(message.enabled);
     },
@@ -159,6 +185,7 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
       abort.abort();
       live?.stop();
       screen.stop();
+      snapshots?.stop();
       coach.stop();
       recorder?.stop();
       await server.close();

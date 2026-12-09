@@ -1,4 +1,4 @@
-import type { BenchSlot, HudReading } from "@tft-master/vision";
+import type { BenchSlot, HudReading, Pixels } from "@tft-master/vision";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,12 +6,12 @@ import { describe, expect, it } from "vitest";
 import type { ServerMessage } from "@tft-master/core";
 import { Session } from "../session.ts";
 import type { FromScreen, Look, ToScreen } from "./messages.ts";
-import { ScreenWatch, type ScreenProcess } from "./watch.ts";
+import { ScreenWatch, type ScreenProcess, type ScreenWatchOptions } from "./watch.ts";
 import { isGame } from "./win32.ts";
 
 const hud: HudReading = { stage: "1-2", level: 4, xp: { have: 2, need: 10 }, gold: 20, shop: [{ kind: "unit", unitId: "DA_Ahri19" }] };
 
-function setup(dir = mkdtempSync(join(tmpdir(), "tftm-screen-"))) {
+function setup(dir = mkdtempSync(join(tmpdir(), "tftm-screen-")), more: Partial<ScreenWatchOptions> = {}) {
   let now = 1000;
   const session = new Session({ now: () => now });
   session.apply({ type: "phaseEnd", at: 0, phase: "draft" }); // into 1-2
@@ -31,7 +31,7 @@ function setup(dir = mkdtempSync(join(tmpdir(), "tftm-screen-"))) {
   };
   const messages: ServerMessage[] = [];
   session.subscribe((m) => messages.push(m), { local: true });
-  const watch = new ScreenWatch({ session, start, settingsDir: dir });
+  const watch = new ScreenWatch({ session, start, settingsDir: dir, ...more });
   watch.setVocabulary({ units: new Map([["阿狸", "DA_Ahri19"]]), xpToNextLevel: { 4: 10 } });
   return {
     dir, session, watch, processes, messages,
@@ -55,7 +55,7 @@ describe("ScreenWatch", () => {
     t.look("hud", 5000);
     expect(t.states()).toBe(before + 1);
     expect(t.session.view()).toMatchObject({ gold: { value: 20, source: "screen" }, xp: { have: 2, need: 10 }, shop: hud.shop });
-    expect(t.status()).toEqual({ enabled: true, state: "reading", error: null, editable: true });
+    expect(t.status()).toEqual({ enabled: true, state: "reading", error: null, snapshots: true, editable: true });
   });
 
   it("holds the reading while the player is in another window, until the phase is over", () => {
@@ -110,6 +110,22 @@ describe("ScreenWatch", () => {
     t.watch.setEnabled(false);
     t.watch.setEnabled(true);
     expect(t.processes.at(-1)!.sent.map((m) => m.type)).toEqual(["vocabulary", "icons", "look"]);
+  });
+
+  it("asks for screenshots only while they are kept, keeps the setting, and passes on what comes back", () => {
+    const captured: [string, number, Pixels | null][] = [];
+    const t = setup(undefined, { onCapture: (...c) => void captured.push(c) });
+    t.watch.capture("start");
+    expect(t.processes[0]!.sent.at(-1)).toEqual({ type: "capture", tag: "start" });
+    const pixels: Pixels = { width: 1, height: 1, data: new Uint8Array(4) };
+    t.processes[0]!.emit({ type: "captured", tag: "start", at: 5, pixels });
+    expect(captured).toEqual([["start", 5, pixels]]);
+    t.watch.setSnapshots(false);
+    expect(t.status()).toMatchObject({ snapshots: false });
+    const sent = t.processes[0]!.sent.length;
+    t.watch.capture("start");
+    expect(t.processes[0]!.sent).toHaveLength(sent);
+    expect(setup(t.dir).status()).toMatchObject({ enabled: true, snapshots: false });
   });
 
   it("reports a crash instead of failing with it", () => {

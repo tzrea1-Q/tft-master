@@ -2,7 +2,7 @@
 // setting, and puts what it finds into the session.
 
 import { SCREEN_READING_TTL_MS, type ScreenStatus } from "@tft-master/core";
-import type { BenchSlot, HudReading, Vocabulary } from "@tft-master/vision";
+import type { BenchSlot, HudReading, Pixels, Vocabulary } from "@tft-master/vision";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Session } from "../session.ts";
@@ -22,6 +22,10 @@ export interface ScreenWatchOptions {
   start: (() => ScreenProcess) | null;
   settingsDir: string;
   log?: (line: string) => void;
+  /** A screenshot asked for with `capture` (null: the game was not in front). */
+  onCapture?: (tag: string, at: number, pixels: Pixels | null) => void;
+  /** Each look at the item bench, for what could not be named on it. */
+  onBench?: (bench: BenchSlot[]) => void;
 }
 
 /** With another window in front, the last reading of the phase holds for this long at most. */
@@ -32,6 +36,7 @@ export class ScreenWatch {
   private vocabulary: Vocabulary | null = null;
   private icons: [string, Uint8Array][] | null = null;
   private enabled: boolean;
+  private snapshots: boolean;
   private status: ScreenStatus["state"] = "starting";
   private error: string | null = null;
   /** The last reading, and the phase it was made in. */
@@ -41,7 +46,9 @@ export class ScreenWatch {
 
   constructor(opts: ScreenWatchOptions) {
     this.opts = opts;
-    this.enabled = this.load();
+    const saved = this.load();
+    this.enabled = saved.enabled;
+    this.snapshots = saved.snapshots;
     this.publish();
   }
 
@@ -56,14 +63,25 @@ export class ScreenWatch {
     this.process?.send({ type: "icons", icons });
   }
 
+  /** Whether screenshots of key moments are kept, and so asked for. */
+  get keepsSnapshots(): boolean {
+    return this.enabled && this.snapshots;
+  }
+
+  setSnapshots(snapshots: boolean): void {
+    this.snapshots = snapshots;
+    this.save();
+    this.publish();
+  }
+
+  /** Asks for a screenshot of the game; it comes to `onCapture`. Nothing while screenshots are not kept. */
+  capture(tag: string): void {
+    if (this.keepsSnapshots) this.process?.send({ type: "capture", tag });
+  }
+
   setEnabled(enabled: boolean): void {
     this.enabled = enabled;
-    try {
-      mkdirSync(this.opts.settingsDir, { recursive: true });
-      writeFileSync(this.settingsPath, JSON.stringify({ enabled }));
-    } catch (error) {
-      this.opts.log?.(`Saving the screen setting failed: ${String(error)}`);
-    }
+    this.save();
     this.status = "starting";
     this.error = null;
     this.run();
@@ -80,11 +98,23 @@ export class ScreenWatch {
     return join(this.opts.settingsDir, "screen-settings.json");
   }
 
-  private load(): boolean {
+  private save(): void {
     try {
-      return !existsSync(this.settingsPath) || (JSON.parse(readFileSync(this.settingsPath, "utf8")) as { enabled?: boolean }).enabled !== false;
+      mkdirSync(this.opts.settingsDir, { recursive: true });
+      writeFileSync(this.settingsPath, JSON.stringify({ enabled: this.enabled, snapshots: this.snapshots }));
+    } catch (error) {
+      this.opts.log?.(`Saving the screen setting failed: ${String(error)}`);
+    }
+  }
+
+  /** Both on unless turned off. */
+  private load(): { enabled: boolean; snapshots: boolean } {
+    try {
+      if (!existsSync(this.settingsPath)) return { enabled: true, snapshots: true };
+      const saved = JSON.parse(readFileSync(this.settingsPath, "utf8")) as { enabled?: boolean; snapshots?: boolean };
+      return { enabled: saved.enabled !== false, snapshots: saved.snapshots !== false };
     } catch {
-      return true;
+      return { enabled: true, snapshots: true };
     }
   }
 
@@ -114,12 +144,14 @@ export class ScreenWatch {
   private receive(message: FromScreen): void {
     if (message.type === "error") this.fail(message.message);
     if (message.type === "look") this.see(message.look);
+    if (message.type === "captured") this.opts.onCapture?.(message.tag, message.at, message.pixels);
   }
 
   private see(look: Look): void {
     const { session } = this.opts;
     const phaseAt = session.view().round?.phaseAt ?? null;
     if (look.kind === "hud") {
+      if (look.bench) this.opts.onBench?.(look.bench);
       this.last = { hud: look.hud, readAt: look.at, phaseAt };
       this.put(look.at, look.hud, look.bench);
     } else if (look.kind === "away" && this.last?.phaseAt === phaseAt && look.at - this.last.readAt <= AWAY_HOLD_MS) {
@@ -160,6 +192,7 @@ export class ScreenWatch {
       enabled: this.enabled,
       state: !this.opts.start ? "unsupported" : this.enabled ? this.status : "off",
       error: this.error,
+      snapshots: this.snapshots,
     });
   }
 }

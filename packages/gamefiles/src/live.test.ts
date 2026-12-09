@@ -204,6 +204,6 @@ describe("LiveGameFiles", () => {
     c.source.poll();
     writeFileSync(join(c.dir, LOG_FILE), HEADER + phase(T0 + 9000, "Draft"));
     c.source.poll();
-    expect(kinds(c.events)).toEqual(["draftEnd", "purchase", "purchase", "draftEnd"]);
+    expect(kinds(c.events)).toEqual(["draftEnd", "purchase", "purchase", "gameStart", "draftEnd"]);
   });
 });

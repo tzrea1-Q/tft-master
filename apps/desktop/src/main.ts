@@ -1,4 +1,4 @@
-import { app, BrowserWindow, safeStorage, shell, utilityProcess } from "electron";
+import { app, BrowserWindow, nativeImage, safeStorage, shell, utilityProcess } from "electron";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "./replay.ts";
@@ -61,6 +61,8 @@ app.whenReady().then(async () => {
     recordPath: smoke ? null : join(app.getPath("userData"), "records.sqlite"),
     startScreen: process.platform === "win32" && !smoke ? startScreen : null,
     openFolder: (dir) => void shell.openPath(dir),
+    // Screen pixels are BGRA, which is what Electron takes on Windows.
+    encodeJpeg: (p) => nativeImage.createFromBitmap(Buffer.from(p.data.buffer, p.data.byteOffset, p.data.byteLength), { width: p.width, height: p.height }).toJPEG(85),
     // The client writes its game files under %LOCALAPPDATA%\TFT\Saved\Logs (issue 15).
     liveDir:
       args.liveDir ??

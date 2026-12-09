@@ -269,6 +269,19 @@ describe("Coach answers", () => {
     expect(lastCoach(local)!.route).toEqual({ lineupId: "7", name: "阵7" });
   });
 
+  it("takes the answer off the page when the game is over", async () => {
+    const { session, asked, local } = setup({ env: ENV, answers: ["【指令】升级\n【理由】\n1. 经济好"] });
+    session.apply({ type: "phaseEnd", at: 0, phase: "draft" });
+    fight(session, 1000);
+    planning(session, 2000);
+    await settle();
+    expect(lastCoach(local)).toMatchObject({ status: "done" });
+    session.apply({ type: "gameEnd", at: 3000 });
+    await settle();
+    expect(lastCoach(local)).toBeNull();
+    expect(asked).toHaveLength(1);
+  });
+
   it("stops asking once the player is out", async () => {
     const { session, asked } = setup({ env: ENV });
     start(session, -4);
