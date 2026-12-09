@@ -249,7 +249,7 @@ describe("Coach answers", () => {
     const answers = Array.from({ length: 2 }, () => "【指令】换阵\n【理由】\n1. 更强\n【换路线】攻略#7");
     const { session, coach, local } = setup({ env: ENV, autoAskAllowed: false, answers });
     const lineups = ["7", "8"].map((id) => parseGuide({ id, name: `阵${id}`, units: [{ unit: "DA_Bee99", carry: true }] }, db));
-    session.setData(db, { lineups, own: 0, problems: [], strengthDate: null }, seasonConfig("2026.S19"));
+    session.setData(db, { lineups, own: false, problems: [] }, seasonConfig("2026.S19"));
     start(session);
     const playTo = (label: string) => {
       for (let at = 10_000; session.view().round!.label !== label; at += 1000) {

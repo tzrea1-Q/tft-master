@@ -2,7 +2,7 @@
 // sent as JSON over one WebSocket. The desktop window and the second screen
 // load the same page and speak the same protocol.
 
-import type { EconomyAdvice, Formation, LineupMatch, Moment, PlanStatus, SlotAdvice, TraitCount, UnitNeed } from "../engine/index.ts";
+import type { EconomyAdvice, EngineLineupUnit, Formation, Gear, Grade, LineupMatch, Moment, PlanStatus, SlotAdvice, TraitCount, UnitNeed } from "../engine/index.ts";
 import type { ManualAction, Piece, StateView } from "../state/index.ts";
 
 /** A unit the entry drawer can offer, with the keys its search matches on. */
@@ -43,20 +43,47 @@ export interface Catalog {
   items: CatalogItem[];
   /** The augments lineups want, by id. */
   augments: Record<string, CatalogAugment>;
-  /** What the guides say about where to stand, by lineup id. */
-  positioning: Record<string, string>;
+  /** The strategy library, best first. */
+  guides: GuideView[];
   library: LibraryView | null;
+}
+
+/** A lineup's guide. Somebody else's text: shown, never recorded. */
+export interface GuideView {
+  id: string;
+  name: string;
+  grade: Grade | null;
+  /** How it is played, e.g. "速升 8 级". */
+  tempo: string;
+  difficulty: string | null;
+  stats: string | null;
+  updatedAt: string;
+  /** Boards; the early one may be without places. */
+  late: EngineLineupUnit[];
+  early: EngineLineupUnit[];
+  /** What the game's own planner takes for them. */
+  codes: { early?: string; late?: string };
+  augments: { recommended: string[]; alternatives: string[] };
+  /** Augments it is not worth playing without; one will do. */
+  needsAugment: string[];
+  gear: Gear[];
+  notes: GuideNote[];
+}
+
+export interface GuideNote {
+  /** The stages it is for, if any. */
+  stages: [number, number] | null;
+  title: string;
+  text: string;
 }
 
 /** The strategy library, as the settings page shows it. */
 export interface LibraryView {
   lineups: number;
-  /** How many of them are the user's own. */
-  own: number;
+  /** Whether they are the user's own guides, or the official lineups. */
+  own: boolean;
   /** Files or lineups of the user's that could not be used, and why. */
   problems: string[];
-  /** The day of the statistics. */
-  strengthDate: string | null;
 }
 
 /** The plan for the game (issue 23), as the page shows it. */

@@ -10,6 +10,8 @@ export {
   type CatalogUnit,
   type ClientMessage,
   type CoachView,
+  type GuideNote,
+  type GuideView,
   type LibraryView,
   type LlmSettingsView,
   type PlanView,

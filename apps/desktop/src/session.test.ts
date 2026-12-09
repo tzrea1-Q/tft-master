@@ -60,7 +60,7 @@ describe("Session", () => {
     const before = got.at(-1);
     expect(before?.type === "state" && before.advice.matches).toEqual([]);
 
-    session.setData(db, { lineups, own: 0, problems: [], strengthDate: null });
+    session.setData(db, { lineups, own: false, problems: [] });
     const hello = got.findLast((m) => m.type === "hello");
     expect(hello?.type === "hello" && hello.catalog.units).toHaveLength(2);
     const after = got.at(-1);
@@ -83,7 +83,7 @@ describe("Session", () => {
     const guide = parseGuide({ id: "7", name: "测试阵容", units: [{ unit: "DA_Ahri19", carry: true }], augments: { recommended: ["DA_Aug"] } }, {
       ...db, augments: [{ id: "DA_Aug", name: "海克斯", tier: 1, description: "" }],
     });
-    session.setData(db, { lineups: [guide], own: 0, problems: [], strengthDate: null });
+    session.setData(db, { lineups: [guide], own: false, problems: [] });
     session.manual({ kind: "lockLineup", lineupId: "7" });
     session.apply({ type: "phaseEnd", at: 0, phase: "draft" });
     for (let round = 0; round < 2; round++) for (const phase of ["planning", "combat"] as const) session.apply({ type: "phaseEnd", at: 1, phase });

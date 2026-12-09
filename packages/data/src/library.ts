@@ -1,25 +1,24 @@
-// The strategy library (issue 23): the official lineups, plus the guides the user
-// keeps in a folder of their own, which are read here and go nowhere else.
+// The strategy library (issue 23): the guides the user keeps in a folder of their
+// own, which are read here and go nowhere else, or else the official lineups.
 
+import { GRADES, orderOf, type Gear, type LevelGoal } from "@tft-master/core";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { inferTempo, parseLineups, parsePlace, type Lineup, type LineupNotes, type LineupUnit } from "./lineups.ts";
 import type { GameDatabase } from "./model.ts";
-import { gradeLineups, loadCompStats, type CompStats } from "./strength.ts";
 import { DataFormatError, object } from "./tencent.ts";
 
 export interface Library {
   lineups: Lineup[];
-  /** How many are the user's own. */
-  own: number;
+  /** Whether they are the user's own guides. */
+  own: boolean;
   /** What was wrong with the user's guides. */
   problems: string[];
-  strengthDate: string | null;
 }
 
 const TEMPOS: readonly string[] = ["reroll5", "reroll6", "reroll7", "fast8", "fast9"] satisfies Lineup["tempo"][];
 const NOTES: readonly string[] = [
-  "core", "early", "middle", "late", "rolling", "unlock", "items", "augments", "positioning", "matchups",
+  "core", "early", "middle", "late", "rolling", "unlock", "items", "augments", "positioning", "matchups", "tips",
 ] satisfies (keyof LineupNotes)[];
 const MAX_UNITS = 14;
 
@@ -45,7 +44,7 @@ export function parseGuide(value: unknown, db: GameDatabase): Lineup {
   if (!/^\d{1,12}$/.test(id)) throw new DataFormatError("id 要是数字");
   const name = text(g.name);
   if (!name) throw new DataFormatError("缺少 name");
-  const units = list(g.units).map((v): LineupUnit => {
+  const placed = (v: unknown): LineupUnit => {
     const u = object(v, "units");
     const items = list(u.items).map(item);
     const star = Number(u.star ?? 2);
@@ -54,9 +53,29 @@ export function parseGuide(value: unknown, db: GameDatabase): Lineup {
     const at = u.at === undefined ? null : parsePlace(list(u.at)[0], list(u.at)[1]);
     if (u.at !== undefined && !at) throw new DataFormatError(`${String(u.unit)} 的站位不对`);
     return { unitId: unit(u.unit), star, items, carry: u.carry === true, ...(at && { at }) };
-  });
+  };
+  const units = list(g.units).map(placed);
   if (!units.length || units.length > MAX_UNITS) throw new DataFormatError("units 要有 1–14 个弈子");
   const boards = object(g.boards ?? {}, "boards");
+  const start = list(boards.early).map((v) => placed(typeof v === "string" ? { unit: v } : v));
+  const codes = object(g.codes ?? {}, "codes");
+  const code = (key: "early" | "late") => (text(codes[key]) ? { [key]: text(codes[key]) } : {});
+  const gear = list(g.gear).map((v): Gear => {
+    const entry = object(v, "gear");
+    const items = (key: string) => list(entry[key]).map(item);
+    return {
+      unitId: unit(entry.unit), sets: list(entry.sets).map((set) => list(set).map(item)),
+      artifacts: items("artifacts"), radiants: items("radiants"), emblems: items("emblems"),
+    };
+  });
+  const levels = list(g.levels).map((v): LevelGoal => {
+    const { round, level } = object(v, "levels");
+    if (typeof round !== "string" || !/^[1-9]-[1-7]$/.test(round) || !Number.isInteger(level)) throw new DataFormatError("levels 要写回合和等级");
+    return { round, level: level as number };
+  }).sort((a, b) => orderOf(a.round) - orderOf(b.round));
+  const rollAt = g.rollAt === undefined ? {} : { rollAt: Number(g.rollAt) };
+  if (rollAt.rollAt !== undefined && !(rollAt.rollAt >= 3 && rollAt.rollAt <= 10)) throw new DataFormatError("rollAt 要是 3–10");
+  const grade = GRADES.find((x) => x === text(g.quality));
   const augments = object(g.augments ?? {}, "augments");
   const enter = object(g.enter ?? {}, "enter");
   const tempo = g.tempo === undefined ? inferTempo(units, db) : g.tempo;
@@ -70,9 +89,15 @@ export function parseGuide(value: unknown, db: GameDatabase): Lineup {
     author: text(g.author),
     updatedAt: text(g.updatedAt),
     units,
-    boards: { early: list(boards.early).map(unit), middle: list(boards.middle).map(unit) },
+    boards: { early: start.map((u) => u.unitId), middle: list(boards.middle).map(unit) },
+    start,
+    codes: { ...code("early"), ...code("late") },
     unlockUnitIds: list(g.unlocks).map(unit),
-    levels: {},
+    gear,
+    ...((levels.length || g.rollAt !== undefined) && { pace: { levels, ...rollAt } }),
+    ...(grade && { grade }),
+    ...(text(g.difficulty) && { difficulty: text(g.difficulty) }),
+    ...(text(g.stats) && { stats: text(g.stats) }),
     augments: { recommended: list(augments.recommended).map(augment), alternatives: list(augments.alternatives).map(augment) },
     tempo: tempo as Lineup["tempo"],
     enter: {
@@ -112,37 +137,17 @@ async function readGuides(dir: string, db: GameDatabase): Promise<{ guides: Line
   return { guides, problems };
 }
 
-/** Units in common, of all of both, for two lineups with a common carry to be the same. Needing the same augment will do too. */
-const SAME_FROM = 0.6;
-
-function same(a: Lineup, b: Lineup): boolean {
-  const ids = (l: Lineup, carry = false) => [...new Set(l.units.filter((u) => !carry || u.carry).map((u) => u.unitId))];
-  const common = (carry: boolean) => ids(a, carry).filter((id) => ids(b, carry).includes(id)).length;
-  if (a.needsAugment.some((id) => b.needsAugment.includes(id))) return true;
-  return common(true) > 0 && common(false) / (ids(a).length + ids(b).length - common(false)) >= SAME_FROM;
-}
-
+/**
+ * The user's guides, or the official lineups for who has none. Never both: they
+ * would contradict each other.
+ */
 export async function loadLibrary(opts: {
   db: GameDatabase;
   lineupsRaw: string | undefined;
-  /** Where statistics are cached; null does without. */
-  cacheDir: string | null;
   /** The user's guides; null if they have nowhere to be. */
   guidesDir: string | null;
-  fetch?: typeof fetch;
 }): Promise<Library> {
-  const { db } = opts;
-  const official = opts.lineupsRaw ? parseLineups(opts.lineupsRaw, db) : [];
-  const { guides, problems } = opts.guidesDir ? await readGuides(opts.guidesDir, db) : { guides: [], problems: [] };
-  const stats: CompStats | null = opts.cacheDir
-    ? await loadCompStats({ cacheDir: opts.cacheDir, db, ...(opts.fetch && { fetch: opts.fetch }) })
-    : null;
-  // The user's own take precedence.
-  const others = official.filter((l) => !guides.some((g) => g.id === l.id || same(g, l)));
-  return {
-    lineups: gradeLineups([...guides, ...others], stats),
-    own: guides.length,
-    problems,
-    strengthDate: stats?.date ?? null,
-  };
+  const { guides, problems } = opts.guidesDir ? await readGuides(opts.guidesDir, opts.db) : { guides: [], problems: [] };
+  if (guides.length) return { lineups: guides, own: true, problems };
+  return { lineups: opts.lineupsRaw ? parseLineups(opts.lineupsRaw, opts.db) : [], own: false, problems };
 }

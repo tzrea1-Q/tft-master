@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { uncertainTarget, type ClientMessage, type CoachView, type LlmSettingsView, type ManualAction,
   type ScreenStatusView, type ServerMessage, type StateView } from "@tft-master/core";
 import { CoachPanel, Composer } from "./coach.tsx";
-import { FormationMap } from "./formation.tsx";
+import { FORMATION_HINT, FormationMap } from "./formation.tsx";
 import { LineupPage, LineupProgress } from "./lineup.tsx";
 import { Moments } from "./moments.tsx";
 import { PiecesPage } from "./pieces.tsx";
@@ -58,6 +58,7 @@ export function App({ hello, state, coach, settings, screen, connected, send, wi
   const units = catalog?.units ?? [];
   const byId = new Map(units.map((unit) => [unit.id, unit]));
   const best = advice?.matches[0];
+  const guide = catalog?.guides.find((g) => g.id === advice?.plan.lineupId);
   const question = view && advice ? uncertainTarget(view.bench, advice) : null;
   const act = (action: ManualAction) => send({ type: "manual", action });
 
@@ -71,7 +72,7 @@ export function App({ hello, state, coach, settings, screen, connected, send, wi
 
   const match = <>
     <div class="scroll">
-      {view && advice && <PlanPanel view={view} advice={advice} disabled={!connected} act={act} />}
+      {view && advice && <PlanPanel view={view} advice={advice} guide={guide} disabled={!connected} act={act} />}
       {view && advice && <Moments advice={advice} catalog={catalog} byId={byId} disabled={!connected} act={act} />}
       <CoachPanel coach={coach} settings={settings} units={units} round={view?.round?.label ?? null}
         onSettings={() => setPage("settings")}
@@ -85,7 +86,8 @@ export function App({ hello, state, coach, settings, screen, connected, send, wi
       </div>}
       {advice?.formation?.now && <section class="block" aria-label="站位">
         <header><h2>站位</h2></header>
-        <FormationMap advice={advice} byId={byId} catalog={catalog} />
+        <FormationMap units={advice.formation.units} fielded={new Set(best?.have)} byId={byId} catalog={catalog} />
+        <p class="muted">{FORMATION_HINT}{guide?.notes.find((n) => n.title === "站位")?.text}</p>
       </section>}
       {!wide && view && best && advice.plan.lineupId !== null && <LineupProgress match={best} view={view} byId={byId} />}
     </div>

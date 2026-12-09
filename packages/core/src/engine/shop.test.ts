@@ -4,7 +4,7 @@ import { economyAdvice } from "./economy.ts";
 import { lineupNeeds } from "./needs.ts";
 import { unitOdds } from "./odds.ts";
 import type { EngineLineup } from "./lineups.ts";
-import { shopAdvice, type Position } from "./shop.ts";
+import { shopAdvice, tempoOf, type Position } from "./shop.ts";
 import { testDb as db } from "./test-db.ts";
 import { testSeason as season } from "./test-season.ts";
 
@@ -131,6 +131,16 @@ describe("economy advice", () => {
     const board = [piece("DA_Ace19", 2)];
     expect(advice({ label: "3-2", plan, board })).toBe("升 5 级，花 4 金");
     expect(advice({ level: 7, plan, board })).toBe("利息已满，超过 50 的金币可以花");
+  });
+
+  it("levels as the guide says where it departs from the tempo", () => {
+    const pace = (levels: { round: string; level: number }[], rollAt?: number, tempo: EngineLineup["tempo"] = "fast8") =>
+      tempoOf({ ...lineup, tempo, pace: { levels, ...(rollAt && { rollAt }) } }, season);
+    // The levels before it have to come sooner, too.
+    expect(pace([{ round: "2-5", level: 8 }], 8)).toMatchObject({ name: "速升 8 级", rollAt: 8, levels: [{ round: "2-5", level: 7 }, { round: "2-5", level: 8 }] });
+    expect(pace([{ round: "3-5", level: 7 }])).toMatchObject({ rollAt: 7, levels: [{ round: "3-5", level: 7 }] });
+    expect(pace([], 4, "reroll5")).toMatchObject({ rollAt: 4, levels: [] });
+    expect(tempoOf({ id: "2", name: "", units: [] }, season)).toBeNull();
   });
 
   it("saves up for an unlock while that can still be reached", () => {

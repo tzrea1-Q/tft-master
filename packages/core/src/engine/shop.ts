@@ -6,7 +6,7 @@ import type { EngineDb } from "./db.ts";
 import type { EngineLineup, LineupMatch } from "./lineups.ts";
 import { matchLineups } from "./lineups.ts";
 import { unitOdds, type UnitOdds } from "./odds.ts";
-import { stageOf, type EngineSeason, type SlotFact, type SlotRule, type TempoRule } from "./season.ts";
+import { orderOf, stageOf, type EngineSeason, type SlotFact, type SlotRule, type TempoRule } from "./season.ts";
 import { countTraits } from "./traits.ts";
 
 export interface Position {
@@ -72,11 +72,26 @@ export function lackingCarries(lineup: EngineLineup, p: Pick<Position, "board" |
     .map((u) => u.unitId);
 }
 
+/** How to level and roll for a lineup: as its tempo goes, but for what its guide says. */
+export function tempoOf(lineup: EngineLineup | null, season: EngineSeason): TempoRule | null {
+  const rule = lineup?.tempo && season.strategy.tempos[lineup.tempo];
+  if (!rule) return null;
+  const { levels: own, rollAt = rule.rollAt } = lineup.pace ?? { levels: [] };
+  const goals = [...rule.levels.filter((g) => !own.some((o) => o.level === g.level)), ...own]
+    .filter((g) => !rule.slow || g.level <= rollAt).sort((a, b) => a.level - b.level);
+  // A level cannot be due after the next one.
+  for (let i = goals.length - 2; i >= 0; i--) {
+    if (orderOf(goals[i]!.round) > orderOf(goals[i + 1]!.round)) goals[i] = { ...goals[i]!, round: goals[i + 1]!.round };
+  }
+  const name = rule.slow || rollAt === rule.rollAt ? rule.name : `速升 ${rollAt} 级`;
+  return { ...rule, name, rollAt, levels: goals };
+}
+
 /** How to level and roll for the lineup being built; null while none is, or once it is at its level and its carries are done. */
 export function tempoRule(p: Position, lineups: readonly EngineLineup[], season: EngineSeason): TempoRule | null {
   const target = targetLineup(p, lineups);
-  const rule = target?.tempo && season.strategy.tempos[target.tempo];
-  if (!rule) return null;
+  const rule = tempoOf(target, season);
+  if (!target || !rule) return null;
   const there = rule.slow || (p.level ?? 0) >= rule.rollAt;
   return there && !lackingCarries(target, p, season).length ? null : rule;
 }
@@ -117,7 +132,7 @@ export function shopAdvice(
 
   const boardsOf = (l: EngineLineup) => [
     ...l.units.map((u) => u.unitId),
-    ...(stage !== null && stage <= 2 ? (l.boards?.early ?? []) : []),
+    ...(stage !== null && stage <= (l.boards?.middle.length ? 2 : 3) ? (l.boards?.early ?? []) : []),
     ...(stage !== null && stage <= 4 ? (l.boards?.middle ?? []) : []),
   ];
   // A final board says little early on: there, look at what the lineups start with.

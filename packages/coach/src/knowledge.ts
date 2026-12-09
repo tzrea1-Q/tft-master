@@ -1,11 +1,12 @@
-// The coach's knowledge (issue 22): the game database, the official lineup
-// recommendations and the season's engine numbers, rendered as the Markdown
+// The coach's knowledge (issue 22): the game database, the strategy
+// library and the season's engine numbers, rendered as the Markdown
 // sections the 07/22 prototypes used, keyed so `slice` can pick what a
 // situation needs. Port of build_p07.py's knowledge.md section.
 //
 // Everything here is built at runtime from data fetched from Tencent and cached
 // locally (issue 14); none of the rendered text is committed.
 
+import { tempoOf } from "@tft-master/core";
 import { itemById, type GameDatabase, type Lineup, type SeasonConfig } from "@tft-master/data";
 
 export interface Knowledge {
@@ -74,8 +75,6 @@ function engineSection(config: SeasonConfig | null): string[] {
   return lines;
 }
 
-const GRADES = { strong: "偏强", even: "中等", weak: "偏弱" };
-
 export function buildKnowledge(
   db: GameDatabase,
   lineups: readonly Lineup[],
@@ -133,6 +132,7 @@ export function buildKnowledge(
     ["augments", "海克斯"],
     ["positioning", "站位"],
     ["matchups", "克制/强度"],
+    ["tips", "机制提示"],
   ];
   const lineupLines = new Map<string, string[]>();
   for (const l of lineups) {
@@ -142,10 +142,11 @@ export function buildKnowledge(
         return `${unitName(u.unitId)}${u.star}★${gear}${u.carry ? "(主C)" : ""}`;
       })
       .join("、");
+    const pace = [...(l.pace?.levels ?? []).map((g) => `${g.round} 升 ${g.level} 级`), ...(l.pace?.rollAt ? [`${l.pace.rollAt} 级搜牌`] : [])];
     const lines = [
       `### [攻略#${l.id}] ${l.name}（${[l.quality && `评级 ${l.quality}`, l.author && `作者 ${l.author}`, l.updatedAt && `更新 ${l.updatedAt}`].filter(Boolean).join("，")}）`,
       `- 成型：${board}`,
-      `- 节奏：${config?.strategy.tempos[l.tempo].name ?? l.tempo}`,
+      `- 节奏：${(config && tempoOf(l, config)?.name) ?? l.tempo}${pace.length ? `，${pace.join("，")}` : ""}`,
     ];
     if (l.boards.early.length) lines.push(`- 前期过渡：${l.boards.early.map(unitName).join("、")}`);
     if (l.boards.middle.length) lines.push(`- 中期过渡：${l.boards.middle.map(unitName).join("、")}`);
@@ -154,7 +155,12 @@ export function buildKnowledge(
     if (conditions.length || enter.text) lines.push(`- 适合玩的开局：${[enter.text && cut(enter.text, 200), conditions.join("、")].filter(Boolean).join("；")}`);
     if (l.needsAugment.length) lines.push(`- 必须有海克斯：${l.needsAugment.map(augmentName).join(" 或 ")}，没有就不要玩`);
     if (l.components.length) lines.push(`- 选秀散件优先级：${l.components.map((id) => itemName(db, id)).join(" > ")}`);
-    if (l.strength) lines.push(`- 国服统计（${l.strength.date}，${l.strength.games} 局）：在同类节奏的阵容里${GRADES[l.strength.grade]}`);
+    for (const g of l.gear) {
+      const names = (ids: readonly string[]) => ids.map((id) => itemName(db, id)).join("/");
+      const kinds = [["神器", g.artifacts], ["光明装", g.radiants], ["转职", g.emblems]] as const;
+      const options = [...g.sets.map((set) => names(set)), ...kinds.flatMap(([kind, ids]) => (ids.length ? [`${kind} ${names(ids)}`] : []))];
+      lines.push(`- ${unitName(g.unitId)}的装备，按优先级：${options.join("；")}`);
+    }
     const { recommended, alternatives } = l.augments;
     if (recommended.length || alternatives.length) {
       lines.push(`- 推荐海克斯：${recommended.map(augmentName).join("、")}；可替换：${alternatives.map(augmentName).join("、")}`);

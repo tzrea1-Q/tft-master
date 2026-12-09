@@ -3,7 +3,7 @@
 // plain-Node dev server (serve.ts), which has no Electron.
 
 import { fromGameFiles } from "@tft-master/core";
-import { loadLibrary, seasonConfig, syncDatabase, type Library } from "@tft-master/data";
+import { loadLibrary, seasonConfig, syncDatabase } from "@tft-master/data";
 import { LiveGameFiles } from "@tft-master/gamefiles";
 import { GameRecordStore } from "@tft-master/record";
 import { vocabulary } from "@tft-master/vision/hud";
@@ -89,16 +89,11 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
     void syncDatabase({ cacheDir })
       .then(async ({ db, source, lineupsRaw }) => {
         const season = seasonConfig(db.version.season);
-        const use = (library: Library) => {
-          session.setData(db, library, season);
-          coach.setData(db, library.lineups);
-        };
-        const from = { db, lineupsRaw, guidesDir };
-        // The statistics may take a while, or not come at all.
-        use(await loadLibrary({ ...from, cacheDir: null }));
+        const library = await loadLibrary({ db, lineupsRaw, guidesDir });
+        session.setData(db, library, season);
+        coach.setData(db, library.lineups);
         screen.setVocabulary(vocabulary(db, season));
-        log(`Database loaded from ${source} (${db.version.version})`);
-        use(await loadLibrary({ ...from, cacheDir }));
+        log(`Database loaded from ${source} (${db.version.version}), ${library.lineups.length} ${library.own ? "guides of one's own" : "official lineups"}`);
       })
       .catch((error: unknown) => log(`Database unavailable: ${String(error)}`));
   }

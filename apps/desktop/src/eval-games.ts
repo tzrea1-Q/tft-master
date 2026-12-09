@@ -28,7 +28,7 @@ const cacheDir = join(home, "data-cache");
 const cached = await loadCachedDatabase(cacheDir);
 if (!cached) throw new Error(`No game data in ${cacheDir}: start the app or the dev server once`);
 const { db, lineupsRaw } = cached;
-const library = await loadLibrary({ db, lineupsRaw, cacheDir, guidesDir: argv.includes("--guides") ? join(home, "guides") : null });
+const library = await loadLibrary({ db, lineupsRaw, guidesDir: argv.includes("--guides") ? join(home, "guides") : null });
 const only = flag("--only")?.split(",");
 const gamesDir = join(repo, "data/games");
 const games = readdirSync(gamesDir).filter((g) => !only || only.some((name) => g.endsWith(name))).sort();

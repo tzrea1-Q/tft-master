@@ -87,7 +87,7 @@ export class Session {
     this.season = season;
     this.db = db;
     this.lineups = library.lineups;
-    this.catalog = buildCatalog(db, library);
+    this.catalog = buildCatalog(db, library, season);
     this.updatePlan();
     this.broadcast(this.hello());
     this.broadcast(this.snapshot());

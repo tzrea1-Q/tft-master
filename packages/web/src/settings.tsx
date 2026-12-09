@@ -62,8 +62,7 @@ export function SettingsPage({ settings, screen, connected, secondScreenUrls, ve
         <p class="muted">手机和电脑要连同一个 Wi-Fi。Windows 弹出防火墙提示时，选「允许」。</p>
       </>}
       <p class="muted">{version ? `数据版本 ${version}` : "游戏数据还没加载"}</p>
-      {library && <p class="muted">攻略 {library.lineups} 套{library.own > 0 && `，其中 ${library.own} 套是你自己的`}
-        {library.strengthDate && `；强度统计到 ${library.strengthDate}`}</p>}
+      {library && <p class="muted">攻略 {library.lineups} 套，来自{library.own ? "你的攻略文件夹" : "官方推荐"}</p>}
       {library?.problems.map((problem) => <p key={problem} class="error">{problem}</p>)}
     </section>
   </>;
