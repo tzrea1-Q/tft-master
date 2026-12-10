@@ -5,7 +5,7 @@
 import type { ClientMessage } from "@tft-master/core";
 import {
   addLineup, BUILTIN_ID, createLibrary, dropLineup, loadLibraries, putLineup, removeLibrary, renameLibrary,
-  type GameDatabase, type Libraries, type Library,
+  type Freshness, type GameDatabase, type Libraries, type Library,
 } from "@tft-master/data";
 import { readFile, rename, writeFile } from "node:fs/promises";
 
@@ -24,7 +24,7 @@ export interface LibraryManagerOptions {
 }
 
 export class LibraryManager {
-  private data: { db: GameDatabase; lineupsRaw: string | undefined } | null = null;
+  private data: { db: GameDatabase; lineupsRaw: string | undefined; fresh: Freshness | null } | null = null;
   private loaded: Libraries | null = null;
   /** What went wrong with the last change, shown with the library's problems until the next. */
   private failed: string | null = null;
@@ -37,8 +37,14 @@ export class LibraryManager {
   }
 
   /** The database and the official lineups arrived: read the libraries. */
-  setData(db: GameDatabase, lineupsRaw: string | undefined): Promise<void> {
-    this.data = { db, lineupsRaw };
+  setData(db: GameDatabase, lineupsRaw: string | undefined, fresh: Freshness | null = null): Promise<void> {
+    this.data = { db, lineupsRaw, fresh };
+    return this.reload();
+  }
+
+  /** New statistics for the built-in library (S34). */
+  setFresh(fresh: Freshness | null): Promise<void> {
+    if (this.data) this.data = { ...this.data, fresh };
     return this.reload();
   }
 

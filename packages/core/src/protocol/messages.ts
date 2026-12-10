@@ -88,6 +88,8 @@ export interface GuideView {
   notes: GuideNote[];
   /** In a custom library: a reference to a built-in lineup, or a copy of one, maybe of an older version. */
   origin?: { mode: "ref" | "copy"; outdated: boolean };
+  /** Why it is to be checked again, e.g. written before the patch (S34). */
+  stale?: string;
 }
 
 export interface GuideNote {

@@ -3,7 +3,7 @@
 // plain-Node dev server (serve.ts), which has no Electron.
 
 import { fromGameFiles } from "@tft-master/core";
-import { seasonConfig, syncDatabase, type GameDatabase, type SeasonConfig } from "@tft-master/data";
+import { seasonConfig, syncDatabase, syncStats, type GameDatabase, type SeasonConfig } from "@tft-master/data";
 import { LiveGameFiles } from "@tft-master/gamefiles";
 import { GameRecordStore } from "@tft-master/record";
 import type { Pixels } from "@tft-master/vision";
@@ -148,12 +148,25 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
   await secondScreen.start(opts.lan);
 
   const { cacheDir } = opts;
+  /** The ranked statistics for the built-in library: once the database is in, then once a day (S34). */
+  let statsTimer: ReturnType<typeof setInterval> | null = null;
+  const refreshStats = async (season: string) => {
+    if (!cacheDir) return;
+    const fresh = await syncStats({ cacheDir, season });
+    for (const note of fresh.notes) log(`Statistics: ${note}`);
+    if (fresh.stats) log(`Statistics of ${fresh.stats.date} (${fresh.stats.lineups.length} lineups)`);
+    await libraries.setFresh(fresh);
+  };
   if (cacheDir) {
     void syncDatabase({ cacheDir })
       .then(async ({ db, source, lineupsRaw }) => {
         const season = seasonConfig(db.version.season);
         loaded = { db, season };
         await libraries.setData(db, lineupsRaw);
+        // The official lineups are in use meanwhile; the statistics only add to them.
+        void refreshStats(db.version.season).catch((error: unknown) => log(`Statistics unavailable: ${String(error)}`));
+        statsTimer = setInterval(() => void refreshStats(db.version.season).catch(() => {}), 24 * 60 * 60 * 1000);
+        statsTimer.unref?.();
         screen.setVocabulary(vocabulary(db, season));
         // The item bench is known by the icons the pages show (S21); fetched once, then kept.
         if (art && opts.startScreen && !opts.replay) {
@@ -203,6 +216,7 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
     server,
     stop: async () => {
       abort.abort();
+      if (statsTimer) clearInterval(statsTimer);
       live?.stop();
       screen.stop();
       snapshots?.stop();

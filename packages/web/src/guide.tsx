@@ -103,6 +103,7 @@ export function Guide({ guide, fielded, catalog, byId }: { guide: GuideView; fie
     {augments.length > 0 && <><h3>海克斯</h3><dl class="picks-by">{augments.map(([name, ids]) => <div key={name}>
       <dt>{name}</dt><dd><Augments ids={ids} catalog={catalog} /></dd></div>)}</dl></>}
     {guide.notes.length > 0 && <><h3>打法</h3><dl class="notes">{guide.notes.map(({ title, text }) => <div key={title}><dt>{title}</dt><dd>{text}</dd></div>)}</dl></>}
+    {guide.stale && <p class="muted"><span class="tag">待复核</span> {guide.stale}</p>}
     <p class="muted">{[guide.stats, guide.updatedAt && `更新于 ${guide.updatedAt}`].filter(Boolean).join("；")}</p>
   </div>;
 }

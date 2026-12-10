@@ -6,7 +6,9 @@ import { AUGMENT_KINDS, GRADES, ITEM_KINDS, orderOf, type Exit, type ExitWhen, t
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { enrichBuiltin } from "./builtin.ts";
 import { toGuide } from "./guide-json.ts";
+import type { Freshness } from "./stats.ts";
 import {
   CONFIDENCES, GUIDE_PARTS, inferTempo, NOTE_KEYS, OLD_NOTE_KEYS, parseLineups, parsePlace, provenanceOf, SOURCE_KINDS,
   type GuidePart, type GuideSource, type Lineup, type LineupNotes, type LineupStatistics, type LineupUnit, type Provenance,
@@ -333,11 +335,11 @@ export async function migrateGuides(guidesDir: string, librariesDir: string): Pr
   return true;
 }
 
-/** The built-in library: the official lineups (S34 adds the statistics). */
-export function builtinLibrary(db: GameDatabase, lineupsRaw: string | undefined): Library {
+/** The built-in library: the official lineups, with what the ranked statistics add (S34). */
+export function builtinLibrary(db: GameDatabase, lineupsRaw: string | undefined, fresh: Freshness | null = null): Library {
   return {
     id: BUILTIN_ID, name: "自带攻略库", kind: "builtin", own: false, problems: [],
-    lineups: lineupsRaw ? parseLineups(lineupsRaw, db) : [],
+    lineups: enrichBuiltin(lineupsRaw ? parseLineups(lineupsRaw, db) : [], fresh, db),
   };
 }
 
@@ -363,9 +365,11 @@ export async function loadLibraries(opts: {
   guidesDir?: string | null;
   /** The library the user chose. */
   activeId?: string | null;
+  /** The ranked statistics and the game's builds, for the built-in library. */
+  fresh?: Freshness | null;
 }): Promise<Libraries> {
   const { db, librariesDir, guidesDir } = opts;
-  const builtin = builtinLibrary(db, opts.lineupsRaw);
+  const builtin = builtinLibrary(db, opts.lineupsRaw, opts.fresh);
   const problems: string[] = [];
   const custom: Library[] = [];
   const files: [string, string][] = [];

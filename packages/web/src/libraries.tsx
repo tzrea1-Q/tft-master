@@ -65,7 +65,7 @@ export function LibraryBrowser({ catalog, byId, locked, disabled, editable, act,
     const { short, detail } = lineupName(guide.name);
     const usable = shown?.active ?? true;
     return <li key={guide.id}><Fold className="entry" summary={<><Grade grade={guide.grade} /><b>{short}</b>
-      <span class="muted">{[guide.tempo, guide.difficulty, guide.needsAugment.length && "要专属海克斯", guide.origin && ORIGIN(guide.origin)].filter(Boolean).join(" · ")}</span></>}>
+      <span class="muted">{[guide.tempo, guide.difficulty, guide.needsAugment.length && "要专属海克斯", guide.stale && "待复核", guide.origin && ORIGIN(guide.origin)].filter(Boolean).join(" · ")}</span></>}>
       {() => <>
         {detail && <p class="muted">{detail}</p>}
         {usable && <button class="lock" aria-pressed={locked === guide.id} aria-label={`锁定${short}`} disabled={disabled}
