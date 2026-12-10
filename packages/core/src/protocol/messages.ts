@@ -5,7 +5,7 @@
 import type {
   Direction, EconomyAdvice, EngineLineupUnit, Formation, Gear, Grade, LineupMatch, Moment, PlanStatus, Recommendation, SlotAdvice, TraitCount, UnitNeed,
 } from "../engine/index.ts";
-import type { ReviewFacts, ReviewFrameView, ReviewGameView } from "./review.ts";
+import type { ReviewDiagnosis, ReviewFacts, ReviewFrameView, ReviewGameView } from "./review.ts";
 import type { ManualAction, Piece, StateView } from "../state/index.ts";
 
 /** A unit the entry drawer can offer, with the keys its search matches on. */
@@ -163,8 +163,13 @@ export type ServerMessage =
   | { type: "screen"; screen: ScreenStatusView }
   /** Answers to the review page's requests, sent to that page only. */
   | { type: "reviewList"; games: ReviewGameView[] }
-  /** `facts` is null when the game cannot be reviewed; `reason` says why. */
-  | { type: "review"; gameId: number; facts: ReviewFacts | null; reason: string | null }
+  /**
+   * `facts` is null when the game cannot be reviewed; `reason` says why. `diagnosis` is the kept one, if any;
+   * `canWrite`: an LLM is set up to write one.
+   */
+  | { type: "review"; gameId: number; facts: ReviewFacts | null; reason: string | null; diagnosis: ReviewDiagnosis | null; canWrite: boolean }
+  /** The diagnosis as it is being written, then done or failed. */
+  | { type: "reviewDiagnosis"; gameId: number; diagnosis: ReviewDiagnosis }
   | { type: "reviewFrame"; gameId: number; frame: ReviewFrameView | null };
 
 /** The LLM coach's answer for the current planning phase or the last follow-up question. */
@@ -236,6 +241,8 @@ export type ClientMessage =
   | { type: "review"; action: "list" }
   | { type: "review"; action: "open"; gameId: number }
   | { type: "review"; action: "frame"; gameId: number; roundIndex: number }
+  /** Write the game's diagnosis (again). */
+  | { type: "review"; action: "diagnose"; gameId: number }
   /** Open the folder of the user's guides, or read it again. Only from the desktop window. */
   | { type: "guides"; action: "open" | "reload" }
   | {
@@ -334,6 +341,7 @@ export function parseClientMessage(text: string): ClientMessage | null {
       const id = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 1e9;
       if (m.action === "list") return { type: "review", action: "list" };
       if (m.action === "open" && id(m.gameId)) return { type: "review", action: "open", gameId: m.gameId };
+      if (m.action === "diagnose" && id(m.gameId)) return { type: "review", action: "diagnose", gameId: m.gameId };
       if (m.action === "frame" && id(m.gameId) && id(m.roundIndex)) return { type: "review", action: "frame", gameId: m.gameId, roundIndex: m.roundIndex };
       return null;
     }

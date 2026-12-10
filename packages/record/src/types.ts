@@ -63,3 +63,19 @@ export interface RecordedEvent {
   kind: string;
   data: unknown;
 }
+
+/** What the review coach wrote of a game (issue 26, S26), kept so it is not asked again. */
+export interface GameReview {
+  gameId: number;
+  createdAt: number;
+  model: string | null;
+  /** The answer as written. */
+  text: string;
+  diagnosis: string[];
+  lessons: string[];
+  /** Where it was still at odds with the facts. */
+  problems: string[];
+  /** Seconds it took, rewrite included. */
+  seconds: number | null;
+  usage: { promptTokens: number; completionTokens: number } | null;
+}

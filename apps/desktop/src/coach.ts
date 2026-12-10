@@ -9,7 +9,7 @@
 // player took into it, and the answer is kept back until planning starts. Unless
 // the player bought something meanwhile, nothing more is known by then.
 
-import { answer, buildKnowledge, deadlinesFor, mayChange, parseAdvice, renderSituation, type Deadlines, type Knowledge, type ParsedAdvice, type SituationInput } from "@tft-master/coach";
+import { answer, buildKnowledge, deadlinesFor, mayChange, parseAdvice, renderSituation, type Deadlines, type Knowledge, type LlmConfig, type ParsedAdvice, type SituationInput } from "@tft-master/coach";
 import { AUTO_QUESTION, nextPlanningLabel, planningSeconds, type ClientMessage, type CoachView, type StateEvent, type StateView } from "@tft-master/core";
 import { seasonConfig, type GameDatabase, type Lineup } from "@tft-master/data";
 import type { LlmSettings, SettingsStore } from "./llm-settings.ts";
@@ -79,6 +79,12 @@ export class Coach {
 
   get configured(): boolean {
     return Boolean(this.settings.apiKey && this.settings.baseUrl && this.settings.model);
+  }
+
+  /** The model as set up, for other writers than the coach in a game (the review, S26); null until it is. */
+  get llmConfig(): LlmConfig | null {
+    const { apiKey, baseUrl, model, thinking } = this.settings;
+    return apiKey && baseUrl && model ? { apiKey, baseUrl, model, thinking } : null;
   }
 
   handle(message: Exclude<ClientMessage, { type: "manual" }>, ctx: { local: boolean }): void {

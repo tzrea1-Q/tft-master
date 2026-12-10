@@ -62,6 +62,7 @@ describe("parseClientMessage", () => {
     expect(parse({ type: "review", action: "frame", gameId: 3, roundIndex: 12 })).toEqual({ type: "review", action: "frame", gameId: 3, roundIndex: 12 });
     expect(parse({ type: "review", action: "open", gameId: "3" })).toBeNull();
     expect(parse({ type: "review", action: "frame", gameId: 3, roundIndex: 1.5 })).toBeNull();
+    expect(parse({ type: "review", action: "diagnose", gameId: 3 })).toEqual({ type: "review", action: "diagnose", gameId: 3 });
     expect(parse({ type: "review", action: "delete", gameId: 3 })).toBeNull();
   });
 

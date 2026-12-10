@@ -13,6 +13,7 @@ function useServer() {
   const [reviewList, setReviewList] = useState<ReviewGameView[] | null>(null);
   const [review, setReview] = useState<Extract<ServerMessage, { type: "review" }> | null>(null);
   const [reviewFrame, setReviewFrame] = useState<Extract<ServerMessage, { type: "reviewFrame" }> | null>(null);
+  const [reviewDiagnosis, setReviewDiagnosis] = useState<Extract<ServerMessage, { type: "reviewDiagnosis" }> | null>(null);
   const [connected, setConnected] = useState(false);
   const socket = useRef<WebSocket | null>(null);
 
@@ -45,7 +46,12 @@ function useServer() {
         if (message?.type === "settings") setSettings(message.llm);
         if (message?.type === "screen") setScreen(message.screen);
         if (message?.type === "reviewList") setReviewList(message.games);
-        if (message?.type === "review") setReview(message);
+        if (message?.type === "review") {
+          setReview(message);
+          // What comes with the facts is newer than any diagnosis streamed before.
+          setReviewDiagnosis(null);
+        }
+        if (message?.type === "reviewDiagnosis") setReviewDiagnosis(message);
         if (message?.type === "reviewFrame") setReviewFrame(message);
       };
       ws.onclose = () => {
@@ -69,7 +75,7 @@ function useServer() {
   function send(message: ClientMessage) {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(message));
   }
-  return { hello, state, coach, settings, screen, connected, send, reviewList, review, reviewFrame };
+  return { hello, state, coach, settings, screen, connected, send, reviewList, review, reviewFrame, reviewDiagnosis };
 }
 
 // Side by side: own units, coach and lineups. Below this width they are pages.

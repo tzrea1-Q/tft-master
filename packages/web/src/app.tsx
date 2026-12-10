@@ -27,6 +27,7 @@ interface AppProps {
   reviewList?: ReviewGameView[] | null;
   review?: Extract<ServerMessage, { type: "review" }> | null;
   reviewFrame?: Extract<ServerMessage, { type: "reviewFrame" }> | null;
+  reviewDiagnosis?: Extract<ServerMessage, { type: "reviewDiagnosis" }> | null;
   /** Room for own units, coach and lineups side by side. */
   wide?: boolean;
 }
@@ -54,7 +55,7 @@ function StatusBar({ view, connected }: { view: StateView | undefined; connected
   </header>;
 }
 
-export function App({ hello, state, coach, settings, screen, connected, send, reviewList = null, review = null, reviewFrame = null, wide = false }: AppProps) {
+export function App({ hello, state, coach, settings, screen, connected, send, reviewList = null, review = null, reviewFrame = null, reviewDiagnosis = null, wide = false }: AppProps) {
   const [page, setPage] = useState<Page>("match");
   const root = useRef<HTMLElement>(null);
   const view = state?.view;
@@ -109,7 +110,7 @@ export function App({ hello, state, coach, settings, screen, connected, send, re
   const config = <div class="scroll"><SettingsPage settings={settings} screen={screen} connected={connected} send={send}
     secondScreenUrls={hello?.secondScreenUrls ?? []} version={catalog?.version ?? null} library={catalog?.library ?? null} /></div>;
 
-  const reviews = <div class="scroll"><ReviewPage games={reviewList} review={review} frame={reviewFrame} catalog={catalog} connected={connected} send={send} /></div>;
+  const reviews = <div class="scroll"><ReviewPage games={reviewList} review={review} frame={reviewFrame} diagnosis={reviewDiagnosis} catalog={catalog} connected={connected} send={send} /></div>;
 
   const columns = wide && page !== "settings" && page !== "review";
   const current: Page = columns ? "match" : page;

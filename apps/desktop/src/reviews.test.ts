@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { Recorder } from "./recorder.ts";
 import { replayInto } from "./replay.ts";
-import { answerReview } from "./reviews.ts";
+import { Reviews } from "./reviews.ts";
 import { Session } from "./session.ts";
 
 const game2 = fileURLToPath(new URL("../../../packages/gamefiles/fixtures/game2", import.meta.url));
@@ -14,8 +14,21 @@ const db = {
   units: [{ id: "DA_Vayne19", tencentId: "1", name: "薇恩", cost: 3, traitIds: [], role: "物理射手", image: "", inShop: true }],
   traits: [], items: [], augments: [],
 } as unknown as GameDatabase;
+const llm = { baseUrl: "https://llm.example", apiKey: "k", model: "m", thinking: false };
 
-async function setup() {
+const ANSWER = "【诊断】\n- 定阵：[2-1] 开局没有对子，定阵没问题\n- [3-2] 掉血后没有调整\n【教训】\n1. 掉血就调整";
+
+function model(answer = ANSWER) {
+  let calls = 0;
+  const fake = (async () => {
+    calls++;
+    const body = [{ choices: [{ delta: { content: answer } }] }, "[DONE]"].map((e) => `data: ${typeof e === "string" ? e : JSON.stringify(e)}\n\n`).join("");
+    return new Response(body, { status: 200 });
+  }) as unknown as typeof fetch;
+  return { fetch: fake, calls: () => calls };
+}
+
+async function setup(withLlm = true, answer?: string) {
   const session = new Session({ now: () => 0 });
   session.setData(db, { lineups: [parseGuide({ id: "7", name: "薇恩", units: [{ unit: "DA_Vayne19", carry: true }] }, db)], own: false, problems: [] },
     seasonConfig(db.version.season));
@@ -24,23 +37,26 @@ async function setup() {
   await replayInto(session, game2, { speed: Infinity, onSelf: (p) => recorder.setSelf(p), onRawSnapshot: (t) => recorder.rawSnapshot(t) });
   const got: ServerMessage[] = [];
   const ctx = { local: true, reply: (m: ServerMessage) => got.push(m) };
-  return { session, store, gameId: recorder.currentGameId!, got, ctx };
+  const fake = model(answer);
+  const log: string[] = [];
+  const reviews = new Reviews({ store, session, llm: () => (withLlm ? llm : null), fetch: fake.fetch, log: (l) => log.push(l) });
+  return { session, store, reviews, gameId: recorder.currentGameId!, got, ctx, fake, log };
 }
 
-describe("answerReview", () => {
+describe("Reviews", () => {
   it("lists the recorded games, then gives one game's facts and one of its rounds to the page that asked", async () => {
-    const { session, store, gameId, got, ctx } = await setup();
-    answerReview({ type: "review", action: "list" }, ctx, store, session);
+    const { reviews, gameId, got, ctx } = await setup(false);
+    reviews.handle({ type: "review", action: "list" }, ctx);
     expect(got[0]).toMatchObject({ type: "reviewList", games: [{ id: gameId, placement: 2, lastLabel: "6-5" }] });
 
-    answerReview({ type: "review", action: "open", gameId }, ctx, store, session);
+    reviews.handle({ type: "review", action: "open", gameId }, ctx);
     const review = got[1];
-    expect(review?.type === "review" && review.reason).toBeNull();
+    expect(review).toMatchObject({ type: "review", reason: null, diagnosis: null, canWrite: false });
     expect(review?.type === "review" && review.facts?.rounds.at(-1)?.at.label).toBe("6-6");
     // The committed fixture keeps the local player only: the review says so rather than guessing.
     expect(review?.type === "review" && review.facts?.missing).toContain("opponents");
 
-    answerReview({ type: "review", action: "frame", gameId, roundIndex: 20 }, ctx, store, session);
+    reviews.handle({ type: "review", action: "frame", gameId, roundIndex: 20 }, ctx);
     const frame = got[2];
     expect(frame?.type === "reviewFrame" && frame.frame).toMatchObject({ at: { roundIndex: 20 }, opponents: [] });
     expect(frame?.type === "reviewFrame" && frame.frame?.board.length).toBeGreaterThan(0);
@@ -48,19 +64,58 @@ describe("answerReview", () => {
     expect(JSON.stringify(frame)).not.toMatch(/puuid/i);
   });
 
+  it("writes the diagnosis the first time a game is opened, keeps it, and writes it again only when asked", async () => {
+    const { reviews, store, gameId, got, ctx, fake } = await setup();
+    reviews.handle({ type: "review", action: "open", gameId }, ctx);
+    expect(got[0]).toMatchObject({ type: "review", diagnosis: null, canWrite: true });
+    expect(got[1]).toMatchObject({ type: "reviewDiagnosis", gameId, diagnosis: { status: "writing" } });
+    await reviews.idle();
+    const done = got.at(-1);
+    expect(done).toMatchObject({ type: "reviewDiagnosis", diagnosis: { status: "done", lessons: ["掉血就调整"], problems: [] } });
+    expect(store.review(gameId)).toMatchObject({ model: "m", diagnosis: ["定阵：[2-1] 开局没有对子，定阵没问题", "[3-2] 掉血后没有调整"] });
+
+    got.length = 0;
+    reviews.handle({ type: "review", action: "open", gameId }, ctx);
+    expect(got).toEqual([expect.objectContaining({ type: "review", diagnosis: expect.objectContaining({ status: "done" }) })]);
+    expect(fake.calls()).toBe(1);
+
+    reviews.handle({ type: "review", action: "diagnose", gameId }, ctx);
+    await reviews.idle();
+    expect(fake.calls()).toBe(2);
+  });
+
+  it("sends a diagnosis being written to another page that opens the game meanwhile", async () => {
+    const { reviews, gameId, ctx, fake } = await setup();
+    const other: ServerMessage[] = [];
+    reviews.handle({ type: "review", action: "open", gameId }, ctx);
+    reviews.handle({ type: "review", action: "open", gameId }, { local: false, reply: (m) => other.push(m) });
+    expect(other[0]).toMatchObject({ type: "review", diagnosis: { status: "writing" } });
+    await reviews.idle();
+    expect(other.at(-1)).toMatchObject({ type: "reviewDiagnosis", diagnosis: { status: "done" } });
+    expect(fake.calls()).toBe(1);
+  });
+
+  it("keeps what is still at odds with the facts after the rewrite", async () => {
+    const { reviews, store, gameId, ctx, fake } = await setup(true, "【诊断】\n- [9-9] 不存在的回合\n- 没有引用\n【教训】\n1. x");
+    reviews.handle({ type: "review", action: "open", gameId }, ctx);
+    await reviews.idle();
+    expect(fake.calls()).toBe(2);
+    expect(store.review(gameId)?.problems).toContain("这局没有 9-9 这个回合");
+  });
+
   it("says why a game cannot be reviewed", async () => {
-    const { session, store, got, ctx } = await setup();
-    answerReview({ type: "review", action: "open", gameId: 999 }, ctx, store, session);
-    expect(got[0]).toEqual({ type: "review", gameId: 999, facts: null, reason: "找不到这局的记录" });
-    answerReview({ type: "review", action: "open", gameId: 1 }, ctx, store, new Session());
+    const { reviews, store, got, ctx } = await setup(false);
+    reviews.handle({ type: "review", action: "open", gameId: 999 }, ctx);
+    expect(got[0]).toEqual({ type: "review", gameId: 999, facts: null, reason: "找不到这局的记录", diagnosis: null, canWrite: false });
+    new Reviews({ store, session: new Session(), llm: () => null }).handle({ type: "review", action: "open", gameId: 1 }, ctx);
     expect(got[1]).toMatchObject({ facts: null, reason: "游戏数据还没加载，稍后再试" });
   });
 
   it("answers a record it cannot read with an error, and keeps going", async () => {
-    const { session, store, gameId, got, ctx } = await setup();
-    const broken = { ...store, frames: () => { throw new Error("bad frame"); }, game: store.game.bind(store), events: store.events.bind(store) } as unknown as GameRecordStore;
+    const { session, store, gameId, got, ctx } = await setup(false);
+    const broken = Object.assign(Object.create(store) as GameRecordStore, { frames: () => { throw new Error("bad frame"); } });
     const log: string[] = [];
-    answerReview({ type: "review", action: "open", gameId }, ctx, broken, session, (l) => log.push(l));
+    new Reviews({ store: broken, session, llm: () => null, log: (l) => log.push(l) }).handle({ type: "review", action: "open", gameId }, ctx);
     expect(got[0]).toMatchObject({ type: "review", facts: null, reason: "这局的记录读不了" });
     expect(log[0]).toContain("bad frame");
   });
