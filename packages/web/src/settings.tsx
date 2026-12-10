@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
-import type { ClientMessage, LibraryView, LlmSettingsView, ScreenStatusView } from "@tft-master/core";
+import qrcode from "qrcode-generator";
+import type { ClientMessage, LibraryView, LlmSettingsView, ScreenStatusView, SecondScreenView } from "@tft-master/core";
 
 const SCREEN: Record<ScreenStatusView["state"], string> = {
   off: "已关闭",
@@ -11,11 +12,49 @@ const SCREEN: Record<ScreenStatusView["state"], string> = {
   unsupported: "",
 };
 
-export function SettingsPage({ settings, screen, connected, secondScreenUrls, version, library, send }: {
+/** A QR code of `text`, drawn as one SVG path. */
+export function QrCode({ text, label }: { text: string; label: string }) {
+  const qr = qrcode(0, "M");
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount();
+  let d = "";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) d += `M${x + 2},${y + 2}h1v1h-1z`;
+  return <svg class="qr" viewBox={`0 0 ${n + 4} ${n + 4}`} role="img" aria-label={label} shape-rendering="crispEdges">
+    <rect width={n + 4} height={n + 4} fill="#fff" />
+    <path d={d} fill="#000" />
+  </svg>;
+}
+
+/** The page open to phones (S28): on, off, its address as a code to scan, a new address. */
+function SecondScreenBlock({ status, connected, send }: {
+  status: SecondScreenView | null; connected: boolean; send: (message: ClientMessage) => void;
+}) {
+  if (!status) return null;
+  const url = status.urls[0];
+  if (!status.editable) return <section class="block"><p class="muted">这是第二屏：开关和地址在电脑上的「设置」里。</p></section>;
+  return <section class="block settings second-screen">
+    <header><h2>第二屏</h2><span class="muted" role="status">{status.enabled && url ? "已开放" : "已关闭"}</span></header>
+    <label class="check"><input type="checkbox" checked={status.enabled} disabled={!connected}
+      onChange={(event) => send({ type: "secondScreen", enabled: event.currentTarget.checked })} /> 让同一个 Wi-Fi 下的手机打开这个助手</label>
+    {status.error && <p class="error">{status.error}</p>}
+    {status.enabled && url && <>
+      <QrCode text={url} label="用手机扫码打开第二屏" />
+      <p>手机扫码，或打开<br /><span class="url">{url}</span></p>
+      {status.urls.length > 1 && <p class="muted">打不开就试试<br />
+        {status.urls.slice(1).map((u) => <span key={u} class="url">{u}</span>)}</p>}
+      <p class="muted">地址每次启动都一样，手机加个书签就行。Windows 弹出防火墙提示时，选「允许」。</p>
+      <div class="actions"><button disabled={!connected} onClick={() => send({ type: "secondScreen", action: "reset" })}>换一个地址</button></div>
+      <p class="muted">换地址后，用旧地址打开的手机会断开，要重新扫码。</p>
+    </>}
+  </section>;
+}
+
+export function SettingsPage({ settings, screen, connected, secondScreen, version, library, send }: {
   settings: LlmSettingsView | null;
   screen: ScreenStatusView | null;
   connected: boolean;
-  secondScreenUrls: string[];
+  secondScreen: SecondScreenView | null;
   version: string | null;
   library: LibraryView | null;
   send: (message: ClientMessage) => void;
@@ -58,13 +97,8 @@ export function SettingsPage({ settings, screen, connected, secondScreenUrls, ve
       <p class="muted">备战开始时和选海克斯的回合截整个游戏画面，用来改进识别。截图里有其他玩家的名字，只存在本机，保留最近 10 局。</p>
       <div class="actions"><button disabled={!connected} onClick={() => send({ type: "snapshots", action: "open" })}>打开截图文件夹</button></div>
     </section>}
+    <SecondScreenBlock status={secondScreen} connected={connected} send={send} />
     <section class="block">
-      {secondScreenUrls.length > 0 && <>
-        <p>手机打开这个地址<br /><span class="url">{secondScreenUrls[0]}</span></p>
-        {secondScreenUrls.length > 1 && <p class="muted">打不开就试试<br />
-          {secondScreenUrls.slice(1).map((url) => <span key={url} class="url">{url}</span>)}</p>}
-        <p class="muted">手机和电脑要连同一个 Wi-Fi。Windows 弹出防火墙提示时，选「允许」。</p>
-      </>}
       <p class="muted">{version ? `数据版本 ${version}` : "游戏数据还没加载"}</p>
       {library && <p class="muted">攻略 {library.lineups} 套，来自{library.own ? "你的攻略文件夹" : "官方推荐（攻略文件夹是空的）"}</p>}
       {library?.problems.map((problem) => <p key={problem} class="error">{problem}</p>)}

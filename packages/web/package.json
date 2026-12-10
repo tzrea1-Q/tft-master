@@ -12,7 +12,8 @@
   },
   "dependencies": {
     "@tft-master/core": "workspace:*",
-    "preact": "~11.2.0"
+    "preact": "~11.2.0",
+    "qrcode-generator": "1.4.4"
   },
   "devDependencies": {
     "@testing-library/preact": "^3.2.6",

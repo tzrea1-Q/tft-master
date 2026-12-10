@@ -3,7 +3,7 @@
 
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { uncertainTarget, type ClientMessage, type CoachView, type LlmSettingsView, type ManualAction,
-  type ReviewGameView, type ScreenStatusView, type ServerMessage, type StateView } from "@tft-master/core";
+  type ReviewGameView, type ScreenStatusView, type SecondScreenView, type ServerMessage, type StateView } from "@tft-master/core";
 import { CoachPanel, Composer } from "./coach.tsx";
 import { FORMATION_HINT, FormationMap } from "./formation.tsx";
 import { LineupPage, LineupProgress } from "./lineup.tsx";
@@ -22,6 +22,8 @@ interface AppProps {
   coach: CoachView | null;
   settings: LlmSettingsView | null;
   screen: ScreenStatusView | null;
+  /** The page open to phones; null until the server says. */
+  secondScreen?: SecondScreenView | null;
   send: (message: ClientMessage) => void;
   /** Answers to the review page; absent before it has asked. */
   reviewList?: ReviewGameView[] | null;
@@ -56,7 +58,7 @@ function StatusBar({ view, connected }: { view: StateView | undefined; connected
   </header>;
 }
 
-export function App({ hello, state, coach, settings, screen, connected, send, reviewList = null, review = null, reviewFrame = null, reviewDiagnosis = null, reviewAnswers = [], wide = false }: AppProps) {
+export function App({ hello, state, coach, settings, screen, secondScreen = null, connected, send, reviewList = null, review = null, reviewFrame = null, reviewDiagnosis = null, reviewAnswers = [], wide = false }: AppProps) {
   const [page, setPage] = useState<Page>("match");
   const root = useRef<HTMLElement>(null);
   const view = state?.view;
@@ -109,7 +111,7 @@ export function App({ hello, state, coach, settings, screen, connected, send, re
   const pieces = <div class="scroll"><PiecesPage view={view} catalog={catalog} byId={byId}
     targets={new Set(advice?.targetUnitIds)} disabled={!connected || !state} act={act} /></div>;
   const config = <div class="scroll"><SettingsPage settings={settings} screen={screen} connected={connected} send={send}
-    secondScreenUrls={hello?.secondScreenUrls ?? []} version={catalog?.version ?? null} library={catalog?.library ?? null} /></div>;
+    secondScreen={secondScreen} version={catalog?.version ?? null} library={catalog?.library ?? null} /></div>;
 
   const reviews = <div class="scroll"><ReviewPage games={reviewList} review={review} frame={reviewFrame} diagnosis={reviewDiagnosis} answers={reviewAnswers} catalog={catalog} connected={connected} send={send} /></div>;
 

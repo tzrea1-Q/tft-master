@@ -337,3 +337,4 @@ nav button:focus-visible { outline-offset: -3px; }
 .qa .q::before { content: "问 "; color: var(--mute); font-weight: 400; }
 .qa .a { margin-top: 2px; color: var(--soft); white-space: pre-wrap; }
 .chat .composer { padding: 0; border-top: 0; }
+.qr { display: block; width: 168px; height: 168px; margin: 4px 0 10px; border-radius: 6px; }

@@ -122,3 +122,45 @@ describe("local server", () => {
     expect(benchOf(desk.messages)).toEqual(benchOf(phone.messages));
   });
 });
+
+describe("the page open to phones (S28)", () => {
+  const rejected = (url: string) => new Promise<boolean>((resolve) => {
+    const ws = new WebSocket(url);
+    ws.once("open", () => {
+      ws.close();
+      resolve(false);
+    });
+    ws.once("error", () => resolve(true));
+  });
+
+  it("lets in its own token on its port, drops the phones when closed, and keeps out an old token", async () => {
+    const { server } = await setup();
+    const token = "a".repeat(32);
+    const { port } = await server.openLan({ port: 0, token });
+    const lan = `ws://127.0.0.1:${port}/ws?t=${token}`;
+    const phone = await connect(lan);
+    expect(phone.messages[0]?.type).toBe("hello");
+    expect(await rejected(`ws://127.0.0.1:${port}/ws?t=${"b".repeat(32)}`)).toBe(true);
+
+    const closed = new Promise<void>((resolve) => phone.ws.once("close", () => resolve()));
+    await server.closeLan();
+    await closed;
+    expect(await rejected(lan)).toBe(true);
+
+    // A new address on the same port: the old token no longer works, the new one does.
+    const again = await server.openLan({ port, token: "c".repeat(32) });
+    expect(again.port).toBe(port);
+    expect(await rejected(lan)).toBe(true);
+    await connect(`ws://127.0.0.1:${port}/ws?t=${"c".repeat(32)}`);
+    // The desktop window's own address is not touched.
+    await connect(wsUrl(server));
+  });
+
+  it("takes another port when its own is taken", async () => {
+    const { server } = await setup();
+    const { server: other } = await setup();
+    const { port } = await other.openLan({ port: 0, token: "a".repeat(32) });
+    const got = await server.openLan({ port, token: "b".repeat(32) });
+    expect(got.port).not.toBe(port);
+  });
+});

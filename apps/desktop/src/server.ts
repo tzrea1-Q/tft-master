@@ -5,19 +5,18 @@
 import { parseClientMessage, type ClientMessage, type ServerMessage } from "@tft-master/core";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { Duplex } from "node:stream";
 import type { AddressInfo } from "node:net";
 import { networkInterfaces } from "node:os";
 import { extname, join, normalize, sep } from "node:path";
-import { WebSocketServer } from "ws";
+import { WebSocketServer, type WebSocket } from "ws";
 import type { Session } from "./session.ts";
 
 export interface ServerOptions {
   session: Session;
   /** Built web UI (packages/web/dist). */
   staticDir: string;
-  /** Listen on all interfaces so a phone on the LAN can open the page. */
-  lan?: boolean;
   /** 0 picks a free port. */
   port?: number;
   token?: string;
@@ -35,9 +34,14 @@ export interface ClientContext {
 export interface RunningServer {
   /** Page URL for this machine, token included. */
   localUrl: string;
-  /** Page URLs for the second screen, the likeliest to work first; empty when it is off. */
-  lanUrls: string[];
   port: number;
+  /**
+   * Opens the page to phones on the same network (S28): listens on all interfaces at `port`, or on
+   * any free port if that one is taken or 0, and lets in `token` as well as this machine's.
+   */
+  openLan(o: { port: number; token: string }): Promise<{ port: number; urls: string[] }>;
+  /** Stops listening on the network and drops the phones connected through it. */
+  closeLan(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -123,21 +127,25 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const token = opts.token ?? randomBytes(16).toString("hex");
   const root = normalize(opts.staticDir);
   const art = opts.art;
-  const http = createServer((req, res) => {
+  const handle = (req: IncomingMessage, res: ServerResponse) => {
     const { pathname } = new URL(req.url ?? "/", "http://x");
     if (pathname.startsWith("/art/") && req.method === "GET") void serveArt(art, pathname, res);
     else void serveStatic(root, req, res);
-  });
+  };
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+  let lan: { http: Server; token: string; sockets: Set<WebSocket> } | null = null;
 
-  http.on("upgrade", (req, socket, head) => {
+  const upgrade = (through: "local" | "lan") => (req: IncomingMessage, socket: Duplex, head: Buffer) => {
     const url = new URL(req.url ?? "/", "http://x");
-    if (url.pathname !== "/ws" || !sameToken(url.searchParams.get("t"), token)) {
+    const given = url.searchParams.get("t");
+    if (url.pathname !== "/ws" || !(sameToken(given, token) || (lan && sameToken(given, lan.token)))) {
       socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
       return;
     }
     const local = isLoopback(req.socket.remoteAddress);
+    const via = through === "lan" ? lan : null;
     wss.handleUpgrade(req, socket, head, (ws) => {
+      via?.sockets.add(ws);
       const unsubscribe = opts.session.subscribe((m) => ws.send(JSON.stringify(m)), { local });
       ws.on("message", (data) => {
         const message = parseClientMessage(data.toString());
@@ -145,27 +153,61 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         if (message.type === "manual") opts.session.manual(message.action);
         else opts.onClient?.(message, { local, reply: (m) => ws.send(JSON.stringify(m)) });
       });
-      ws.on("close", unsubscribe);
+      ws.on("close", () => {
+        unsubscribe();
+        via?.sockets.delete(ws);
+      });
     });
-  });
+  };
 
-  await new Promise<void>((resolve, reject) => {
-    http.once("error", reject);
-    http.listen(opts.port ?? 0, opts.lan ? "0.0.0.0" : "127.0.0.1", resolve);
-  });
+  const http = createServer(handle);
+  http.on("upgrade", upgrade("local"));
+  await listen(http, opts.port ?? 0, "127.0.0.1");
   const port = (http.address() as AddressInfo).port;
-  const lanUrls = opts.lan ? lanAddresses().map((host) => `http://${host}:${port}/?t=${token}`) : [];
-  opts.session.secondScreenUrls = lanUrls;
+
+  const closeLan = async () => {
+    if (!lan) return;
+    const { http: server, sockets } = lan;
+    lan = null;
+    for (const ws of sockets) ws.terminate();
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  };
 
   return {
     localUrl: `http://127.0.0.1:${port}/?t=${token}`,
-    lanUrls,
     port,
-    close: () =>
-      new Promise<void>((resolve) => {
-        for (const ws of wss.clients) ws.terminate();
-        wss.close();
-        http.close(() => resolve());
-      }),
+    async openLan(o) {
+      await closeLan();
+      const server = createServer(handle);
+      server.on("upgrade", upgrade("lan"));
+      try {
+        await listen(server, o.port, "0.0.0.0");
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EADDRINUSE" || o.port === 0) throw error;
+        await listen(server, 0, "0.0.0.0");
+      }
+      lan = { http: server, token: o.token, sockets: new Set() };
+      const got = (server.address() as AddressInfo).port;
+      return { port: got, urls: lanAddresses().map((host) => `http://${host}:${got}/?t=${o.token}`) };
+    },
+    closeLan,
+    close: async () => {
+      await closeLan();
+      for (const ws of wss.clients) ws.terminate();
+      wss.close();
+      await new Promise<void>((resolve) => http.close(() => resolve()));
+    },
   };
+}
+
+function listen(server: Server, port: number, host: string): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const fail = (error: Error) => reject(error);
+    server.once("error", fail);
+    server.listen(port, host, () => {
+      server.off("error", fail);
+      resolve();
+    });
+  });
 }

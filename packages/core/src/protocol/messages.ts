@@ -154,13 +154,12 @@ export type ServerMessage =
   | {
       type: "hello";
       catalog: Catalog;
-      /** URLs a phone on the same network can try, the likeliest first; empty when the second screen is off. */
-      secondScreenUrls: string[];
     }
   | { type: "state"; view: StateView; advice: Advice }
   | { type: "coach"; coach: CoachView | null }
   | { type: "settings"; llm: LlmSettingsView }
   | { type: "screen"; screen: ScreenStatusView }
+  | { type: "secondScreen"; secondScreen: SecondScreenView }
   /** Answers to the review page's requests, sent to that page only. */
   | { type: "reviewList"; games: ReviewGameView[] }
   /**
@@ -236,10 +235,24 @@ export interface ScreenStatus {
 /** Only the desktop window may turn it on or off. */
 export type ScreenStatusView = ScreenStatus & { editable: boolean };
 
+/** The page open to phones on the same network (S28). */
+export interface SecondScreenStatus {
+  enabled: boolean;
+  /** Addresses a phone may try, the likeliest first; empty while it is off. The same from one start to the next. */
+  urls: string[];
+  error: string | null;
+}
+
+/** Only the desktop window may open it, close it or change its address. */
+export type SecondScreenView = SecondScreenStatus & { editable: boolean };
+
 export type ClientMessage =
   | { type: "manual"; action: ManualAction }
   | { type: "ask"; question: string }
   | { type: "setScreen"; enabled: boolean }
+  /** Open the page to phones or close it, or give it a new address. Only from the desktop window. */
+  | { type: "secondScreen"; enabled: boolean }
+  | { type: "secondScreen"; action: "reset" }
   /** Keep screenshots of key moments, or open the folder they are in. Only from the desktop window. */
   | { type: "snapshots"; enabled: boolean }
   | { type: "snapshots"; action: "open" }
@@ -343,6 +356,9 @@ export function parseClientMessage(text: string): ClientMessage | null {
     }
     case "setScreen":
       return typeof m.enabled === "boolean" ? { type: "setScreen", enabled: m.enabled } : null;
+    case "secondScreen":
+      return typeof m.enabled === "boolean" ? { type: "secondScreen", enabled: m.enabled }
+        : m.action === "reset" ? { type: "secondScreen", action: "reset" } : null;
     case "guides":
       return m.action === "open" || m.action === "reload" ? { type: "guides", action: m.action } : null;
     case "review": {

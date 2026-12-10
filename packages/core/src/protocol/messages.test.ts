@@ -55,6 +55,14 @@ describe("parseClientMessage", () => {
     expect(parseClientMessage(JSON.stringify({ type: "snapshots", action: "delete" }))).toBeNull();
   });
 
+  it("accepts opening, closing and readdressing the second screen, and nothing else", () => {
+    const parse = (m: unknown) => parseClientMessage(JSON.stringify(m));
+    expect(parse({ type: "secondScreen", enabled: true })).toEqual({ type: "secondScreen", enabled: true });
+    expect(parse({ type: "secondScreen", action: "reset" })).toEqual({ type: "secondScreen", action: "reset" });
+    expect(parse({ type: "secondScreen", enabled: "yes" })).toBeNull();
+    expect(parse({ type: "secondScreen", action: "port" })).toBeNull();
+  });
+
   it("accepts the review page's requests, and nothing else", () => {
     const parse = (m: unknown) => parseClientMessage(JSON.stringify(m));
     expect(parse({ type: "review", action: "list", extra: 1 })).toEqual({ type: "review", action: "list" });

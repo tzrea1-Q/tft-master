@@ -15,6 +15,7 @@ import { Coach } from "./coach.ts";
 import { SettingsStore, type KeyCipher } from "./llm-settings.ts";
 import { Recorder } from "./recorder.ts";
 import { Reviews } from "./reviews.ts";
+import { SecondScreen } from "./second-screen.ts";
 import { replayInto } from "./replay.ts";
 import { Snapshots } from "./screen/snapshots.ts";
 import { ScreenWatch, type ScreenProcess } from "./screen/watch.ts";
@@ -25,6 +26,7 @@ export interface ServicesOptions {
   staticDir: string;
   /** Where the Tencent data is cached; null skips loading it (smoke test). */
   cacheDir: string | null;
+  /** Open the page to phones for this start, whatever the settings say (`--lan`). */
   lan: boolean;
   port: number;
   replay: string | null;
@@ -103,7 +105,6 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
   const server = await startServer({
     session,
     staticDir: opts.staticDir,
-    lan: opts.lan,
     port: opts.port,
     art,
     onClient: (message, ctx) => {
@@ -120,11 +121,15 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
         }
       } else if (message.type === "review") {
         reviews.handle(message, ctx);
+      } else if (message.type === "secondScreen") {
+        if (!ctx.local) return;
+        void ("enabled" in message ? secondScreen.setEnabled(message.enabled) : secondScreen.reset());
       } else if (message.type !== "setScreen") coach.handle(message, ctx);
       else if (ctx.local) screen.setEnabled(message.enabled);
     },
   });
-  if (server.lanUrls.length) log(`Second screen: ${server.lanUrls.join(" or ")}`);
+  const secondScreen = new SecondScreen({ dir: opts.settingsDir, server, session, log });
+  await secondScreen.start(opts.lan);
 
   const { cacheDir } = opts;
   if (cacheDir) {
