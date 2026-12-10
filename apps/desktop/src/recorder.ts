@@ -3,7 +3,7 @@
 // answers, plus the log events and manual entries. The raw snapshot holds all
 // 8 players; it is only written to disk here and never read during the game.
 
-import type { CoachView, StateEvent } from "@tft-master/core";
+import type { Advice, CoachView, StateEvent } from "@tft-master/core";
 import type { CoachEntry, GameRecordStore, RecordSource } from "@tft-master/record";
 import type { Session } from "./session.ts";
 
@@ -12,6 +12,15 @@ export interface RecorderOptions {
   store: GameRecordStore;
   source: RecordSource;
   log?: (line: string) => void;
+}
+
+/** What the assistant showed, kept as a "shown" event whenever it changes: frames hold the advice as a phase ended, the review wants what the player saw. */
+export interface Shown {
+  lineupId: string | null;
+  status: string;
+  todo: string[];
+  /** Units the shop marked a must (S22). */
+  mustBuy: string[];
 }
 
 /** Log, screen and manual events worth keeping; board snapshots live in the frames. */
@@ -45,6 +54,7 @@ export class Recorder {
    * not open a planning phase, so it must not relabel the x-3 frame it falls in. */
   private frameLabel = new Map<number, string | null>();
   private coach = new Map<number, Map<number, CoachEntry>>();
+  private shown: string | null = null;
   private readonly opts: RecorderOptions;
   private readonly unsubscribe: (() => void)[] = [];
 
@@ -105,6 +115,7 @@ export class Recorder {
       this.frameAt.clear();
       this.frameLabel.clear();
       this.coach.clear();
+      this.shown = null;
     }
     const gameId = this.gameId;
     const record = this.opts.session.record();
@@ -115,6 +126,7 @@ export class Recorder {
       const { type, at, ...data } = event;
       store.addEvent({ gameId, at, roundIndex, kind: type, data });
     }
+    if (!this.ended) this.noteShown(gameId, event.at, roundIndex, record.advice);
     if (event.type === "fileBoard" && this.ended && event.standing >= 1) {
       // The client's final write after the end carries the final placement.
       store.updateGame(gameId, { placement: event.standing });
@@ -146,6 +158,20 @@ export class Recorder {
     });
     // Only a round that came to combat counts: the log opens one more after the player's last.
     if (round.phase === "combat" && (record.view.health ?? 1) > 0) store.updateGame(gameId, { lastLabel: round.label });
+  }
+
+  private noteShown(gameId: number, at: number, roundIndex: number, advice: Advice): void {
+    const shown: Shown = {
+      lineupId: advice.plan.lineupId,
+      status: advice.plan.status,
+      todo: advice.todo.map((t) => t.text),
+      mustBuy: (advice.shop ?? []).flatMap((slot) => (slot?.strong ? [slot.unitId] : [])),
+    };
+    if (!shown.lineupId && !shown.todo.length && !shown.mustBuy.length) return;
+    const key = JSON.stringify(shown);
+    if (key === this.shown) return;
+    this.shown = key;
+    this.opts.store.addEvent({ gameId, at, roundIndex, kind: "shown", data: shown });
   }
 
   private onCoach(c: CoachView): void {

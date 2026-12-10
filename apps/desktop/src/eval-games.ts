@@ -5,15 +5,15 @@
 // through everything the app does. Asks a real LLM, about 25 times a game, with
 // the key from ~/.config/tft-master/llm.env.
 
-import { fromGameFiles, type CoachView, type ShopSlot, type StateEvent } from "@tft-master/core";
+import type { CoachView, StateEvent } from "@tft-master/core";
 import { checkFormat } from "@tft-master/coach";
 import { loadCachedDatabase, loadLibrary, seasonConfig } from "@tft-master/data";
-import { loadRecording } from "@tft-master/gamefiles";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Coach } from "./coach.ts";
+import { recordedEvents } from "./recorded.ts";
 import { SettingsStore } from "./llm-settings.ts";
 import { Session } from "./session.ts";
 
@@ -35,27 +35,6 @@ const games = readdirSync(gamesDir).filter((g) => !only || only.some((name) => g
 const out = flag("--out") ?? join(repo, "data/eval", `games-${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}`);
 mkdirSync(out, { recursive: true });
 
-interface HudReading { gold: string | null; level: string | null; xp: string | null; shop: (string | null)[] }
-
-/** What was on the screen, where the recording has screenshots that were read (`hud.json`, by local time). */
-function screenEvents(dir: string, day: string): StateEvent[] {
-  const file = join(dir, "hud.json");
-  if (!existsSync(file)) return [];
-  const ids = new Map(db.units.filter((u) => u.inShop).map((u) => [u.name, u.id]));
-  return Object.entries(JSON.parse(readFileSync(file, "utf8")) as Record<string, HudReading>).flatMap(([time, hud]) => {
-    if (!hud.level || hud.gold === null) return [];
-    const [have, need] = hud.xp?.split("/").map(Number) ?? [];
-    const shop = hud.shop.map((name): ShopSlot => {
-      const unitId = name && ids.get(name);
-      return unitId ? { kind: "unit", unitId } : { kind: "empty" };
-    });
-    return [{
-      type: "screen", at: Date.parse(`${day}T${time.slice(0, 2)}:${time.slice(2, 4)}:${time.slice(4, 6)}+08:00`),
-      gold: Number(hud.gold), level: Number(hud.level), xp: have !== undefined && need ? { have, need } : null, shop, stage: null,
-    } satisfies StateEvent];
-  });
-}
-
 interface Said { label: string; plan: string | null; cited: string[]; coach: CoachView }
 
 async function play(game: string): Promise<Said[]> {
@@ -76,8 +55,7 @@ async function play(game: string): Promise<Said[]> {
 
   const said: Said[] = [];
   let screen: StateEvent | null = null;
-  const events = [...loadRecording(dir).events.flatMap(fromGameFiles), ...screenEvents(dir, game.slice(0, 10))].sort((a, b) => a.at - b.at);
-  for (const event of events) {
+  for (const { event } of recordedEvents(dir, game, db).events) {
     clock = event.at;
     if (event.type === "screen") screen = event;
     if (event.type === "phaseEnd") {

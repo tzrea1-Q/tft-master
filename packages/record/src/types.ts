@@ -59,7 +59,7 @@ export interface RecordedEvent {
   gameId: number;
   at: number;
   roundIndex: number;
-  /** "phaseEnd" (called "phase" before S11, same data) | "purchase" | "starUp" | "gameEnd" | "manual". */
+  /** "phaseEnd" (called "phase" before S11, same data) | "purchase" | "starUp" | "gameEnd" | "manual" | "screen" | "shown" (what the assistant showed, from S24). */
   kind: string;
   data: unknown;
 }

@@ -1,0 +1,19 @@
+{
+  "name": "@tft-master/review",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Single-game review: facts with their rounds, worked out from a game record.",
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@tft-master/core": "workspace:*",
+    "@tft-master/gamefiles": "workspace:*",
+    "@tft-master/record": "workspace:*"
+  }
+}
