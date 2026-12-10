@@ -14,7 +14,7 @@ import { artCache, artUrl } from "./art.ts";
 import { Coach } from "./coach.ts";
 import { SettingsStore, type KeyCipher } from "./llm-settings.ts";
 import { Recorder } from "./recorder.ts";
-import { answerReview } from "./reviews.ts";
+import { Reviews } from "./reviews.ts";
 import { replayInto } from "./replay.ts";
 import { Snapshots } from "./screen/snapshots.ts";
 import { ScreenWatch, type ScreenProcess } from "./screen/watch.ts";
@@ -73,6 +73,7 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
   // Every game is recorded while the app runs, whether or not the assistant is used (issue 12).
   if (opts.recordPath) mkdirSync(dirname(opts.recordPath), { recursive: true });
   const store = opts.recordPath ? new GameRecordStore(opts.recordPath) : null;
+  const reviews = new Reviews({ store, session, llm: () => coach.llmConfig, log });
   const recorder = store
     ? new Recorder({ session, store, source: opts.replay ? "replay" : "live", log })
     : null;
@@ -118,7 +119,7 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
           opts.openFolder?.(snapshotsDir);
         }
       } else if (message.type === "review") {
-        answerReview(message, ctx, store, session, log);
+        reviews.handle(message, ctx);
       } else if (message.type !== "setScreen") coach.handle(message, ctx);
       else if (ctx.local) screen.setEnabled(message.enabled);
     },

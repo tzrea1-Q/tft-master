@@ -158,3 +158,15 @@ export interface ReviewFrameView {
   /** Their boards as the game file had them; null without it. */
   opponents: { n: number; health: number; standing: number; board: Piece[] }[] | null;
 }
+
+/** The coach's diagnosis and lessons of a game (S26), as it is written and once kept. */
+export interface ReviewDiagnosis {
+  status: "writing" | "done" | "error";
+  diagnosis: string[];
+  lessons: string[];
+  /** Where it is still at odds with the facts. */
+  problems: string[];
+  error: string | null;
+  /** When it was written; null while writing. */
+  createdAt: number | null;
+}

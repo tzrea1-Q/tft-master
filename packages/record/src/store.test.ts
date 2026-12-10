@@ -58,6 +58,18 @@ describe("GameRecordStore", () => {
     expect(store.events(a)).toEqual([]);
   });
 
+  it("keeps one review per game, the last written", () => {
+    const store = new GameRecordStore(":memory:");
+    const id = store.startGame({ source: "live", startedAt: 1 });
+    expect(store.review(id)).toBeNull();
+    const review = { gameId: id, createdAt: 5, model: "m", text: "t", diagnosis: ["a"], lessons: ["b"], problems: [], seconds: 12.5, usage: { promptTokens: 1, completionTokens: 2 } };
+    store.saveReview(review);
+    store.saveReview({ ...review, createdAt: 6, diagnosis: ["c"], usage: null });
+    expect(store.review(id)).toEqual({ ...review, createdAt: 6, diagnosis: ["c"], usage: null });
+    store.deleteGame(id);
+    expect(store.review(id)).toBeNull();
+  });
+
   it("persists to a file with WAL", () => {
     const dir = mkdtempSync(join(tmpdir(), "tftm-record-"));
     try {

@@ -2,7 +2,7 @@
 // in Electron 45's Node 24 and in Node 22 for development; no native module).
 
 import { DatabaseSync } from "node:sqlite";
-import type { CoachEntry, Frame, GameRow, RecordedEvent, RecordSource } from "./types.ts";
+import type { CoachEntry, Frame, GameRow, GameReview, RecordedEvent, RecordSource } from "./types.ts";
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS games (
@@ -35,6 +35,17 @@ CREATE TABLE IF NOT EXISTS events (
   data TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS events_game ON events(game_id, at);
+CREATE TABLE IF NOT EXISTS reviews (
+  game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL,
+  model TEXT,
+  text TEXT NOT NULL,
+  diagnosis TEXT NOT NULL,
+  lessons TEXT NOT NULL,
+  problems TEXT NOT NULL,
+  seconds REAL,
+  usage TEXT
+);
 `;
 
 type Row = Record<string, unknown>;
@@ -172,6 +183,30 @@ export class GameRecordStore {
       kind: String(r.kind),
       data: JSON.parse(String(r.data)) as unknown,
     }));
+  }
+
+  /** The review the coach wrote of a game (S26); writing it again replaces it. */
+  saveReview(review: GameReview): void {
+    this.db
+      .prepare(
+        `INSERT INTO reviews (game_id, created_at, model, text, diagnosis, lessons, problems, seconds, usage)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (game_id) DO UPDATE SET created_at = excluded.created_at, model = excluded.model, text = excluded.text,
+           diagnosis = excluded.diagnosis, lessons = excluded.lessons, problems = excluded.problems, seconds = excluded.seconds, usage = excluded.usage`,
+      )
+      .run(review.gameId, review.createdAt, review.model, review.text, JSON.stringify(review.diagnosis), JSON.stringify(review.lessons),
+        JSON.stringify(review.problems), review.seconds, review.usage === null ? null : JSON.stringify(review.usage));
+  }
+
+  review(gameId: number): GameReview | null {
+    const r = this.db.prepare("SELECT * FROM reviews WHERE game_id = ?").get(gameId) as Row | undefined;
+    if (!r) return null;
+    return {
+      gameId: Number(r.game_id), createdAt: Number(r.created_at), model: s(r.model), text: String(r.text),
+      diagnosis: JSON.parse(String(r.diagnosis)) as string[], lessons: JSON.parse(String(r.lessons)) as string[],
+      problems: JSON.parse(String(r.problems)) as string[], seconds: n(r.seconds),
+      usage: r.usage === null || r.usage === undefined ? null : JSON.parse(String(r.usage)) as GameReview["usage"],
+    };
   }
 
   deleteGame(id: number): void {

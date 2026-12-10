@@ -3,20 +3,24 @@
 // contested, the rounds that mattered. Every round label opens that round.
 // Nothing here is the LLM's yet (S26).
 
+import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type {
-  Catalog, CatalogUnit, ClientMessage, Contest, KeyReason, Piece, ReviewFacts, ReviewFrameView, ReviewGameView, ServerMessage,
+  Catalog, CatalogUnit, ClientMessage, Contest, KeyReason, Piece, ReviewDiagnosis, ReviewFacts, ReviewFrameView, ReviewGameView, ServerMessage,
 } from "@tft-master/core";
 import { lineupName } from "./format.ts";
 import { ItemIcon, Portrait, unitName } from "./unit.tsx";
 
 type Review = Extract<ServerMessage, { type: "review" }>;
 type Frame = Extract<ServerMessage, { type: "reviewFrame" }>;
+type Diagnosis = Extract<ServerMessage, { type: "reviewDiagnosis" }>;
 
 interface ReviewProps {
   games: ReviewGameView[] | null;
   review: Review | null;
   frame: Frame | null;
+  /** The diagnosis as it is being written, newer than the one that came with the facts. */
+  diagnosis?: Diagnosis | null;
   catalog: Catalog | undefined;
   connected: boolean;
   send: (message: ClientMessage) => void;
@@ -51,7 +55,7 @@ const when = (at: number) => {
   return `${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
 };
 
-export function ReviewPage({ games, review, frame, catalog, connected, send }: ReviewProps) {
+export function ReviewPage({ games, review, frame, diagnosis = null, catalog, connected, send }: ReviewProps) {
   const [gameId, setGameId] = useState<number | null>(null);
   useEffect(() => {
     if (connected && gameId === null) send({ type: "review", action: "list" });
@@ -60,6 +64,7 @@ export function ReviewPage({ games, review, frame, catalog, connected, send }: R
   if (gameId !== null) {
     const game = games?.find((g) => g.id === gameId) ?? null;
     return <GameReview game={game} review={review?.gameId === gameId ? review : null} frame={frame?.gameId === gameId ? frame : null}
+      written={diagnosis?.gameId === gameId ? diagnosis.diagnosis : null}
       catalog={catalog} connected={connected} send={send} onBack={() => setGameId(null)} />;
   }
   return <section class="block review-list" aria-label="对局记录">
@@ -84,6 +89,7 @@ export function ReviewPage({ games, review, frame, catalog, connected, send }: R
 interface GameProps {
   game: ReviewGameView | null;
   review: Review | null;
+  written: ReviewDiagnosis | null;
   frame: Frame | null;
   catalog: Catalog | undefined;
   connected: boolean;
@@ -91,7 +97,7 @@ interface GameProps {
   onBack: () => void;
 }
 
-function GameReview({ game, review, frame, catalog, connected, send, onBack }: GameProps) {
+function GameReview({ game, review, written, frame, catalog, connected, send, onBack }: GameProps) {
   const [anonymous, setAnonymous] = useAnonymous();
   const [round, setRound] = useState<number | null>(null);
   const facts = review?.facts ?? null;
@@ -128,6 +134,8 @@ function GameReview({ game, review, frame, catalog, connected, send, onBack }: G
           {facts.missing.length > 0 && <p class="muted">这局{facts.missing.map((m) => MISSING[m]).join("、")}，相关的事实没有算。</p>}
           <Health facts={facts} ctx={ctx} />
         </section>
+        <Notes diagnosis={written ?? review.diagnosis} canWrite={review.canWrite} facts={facts} ctx={ctx}
+          onWrite={() => send({ type: "review", action: "diagnose", gameId: facts.gameId })} />
         <Opening facts={facts} ctx={ctx} />
         <Lineup facts={facts} ctx={ctx} />
         <KeyRounds facts={facts} ctx={ctx} />
@@ -150,6 +158,44 @@ function RoundLink({ at, ctx }: { at: { roundIndex: number; label: string | null
 }
 
 const names = (ids: readonly string[], ctx: Ctx) => ids.map((id) => unitName(id, ctx.byId.get(id))).join("、");
+
+/** The coach's words, with the rounds it cites opening them and opponents named as the page names them. */
+function Cited({ text, facts, ctx }: { text: string; facts: ReviewFacts; ctx: Ctx }) {
+  const parts: (string | JSX.Element)[] = [];
+  let last = 0;
+  for (const m of text.matchAll(/\[(\d-\d)\]|对手\s*(\d+)/g)) {
+    parts.push(text.slice(last, m.index));
+    last = m.index + m[0].length;
+    const round = m[1] ? facts.rounds.find((r) => r.at.label === m[1]) : undefined;
+    if (round) parts.push(<RoundLink key={last} at={round.at} ctx={ctx} />);
+    else if (m[2]) parts.push(ctx.who(Number(m[2])));
+    else parts.push(m[0]);
+  }
+  parts.push(text.slice(last));
+  return <>{parts}</>;
+}
+
+function Notes({ diagnosis, canWrite, facts, ctx, onWrite }: {
+  diagnosis: ReviewDiagnosis | null; canWrite: boolean; facts: ReviewFacts; ctx: Ctx; onWrite: () => void;
+}) {
+  const writing = diagnosis?.status === "writing";
+  return <section class="block notes" aria-label="诊断">
+    <header><h2>诊断</h2>
+      {writing ? <span class="muted" role="status">正在写…</span>
+        : canWrite && diagnosis && <button class="quiet" disabled={!ctx.connected} onClick={onWrite}>{diagnosis.status === "error" ? "重试" : "重新生成"}</button>}
+    </header>
+    {!diagnosis ? <p class="muted">{canWrite ? "正在准备…" : "在「设置」里配好 LLM，这里会写出这局的诊断和教训。下面是引擎整理的事实。"}</p> : <>
+      {diagnosis.diagnosis.length > 0 && <ul class="diagnosis">{diagnosis.diagnosis.map((d, i) => <li key={i}><Cited text={d} facts={facts} ctx={ctx} /></li>)}</ul>}
+      {diagnosis.lessons.length > 0 && <>
+        <h3>下一局</h3>
+        <ol class="lessons">{diagnosis.lessons.map((l, i) => <li key={i}><Cited text={l} facts={facts} ctx={ctx} /></li>)}</ol>
+      </>}
+      {diagnosis.status === "error" && <p class="error">{diagnosis.error}</p>}
+      {diagnosis.problems.length > 0 && <details class="muted"><summary>有 {diagnosis.problems.length} 处和事实对不上</summary>
+        <ul>{diagnosis.problems.map((p) => <li key={p}>{p}</li>)}</ul></details>}
+    </>}
+  </section>;
+}
 
 function Health({ facts, ctx }: { facts: ReviewFacts; ctx: Ctx }) {
   const points = facts.rounds.filter((r) => r.health !== null);
