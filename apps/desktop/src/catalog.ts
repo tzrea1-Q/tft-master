@@ -38,11 +38,18 @@ function guideView(l: Lineup, season: EngineSeason | null): GuideView {
     difficulty: l.difficulty ?? null, stats: l.stats ?? null, updatedAt: l.updatedAt,
     late: l.units, early: l.start.length ? l.start : l.boards.early.map(bare),
     codes: l.codes, augments: l.augments, needsAugment: l.needsAugment, gear: l.gear, notes,
+    ...(l.origin && { origin: { mode: l.origin.mode, outdated: !!l.origin.outdated } }),
   };
 }
 
-export function buildCatalog(db: GameDatabase | null, library: Library | null, season: EngineSeason | null = null): Catalog {
-  if (!db) return { version: null, units: [], items: [], augments: {}, guides: [], library: null };
+export function buildCatalog(
+  db: GameDatabase | null,
+  library: Library | null,
+  season: EngineSeason | null = null,
+  /** Every library (S33); just the one in use if not given. */
+  libraries: readonly Library[] = library ? [library] : [],
+): Catalog {
+  if (!db) return { version: null, units: [], items: [], augments: {}, guides: [], library: null, libraries: [] };
   const traitName = new Map(db.traits.map((t) => [t.id, t.name]));
   const seen = new Set<string>();
   const units: CatalogUnit[] = [];
@@ -67,9 +74,13 @@ export function buildCatalog(db: GameDatabase | null, library: Library | null, s
   // Every augment, for saying which one was taken (issue 24).
   const augments = Object.fromEntries(db.augments.map(({ id, name, tier }) => [id, { name, tier, initials: syllables(name, "first"), pinyin: syllables(name) }]));
   const gradeOf = (g: GuideView) => (g.grade ? GRADES.indexOf(g.grade) : GRADES.length);
-  const guides = (library?.lineups ?? []).map((l) => guideView(l, season)).sort((a, b) => gradeOf(a) - gradeOf(b));
+  const views = (l: Library) => l.lineups.map((x) => guideView(x, season)).sort((a, b) => gradeOf(a) - gradeOf(b));
+  const guides = library ? views(library) : [];
   return {
     version: db.version.version, units, items, augments, guides,
+    libraries: libraries.map((l) => ({
+      id: l.id, name: l.name, kind: l.kind, active: l.id === library?.id, guides: l.id === library?.id ? guides : views(l),
+    })),
     library: library && { name: library.name, lineups: library.lineups.length, own: library.own, problems: library.problems },
   };
 }

@@ -107,11 +107,12 @@ export function App({ hello, state, coach, settings, screen, secondScreen = null
     </div>
     <Composer enabled={canAsk} send={send} />
   </>;
-  const lineup = <div class="scroll"><LineupPage view={view} advice={advice} byId={byId} catalog={catalog} disabled={!connected} act={act} /></div>;
+  const lineup = <div class="scroll"><LineupPage view={view} advice={advice} byId={byId} catalog={catalog} disabled={!connected} act={act}
+    editable={settings?.editable ?? false} send={send} /></div>;
   const pieces = <div class="scroll"><PiecesPage view={view} catalog={catalog} byId={byId}
     targets={new Set(advice?.targetUnitIds)} disabled={!connected || !state} act={act} /></div>;
   const config = <div class="scroll"><SettingsPage settings={settings} screen={screen} connected={connected} send={send}
-    secondScreen={secondScreen} version={catalog?.version ?? null} appVersion={hello?.appVersion ?? null} library={catalog?.library ?? null} /></div>;
+    secondScreen={secondScreen} version={catalog?.version ?? null} appVersion={hello?.appVersion ?? null} library={catalog?.library ?? null} libraries={catalog?.libraries ?? []} /></div>;
 
   const reviews = <div class="scroll"><ReviewPage games={reviewList} review={review} frame={reviewFrame} diagnosis={reviewDiagnosis} answers={reviewAnswers} catalog={catalog} connected={connected} send={send} /></div>;
 

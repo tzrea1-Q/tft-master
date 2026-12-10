@@ -3,8 +3,10 @@
 // here and going nowhere else. One of them is in use at a time.
 
 import { AUGMENT_KINDS, GRADES, ITEM_KINDS, orderOf, type Exit, type ExitWhen, type Gear, type LevelGoal } from "@tft-master/core";
-import { readdir, readFile, rename, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
+import { toGuide } from "./guide-json.ts";
 import {
   CONFIDENCES, GUIDE_PARTS, inferTempo, NOTE_KEYS, OLD_NOTE_KEYS, parseLineups, parsePlace, provenanceOf, SOURCE_KINDS,
   type GuidePart, type GuideSource, type Lineup, type LineupNotes, type LineupStatistics, type LineupUnit, type Provenance,
@@ -131,7 +133,9 @@ export function parseGuide(value: unknown, db: GameDatabase): Lineup {
   const units = list(g.units).map(placed);
   if (!units.length || units.length > MAX_UNITS) throw new DataFormatError("units 要有 1–14 个弈子");
   const boards = object(g.boards ?? {}, "boards");
-  const start = list(boards.early).map((v) => placed(typeof v === "string" ? { unit: v } : v));
+  const early = list(boards.early).map((v) => placed(typeof v === "string" ? { unit: v } : v));
+  // Names alone say no more than the early board: there is no board to show with places and stars.
+  const start = list(boards.early).every((v) => typeof v === "string") ? [] : early;
   const codes = object(g.codes ?? {}, "codes");
   const code = (key: "early" | "late") => (text(codes[key]) ? { [key]: text(codes[key]) } : {});
   const gear = list(g.gear).map((v): Gear => {
@@ -151,7 +155,8 @@ export function parseGuide(value: unknown, db: GameDatabase): Lineup {
   if (rollAt.rollAt !== undefined && !(rollAt.rollAt >= 3 && rollAt.rollAt <= 10)) throw new DataFormatError("rollAt 要是 3–10");
   const stopStar = g.stopStar === undefined ? {} : { stopStar: Number(g.stopStar) };
   if (stopStar.stopStar !== undefined && ![2, 3].includes(stopStar.stopStar)) throw new DataFormatError("stopStar 要是 2 或 3");
-  const grade = GRADES.find((x) => x === text(g.quality));
+  // The quality is read as a grade unless the guide says it has none (`grade: null`) or another.
+  const grade = g.grade === null ? undefined : GRADES.find((x) => x === text(g.grade ?? g.quality));
   const augments = object(g.augments ?? {}, "augments");
   const avoid = list(augments.avoid).map(augment);
   const enter = object(g.enter ?? {}, "enter");
@@ -194,7 +199,7 @@ export function parseGuide(value: unknown, db: GameDatabase): Lineup {
     sources,
     provenance: {},
     units,
-    boards: { early: start.map((u) => u.unitId), middle: list(boards.middle).map(unit) },
+    boards: { early: early.map((u) => u.unitId), middle: list(boards.middle).map(unit) },
     start,
     codes: { ...code("early"), ...code("late") },
     gear,
@@ -236,6 +241,13 @@ interface LibraryFile {
 
 const jsonFiles = async (dir: string) => (await readdir(dir).catch(() => [])).filter((f) => f.endsWith(".json")).sort();
 const readJson = async (path: string): Promise<unknown> => JSON.parse((await readFile(path, "utf8")).replace(/^\uFEFF/, ""));
+const exists = (path: string) => readFile(path).then(() => true, () => false);
+
+async function atomicWrite(path: string, text: string): Promise<void> {
+  const temp = `${path}.${process.pid}.${Date.now()}.tmp`;
+  await writeFile(temp, text);
+  await rename(temp, path);
+}
 
 /** The guides of a file, or what is wrong with it. A file of the old folder is a bare `{ guides }`. */
 async function readLibraryFile(dir: string, file: string): Promise<LibraryFile | string> {
@@ -251,17 +263,41 @@ async function readLibraryFile(dir: string, file: string): Promise<LibraryFile |
   }
 }
 
+/** What a built-in lineup is as of now, to tell a copy that it has changed. */
+export const versionOf = (l: Lineup): string => createHash("sha256").update(JSON.stringify(toGuide(l))).digest("hex").slice(0, 16);
+
+/** A reference to a lineup of the built-in library: `{ "ref": "<id>" }`. */
+const refOf = (entry: unknown): string | null => {
+  const ref = (entry as { ref?: unknown } | null)?.ref;
+  return typeof ref === "string" || typeof ref === "number" ? String(ref) : null;
+};
+
 /** Every guide of a file that holds up, and what is wrong with the rest. */
-function readGuides(file: string, lib: LibraryFile, db: GameDatabase): { guides: Lineup[]; problems: string[] } {
+function readGuides(file: string, lib: LibraryFile, db: GameDatabase, builtin: readonly Lineup[]): { guides: Lineup[]; problems: string[] } {
   const guides: Lineup[] = [];
   const problems: string[] = [];
+  const original = new Map(builtin.map((l) => [l.id, l]));
   for (const entry of lib.entries) {
     try {
-      const guide = parseGuide(entry, db);
+      const ref = refOf(entry);
+      let guide: Lineup;
+      if (ref !== null) {
+        const found = original.get(ref);
+        if (!found) throw new DataFormatError(`引用的阵容 ${ref} 自带库里已经没有了`);
+        guide = { ...found, origin: { library: BUILTIN_ID, id: ref, mode: "ref" } };
+      } else {
+        guide = parseGuide(entry, db);
+        const from = (entry as { copiedFrom?: { library?: unknown; id?: unknown; version?: unknown } }).copiedFrom;
+        if (from && typeof from.id === "string") {
+          const now = original.get(from.id);
+          guide.origin = { library: BUILTIN_ID, id: from.id, mode: "copy", ...(now && from.version !== versionOf(now) && { outdated: true }) };
+        }
+      }
       if (guides.some((g) => g.id === guide.id)) throw new DataFormatError("id 重复");
       guides.push(guide);
     } catch (error) {
-      problems.push(`${file} ${String((entry as { name?: unknown } | null)?.name ?? "?")}：${(error as Error).message}`);
+      const name = (entry as { name?: unknown } | null)?.name ?? refOf(entry) ?? "?";
+      problems.push(`${file} ${String(name)}：${(error as Error).message}`);
     }
   }
   // A way out to a lineup the library does not have leads nowhere.
@@ -270,8 +306,11 @@ function readGuides(file: string, lib: LibraryFile, db: GameDatabase): { guides:
     const dangling = g.exits?.filter((e) => e.to !== undefined && !ids.has(e.to)) ?? [];
     if (!dangling.length) continue;
     problems.push(`${file} ${g.name}：exits 指向的阵容不在这个库里：${dangling.map((e) => e.to).join("、")}`);
-    g.exits = g.exits!.filter((e) => !dangling.includes(e));
-    if (!g.exits.length) delete g.exits;
+    // A reference shares its lineup with the built-in library: change a copy of it.
+    const exits = g.exits!.filter((e) => !dangling.includes(e));
+    const kept: Lineup = { ...g, exits };
+    if (!exits.length) delete kept.exits;
+    guides[guides.indexOf(g)] = kept;
   }
   return { guides, problems };
 }
@@ -283,16 +322,14 @@ function readGuides(file: string, lib: LibraryFile, db: GameDatabase): { guides:
  */
 export async function migrateGuides(guidesDir: string, librariesDir: string): Promise<boolean> {
   const target = join(librariesDir, `${MIGRATED_ID}.json`);
-  if (await readFile(target).then(() => true, () => false)) return false;
+  if (await exists(target)) return false;
   const files = await jsonFiles(guidesDir);
   if (!files.length) return false;
   const read = await Promise.all(files.map((f) => readLibraryFile(guidesDir, f)));
   if (read.some((r) => typeof r === "string")) return false;
   const guides = (read as LibraryFile[]).flatMap((r) => r.entries);
-  const text = JSON.stringify({ format: LIBRARY_FORMAT, id: MIGRATED_ID, name: "我的攻略", migratedFrom: "guides/", guides }, null, 2);
-  const temp = `${target}.tmp`;
-  await writeFile(temp, text + "\n");
-  await rename(temp, target);
+  await mkdir(librariesDir, { recursive: true });
+  await atomicWrite(target, JSON.stringify({ format: LIBRARY_FORMAT, id: MIGRATED_ID, name: "我的攻略", migratedFrom: "guides/", guides }, null, 2) + "\n");
   return true;
 }
 
@@ -304,57 +341,168 @@ export function builtinLibrary(db: GameDatabase, lineupsRaw: string | undefined)
   };
 }
 
+export interface Libraries {
+  /** The one in use. */
+  active: Library;
+  /** The built-in one first, then the user's by file name. */
+  all: Library[];
+}
+
 /**
- * The library in use: the first of the user's that has a guide that holds up,
- * or else the built-in one. Never a mix: they would contradict each other. The
- * guides of the old folder are moved into a library first.
+ * Every library, and the one in use: the one chosen if it has a lineup that
+ * holds up, else the first of the user's that has, else the built-in one.
+ * Never a mix: they would contradict each other. The guides of the old folder
+ * are moved into a library first.
  */
-export async function loadLibrary(opts: {
+export async function loadLibraries(opts: {
   db: GameDatabase;
   lineupsRaw: string | undefined;
   /** The user's libraries; null if they have nowhere to be. */
   librariesDir: string | null;
   /** The folder of guides before issue 28. */
   guidesDir?: string | null;
-}): Promise<Library> {
+  /** The library the user chose. */
+  activeId?: string | null;
+}): Promise<Libraries> {
   const { db, librariesDir, guidesDir } = opts;
+  const builtin = builtinLibrary(db, opts.lineupsRaw);
   const problems: string[] = [];
-  const sources: [string, string][] = [];
+  const custom: Library[] = [];
+  const files: [string, string][] = [];
   if (librariesDir) {
     if (guidesDir) await migrateGuides(guidesDir, librariesDir);
-    sources.push(...(await jsonFiles(librariesDir)).map((f): [string, string] => [librariesDir, f]));
-    // Still there: the old folder could not be moved.
-    if (guidesDir && !(await readFile(join(librariesDir, `${MIGRATED_ID}.json`)).then(() => true, () => false))) {
-      sources.push(...(await jsonFiles(guidesDir)).map((f): [string, string] => [guidesDir, f]));
-    }
-  } else if (guidesDir) {
-    sources.push(...(await jsonFiles(guidesDir)).map((f): [string, string] => [guidesDir, f]));
+    files.push(...(await jsonFiles(librariesDir)).map((f): [string, string] => [librariesDir, f]));
   }
-  // The old folder's files were all one library.
-  const old: { guides: Lineup[]; problems: string[] } = { guides: [], problems: [] };
-  for (const [dir, file] of sources) {
+  // Still there: the old folder could not be moved (or there is nowhere to move it).
+  const old = guidesDir && (!librariesDir || !(await exists(join(librariesDir, `${MIGRATED_ID}.json`))));
+  for (const [dir, file] of files) {
     const lib = await readLibraryFile(dir, file);
     if (typeof lib === "string") {
       problems.push(lib);
       continue;
     }
-    if (dir === guidesDir) {
-      const read = readGuides(file, lib, db);
-      for (const g of read.guides) {
-        if (old.guides.some((x) => x.id === g.id)) old.problems.push(`${file} ${g.name}：id 重复`);
-        else old.guides.push(g);
-      }
-      old.problems.push(...read.problems);
+    if (custom.some((c) => c.id === lib.id)) {
+      problems.push(`${file}：库的 id「${lib.id}」和别的库重复`);
       continue;
     }
-    const { guides, problems: wrong } = readGuides(file, lib, db);
-    if (guides.length) {
-      return { id: lib.id, name: lib.name, kind: "custom", own: true, lineups: guides, problems: [...problems, ...wrong] };
+    const { guides, problems: wrong } = readGuides(file, lib, db, builtin.lineups);
+    custom.push({ id: lib.id, name: lib.name, kind: "custom", own: true, lineups: guides, problems: wrong });
+  }
+  if (old) {
+    const lineups: Lineup[] = [];
+    const wrong: string[] = [];
+    for (const file of await jsonFiles(guidesDir)) {
+      const lib = await readLibraryFile(guidesDir, file);
+      if (typeof lib === "string") {
+        wrong.push(lib);
+        continue;
+      }
+      const read = readGuides(file, lib, db, builtin.lineups);
+      for (const g of read.guides) {
+        if (lineups.some((x) => x.id === g.id)) wrong.push(`${file} ${g.name}：id 重复`);
+        else lineups.push(g);
+      }
+      wrong.push(...read.problems);
     }
-    problems.push(...wrong);
+    if (lineups.length || wrong.length) custom.push({ id: MIGRATED_ID, name: "我的攻略", kind: "custom", own: true, lineups, problems: wrong });
   }
-  if (old.guides.length) {
-    return { id: MIGRATED_ID, name: "我的攻略", kind: "custom", own: true, lineups: old.guides, problems: [...problems, ...old.problems] };
+  const all = [builtin, ...custom];
+  const usable = (l: Library | undefined) => !!l && l.lineups.length > 0;
+  const chosen = opts.activeId ? all.find((l) => l.id === opts.activeId) : undefined;
+  if (opts.activeId && chosen?.kind !== "builtin" && !usable(chosen)) {
+    problems.push(chosen ? `选的库「${chosen.name}」里没有能用的阵容` : "选的库已经不在了");
   }
-  return { ...builtinLibrary(db, opts.lineupsRaw), problems: [...problems, ...old.problems] };
+  const active = (chosen && (chosen.kind === "builtin" || usable(chosen)) ? chosen : custom.find(usable)) ?? builtin;
+  // The page shows what is wrong with the files, whichever is in use.
+  const everything = [...problems, ...custom.flatMap((c) => c.problems)];
+  return { active: { ...active, problems: everything }, all };
+}
+
+/** The library in use. */
+export async function loadLibrary(opts: Parameters<typeof loadLibraries>[0]): Promise<Library> {
+  return (await loadLibraries(opts)).active;
+}
+
+// Changing the user's libraries (S33). Each is one JSON file in the folder; ids are the files'.
+
+async function fileOf(dir: string, id: string): Promise<{ path: string; root: Record<string, unknown> }> {
+  for (const file of await jsonFiles(dir)) {
+    const path = join(dir, file);
+    const root = await readJson(path).catch(() => null) as Record<string, unknown> | null;
+    if (!root || !Array.isArray(root.guides)) continue;
+    const own = typeof root.id === "string" && root.id.trim() ? root.id.trim() : file.replace(/\.json$/, "");
+    if (own === id) return { path, root };
+  }
+  throw new DataFormatError(`没有这个库：${id}`);
+}
+
+const save = (path: string, root: Record<string, unknown>) =>
+  atomicWrite(path, JSON.stringify({ ...root, format: LIBRARY_FORMAT }, null, 2) + "\n");
+
+/** A new empty library; returns its id. */
+export async function createLibrary(dir: string, name: string): Promise<string> {
+  const title = name.trim().slice(0, 40);
+  if (!title) throw new DataFormatError("库要有名字");
+  await mkdir(dir, { recursive: true });
+  let id = `lib-${Date.now().toString(36)}`;
+  while (await exists(join(dir, `${id}.json`))) id += "x";
+  await save(join(dir, `${id}.json`), { id, name: title, guides: [] });
+  return id;
+}
+
+export async function renameLibrary(dir: string, id: string, name: string): Promise<void> {
+  const title = name.trim().slice(0, 40);
+  if (!title) throw new DataFormatError("库要有名字");
+  const { path, root } = await fileOf(dir, id);
+  await save(path, { ...root, id, name: title });
+}
+
+/** Moves the library's file aside into `.trash/`, where it can still be had back. */
+export async function removeLibrary(dir: string, id: string): Promise<void> {
+  const { path } = await fileOf(dir, id);
+  const trash = join(dir, ".trash");
+  await mkdir(trash, { recursive: true });
+  await rename(path, join(trash, `${Date.now()}-${basename(path)}`));
+}
+
+const entryId = (entry: unknown) => refOf(entry) ?? String((entry as { id?: unknown } | null)?.id ?? "");
+
+/** A copy of a built-in lineup, which says which version it was made of. */
+const copyOf = (l: Lineup) => ({ ...toGuide(l), copiedFrom: { library: BUILTIN_ID, id: l.id, version: versionOf(l) } });
+
+/** Adds a built-in lineup to a library, as a reference that follows it or as a copy of the user's own. */
+export async function addLineup(dir: string, id: string, lineup: Lineup, mode: "ref" | "copy"): Promise<void> {
+  const { path, root } = await fileOf(dir, id);
+  const guides = root.guides as unknown[];
+  if (guides.some((e) => entryId(e) === lineup.id)) throw new DataFormatError(`这个库里已经有编号 ${lineup.id} 的阵容`);
+  await save(path, { ...root, guides: [...guides, mode === "ref" ? { ref: lineup.id } : copyOf(lineup)] });
+}
+
+export async function dropLineup(dir: string, id: string, lineupId: string): Promise<void> {
+  const { path, root } = await fileOf(dir, id);
+  await save(path, { ...root, guides: (root.guides as unknown[]).filter((e) => entryId(e) !== lineupId) });
+}
+
+/**
+ * Puts a lineup into a library in place of the one of the same id, or last.
+ * Changing a reference makes it a copy: the built-in lineup is not the user's
+ * to change. `original` is the built-in lineup a copy is of, now: a copy
+ * brought up to date with it, or a reference made a copy as it is.
+ */
+export async function putLineup(dir: string, id: string, lineup: Lineup, original?: Lineup): Promise<void> {
+  const { path, root } = await fileOf(dir, id);
+  const guides = [...root.guides as unknown[]];
+  const at = guides.findIndex((e) => entryId(e) === lineup.id);
+  const was = at >= 0 ? guides[at] : undefined;
+  const from = (was as { copiedFrom?: unknown } | undefined)?.copiedFrom;
+  const plain: Lineup = { ...lineup };
+  delete plain.origin;
+  const entry = original ? copyOf(original) : { ...toGuide(plain), ...(from !== undefined && { copiedFrom: from }) };
+  if (was !== undefined && refOf(was) !== null && !original) {
+    // A reference changed: the user's copy of the version it was a reference to.
+    Object.assign(entry, { copiedFrom: { library: BUILTIN_ID, id: lineup.id, version: versionOf(plain) } });
+  }
+  if (at >= 0) guides[at] = entry;
+  else guides.push(entry);
+  await save(path, { ...root, guides });
 }

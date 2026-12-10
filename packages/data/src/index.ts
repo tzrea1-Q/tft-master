@@ -15,9 +15,11 @@ export { DataFormatError, normalize, parseLenientJson, parseTencentJs } from "./
 export { extractUnlocks, parseLineupDetail, type UnitName, type UnlockMention } from "./unlocks.ts";
 export {
   CONFIDENCES, filledParts, GUIDE_PARTS, NOTE_KEYS, parseLineups, parseLineupsWithReport, provenanceOf,
-  type Confidence, type GuidePart, type GuideSource, type Lineup, type LineupNotes, type LineupStatistics, type LineupUnit,
+  type Confidence, type GuidePart, type LineupOrigin, type GuideSource, type Lineup, type LineupNotes, type LineupStatistics, type LineupUnit,
   type Provenance, type SourceKind,
 } from "./lineups.ts";
 export {
-  BUILTIN_ID, builtinLibrary, LIBRARY_FORMAT, loadLibrary, migrateGuides, MIGRATED_ID, parseGuide, type Library,
+  addLineup, BUILTIN_ID, builtinLibrary, createLibrary, dropLineup, LIBRARY_FORMAT, loadLibraries, loadLibrary, migrateGuides,
+  MIGRATED_ID, parseGuide, putLineup, removeLibrary, renameLibrary, versionOf, type Libraries, type Library,
 } from "./library.ts";
+export { toGuide } from "./guide-json.ts";

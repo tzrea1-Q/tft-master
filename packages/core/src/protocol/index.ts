@@ -12,6 +12,7 @@ export {
   type CoachView,
   type GuideNote,
   type GuideView,
+  type LibraryListing,
   type LibraryView,
   type LlmSettingsView,
   type PlanView,

@@ -85,6 +85,18 @@ export interface LineupStatistics {
   tier?: string;
 }
 
+/**
+ * Where a lineup of a custom library came from, if from the built-in one: a
+ * reference follows it, a copy is the user's and says when it has changed.
+ */
+export interface LineupOrigin {
+  library: string;
+  id: string;
+  mode: "ref" | "copy";
+  /** A copy whose original has changed since; a reference whose original is gone is dropped. */
+  outdated?: boolean;
+}
+
 /** One lineup guide, as the guide skeleton (issue 28) has it. Only id, name and units are a must. */
 export interface Lineup {
   id: string;
@@ -122,6 +134,7 @@ export interface Lineup {
   /** For the UI. */
   difficulty?: string;
   stats?: string;
+  origin?: LineupOrigin;
 }
 
 /** The parts a lineup has something in. */

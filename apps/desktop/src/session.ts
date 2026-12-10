@@ -102,12 +102,12 @@ export class Session {
   }
 
   /** Database and strategy lineups arrived (or changed): resend the catalog and advice. */
-  setData(db: GameDatabase, library: Library, season: EngineSeason | null = null): void {
+  setData(db: GameDatabase, library: Library, season: EngineSeason | null = null, libraries?: readonly Library[]): void {
     this.season = season;
     this.db = db;
     this.lineups = library.lineups;
     this.library = library.id;
-    this.catalog = buildCatalog(db, library, season);
+    this.catalog = buildCatalog(db, library, season, libraries);
     this.updatePlan();
     this.broadcast(this.hello());
     this.broadcast(this.snapshot());

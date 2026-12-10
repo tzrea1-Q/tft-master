@@ -83,6 +83,19 @@ describe("parseClientMessage", () => {
     expect(parseClientMessage(JSON.stringify({ type: "guides", action: "delete" }))).toBeNull();
   });
 
+  it("accepts the library changes, and nothing malformed", () => {
+    const parse = (m: unknown) => parseClientMessage(JSON.stringify({ type: "library", ...m as object }));
+    expect(parse({ action: "create", name: " 冲分 " })).toEqual({ type: "library", action: "create", name: "冲分" });
+    expect(parse({ action: "rename", id: "lib-abc", name: "上分" })).toEqual({ type: "library", action: "rename", id: "lib-abc", name: "上分" });
+    expect(parse({ action: "activate", id: "builtin" })).toEqual({ type: "library", action: "activate", id: "builtin" });
+    expect(parse({ action: "add", id: "我的", lineupId: "12", mode: "copy" })).toEqual({ type: "library", action: "add", id: "我的", lineupId: "12", mode: "copy" });
+    expect(parse({ action: "update", id: "mine", lineupId: "12" })).toEqual({ type: "library", action: "update", id: "mine", lineupId: "12" });
+    for (const bad of [
+      { action: "create", name: " " }, { action: "create", name: "x".repeat(41) }, { action: "remove", id: "../etc" },
+      { action: "add", id: "mine", lineupId: "12", mode: "move" }, { action: "drop", id: "mine", lineupId: "a1" }, { action: "wipe", id: "mine" },
+    ]) expect(parse(bad)).toBeNull();
+  });
+
   it("accepts a question, trimmed, up to the length limit", () => {
     expect(parseClientMessage(JSON.stringify({ type: "ask", question: " 接下来怎么打？ " }))).toEqual({
       type: "ask",

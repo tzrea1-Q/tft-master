@@ -49,9 +49,21 @@ export interface Catalog {
   items: CatalogItem[];
   /** Every augment of the season, by id, for saying which one was taken. */
   augments: Record<string, CatalogAugment>;
-  /** The strategy library, best first. */
+  /** The strategy library in use, best first. */
   guides: GuideView[];
   library: LibraryView | null;
+  /** Every library, the built-in one first (S33). */
+  libraries: LibraryListing[];
+}
+
+/** A library as the lineup page and the settings page list it. */
+export interface LibraryListing {
+  id: string;
+  name: string;
+  kind: "builtin" | "custom";
+  active: boolean;
+  /** Best first. */
+  guides: GuideView[];
 }
 
 /** A lineup's guide. Somebody else's text: shown, never recorded. */
@@ -74,6 +86,8 @@ export interface GuideView {
   needsAugment: string[];
   gear: Gear[];
   notes: GuideNote[];
+  /** In a custom library: a reference to a built-in lineup, or a copy of one, maybe of an older version. */
+  origin?: { mode: "ref" | "copy"; outdated: boolean };
 }
 
 export interface GuideNote {
@@ -270,6 +284,14 @@ export type ClientMessage =
   | { type: "review"; action: "ask"; gameId: number; question: string }
   /** Open the folder of the user's guides, or read it again. Only from the desktop window. */
   | { type: "guides"; action: "open" | "reload" }
+  /** Manage the strategy libraries (issue 28, S33). Only from the desktop window. */
+  | { type: "library"; action: "create"; name: string }
+  | { type: "library"; action: "rename"; id: string; name: string }
+  | { type: "library"; action: "remove" | "activate"; id: string }
+  /** Add a built-in lineup to a library, as a reference or a copy. */
+  | { type: "library"; action: "add"; id: string; lineupId: string; mode: "ref" | "copy" }
+  /** Take a lineup out; make a reference a copy; bring a copy up to date with its original. */
+  | { type: "library"; action: "drop" | "copy" | "update"; id: string; lineupId: string }
   | {
       type: "setLlm";
       baseUrl: string;
@@ -335,6 +357,25 @@ function parseAction(v: unknown): ManualAction | null {
   }
 }
 
+const isLibraryId = (v: unknown): v is string => typeof v === "string" && /^[\w\u4e00-\u9fff-]{1,64}$/.test(v);
+const isLineupId = (v: unknown): v is string => typeof v === "string" && /^\d{1,12}$/.test(v);
+const isName = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0 && [...v.trim()].length <= 40;
+
+function parseLibraryMessage(m: Record<string, unknown>): ClientMessage | null {
+  if (m.action === "create") return isName(m.name) ? { type: "library", action: "create", name: m.name.trim() } : null;
+  if (!isLibraryId(m.id)) return null;
+  switch (m.action) {
+    case "rename": return isName(m.name) ? { type: "library", action: "rename", id: m.id, name: m.name.trim() } : null;
+    case "remove": case "activate": return { type: "library", action: m.action, id: m.id };
+    case "add":
+      return isLineupId(m.lineupId) && (m.mode === "ref" || m.mode === "copy")
+        ? { type: "library", action: "add", id: m.id, lineupId: m.lineupId, mode: m.mode } : null;
+    case "drop": case "copy": case "update":
+      return isLineupId(m.lineupId) ? { type: "library", action: m.action, id: m.id, lineupId: m.lineupId } : null;
+    default: return null;
+  }
+}
+
 /**
  * Validates a message from a client. Anything on the local network can reach the
  * second-screen server, so malformed input is dropped rather than trusted.
@@ -365,6 +406,8 @@ export function parseClientMessage(text: string): ClientMessage | null {
         : m.action === "reset" ? { type: "secondScreen", action: "reset" } : null;
     case "guides":
       return m.action === "open" || m.action === "reload" ? { type: "guides", action: m.action } : null;
+    case "library":
+      return parseLibraryMessage(m);
     case "review": {
       const id = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 1e9;
       if (m.action === "list") return { type: "review", action: "list" };
