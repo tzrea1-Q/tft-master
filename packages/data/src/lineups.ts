@@ -135,6 +135,8 @@ export interface Lineup {
   difficulty?: string;
   stats?: string;
   origin?: LineupOrigin;
+  /** Why it is to be checked again: written before the patch or its last hotfix (S34). */
+  stale?: string;
 }
 
 /** The parts a lineup has something in. */

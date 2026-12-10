@@ -28,6 +28,21 @@ const NOTES: [keyof Lineup["notes"], string, GuideView["notes"][number]["stages"
 
 const plain = (text: string) => text.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").trim();
 
+const percent = (x: number) => `${Math.round(x * 100)}%`;
+
+/** The ranked statistics in a line, e.g. "前四 61% · 平均 3.9 名 · 5,000 局（12-10，黄金到翡翠）". */
+export function statisticsText(s: Lineup["statistics"]): string | null {
+  if (!s) return null;
+  const parts = [
+    s.top4 !== undefined && `前四 ${percent(s.top4)}`,
+    s.win !== undefined && `登顶 ${percent(s.win)}`,
+    s.avgPlace !== undefined && `平均 ${s.avgPlace.toFixed(1)} 名`,
+    s.games !== undefined && `${s.games.toLocaleString("en-US")} 局`,
+  ].filter(Boolean);
+  const when = [s.date && s.date.replace(/^\d{4}(\d{2})(\d{2})$/, "$1-$2"), s.tier].filter(Boolean).join("，");
+  return parts.length ? `${parts.join(" · ")}${when ? `（${when}）` : ""}` : null;
+}
+
 function guideView(l: Lineup, season: EngineSeason | null): GuideView {
   const bare = (unitId: string) => ({ unitId, star: 1, items: [], carry: false });
   const notes = NOTES.flatMap(([key, title, stages]) => (l.notes[key] ? [{ title, stages, text: plain(l.notes[key]) }] : []));
@@ -35,10 +50,11 @@ function guideView(l: Lineup, season: EngineSeason | null): GuideView {
   if (l.enter.text) notes.splice(Number(notes[0]?.title === "核心"), 0, { title: "开局条件", stages: null, text: plain(l.enter.text) });
   return {
     id: l.id, name: l.name, grade: l.grade ?? null, tempo: (season && tempoOf(l, season)?.name) ?? "",
-    difficulty: l.difficulty ?? null, stats: l.stats ?? null, updatedAt: l.updatedAt,
+    difficulty: l.difficulty ?? null, stats: l.stats ?? statisticsText(l.statistics), updatedAt: l.updatedAt,
     late: l.units, early: l.start.length ? l.start : l.boards.early.map(bare),
     codes: l.codes, augments: l.augments, needsAugment: l.needsAugment, gear: l.gear, notes,
     ...(l.origin && { origin: { mode: l.origin.mode, outdated: !!l.origin.outdated } }),
+    ...(l.stale && { stale: l.stale }),
   };
 }
 

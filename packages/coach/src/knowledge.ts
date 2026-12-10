@@ -146,8 +146,10 @@ export function buildKnowledge(
       })
       .join("、");
     const pace = [...(l.pace?.levels ?? []).map((g) => `${g.round} 升 ${g.level} 级`), ...(l.pace?.rollAt ? [`${l.pace.rollAt} 级搜牌`] : [])];
+    const stats = l.statistics?.games !== undefined && l.statistics.top4 !== undefined
+      ? `统计 前四 ${Math.round(l.statistics.top4 * 100)}%／${l.statistics.games} 局` : "";
     const lines = [
-      `### [攻略#${l.id}] ${l.name}（${[l.quality && `评级 ${l.quality}`, l.author && `作者 ${l.author}`, l.updatedAt && `更新 ${l.updatedAt}`].filter(Boolean).join("，")}）`,
+      `### [攻略#${l.id}] ${l.name}（${[l.quality && `评级 ${l.quality}`, !l.quality && l.grade && `评级 ${l.grade}`, stats, l.author && `作者 ${l.author}`, l.updatedAt && `更新 ${l.updatedAt}`, l.stale && `待复核：${l.stale}`].filter(Boolean).join("，")}）`,
       `- 成型：${board}`,
       `- 节奏：${(config && tempoOf(l, config)?.name) ?? l.tempo}${pace.length ? `，${pace.join("，")}` : ""}`,
     ];

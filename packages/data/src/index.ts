@@ -23,3 +23,5 @@ export {
   MIGRATED_ID, parseGuide, putLineup, removeLibrary, renameLibrary, versionOf, type Libraries, type Library,
 } from "./library.ts";
 export { toGuide } from "./guide-json.ts";
+export { enrichBuiltin, staleness } from "./builtin.ts";
+export { parseBuilds, parseStats, STATS_TIER, syncStats, type Build, type Freshness, type StatsLineup, type StatsTable } from "./stats.ts";
