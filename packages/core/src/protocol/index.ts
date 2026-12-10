@@ -19,6 +19,8 @@ export {
   type RecommendView,
   type ScreenStatus,
   type ScreenStatusView,
+  type SecondScreenStatus,
+  type SecondScreenView,
   type ServerMessage,
   type Todo,
 } from "./messages.ts";

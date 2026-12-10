@@ -20,6 +20,7 @@ import {
   type ManualAction,
   type PlanState,
   type ScreenStatus,
+  type SecondScreenStatus,
   type ServerMessage,
   type StateEvent,
   type StateView,
@@ -37,7 +38,6 @@ interface Subscriber {
 
 export interface SessionOptions {
   now?: () => number;
-  secondScreenUrls?: string[];
 }
 
 export interface BoardRecord {
@@ -68,14 +68,13 @@ export class Session {
   private coach: CoachView | null = null;
   private settings: Omit<LlmSettingsView, "editable"> | null = null;
   private screen: ScreenStatus | null = null;
+  private secondScreen: SecondScreenStatus | null = null;
   private readonly subscribers = new Set<Subscriber>();
   private readonly eventListeners = new Set<(event: StateEvent) => void>();
   private readonly now: () => number;
-  secondScreenUrls: string[];
 
   constructor(opts: SessionOptions = {}) {
     this.now = opts.now ?? Date.now;
-    this.secondScreenUrls = opts.secondScreenUrls ?? [];
   }
 
   get database(): GameDatabase | null {
@@ -179,8 +178,14 @@ export class Session {
     for (const s of this.subscribers) s.send({ type: "screen", screen: { ...screen, editable: s.local } });
   }
 
+  /** The page open to phones (S28), as the settings page shows it. */
+  setSecondScreen(status: SecondScreenStatus): void {
+    this.secondScreen = status;
+    for (const s of this.subscribers) s.send({ type: "secondScreen", secondScreen: { ...status, editable: s.local } });
+  }
+
   hello(): ServerMessage {
-    return { type: "hello", catalog: this.catalog, secondScreenUrls: this.secondScreenUrls };
+    return { type: "hello", catalog: this.catalog };
   }
 
   snapshot(): ServerMessage {
@@ -197,6 +202,7 @@ export class Session {
     if (this.coach) listener({ type: "coach", coach: this.coach });
     if (this.settings) listener(this.settingsFor(sub));
     if (this.screen) listener({ type: "screen", screen: { ...this.screen, editable: sub.local } });
+    if (this.secondScreen) listener({ type: "secondScreen", secondScreen: { ...this.secondScreen, editable: sub.local } });
     return () => this.subscribers.delete(sub);
   }
 

@@ -1,6 +1,6 @@
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ClientMessage, CoachView, LlmSettingsView, ReviewGameView, ScreenStatusView, ServerMessage } from "@tft-master/core";
+import type { ClientMessage, CoachView, LlmSettingsView, ReviewGameView, ScreenStatusView, SecondScreenView, ServerMessage } from "@tft-master/core";
 import { App } from "./app.tsx";
 import "./styles.css";
 
@@ -10,6 +10,7 @@ function useServer() {
   const [coach, setCoach] = useState<CoachView | null>(null);
   const [settings, setSettings] = useState<LlmSettingsView | null>(null);
   const [screen, setScreen] = useState<ScreenStatusView | null>(null);
+  const [secondScreen, setSecondScreen] = useState<SecondScreenView | null>(null);
   const [reviewList, setReviewList] = useState<ReviewGameView[] | null>(null);
   const [review, setReview] = useState<Extract<ServerMessage, { type: "review" }> | null>(null);
   const [reviewFrame, setReviewFrame] = useState<Extract<ServerMessage, { type: "reviewFrame" }> | null>(null);
@@ -47,6 +48,7 @@ function useServer() {
         if (message?.type === "coach") setCoach(message.coach);
         if (message?.type === "settings") setSettings(message.llm);
         if (message?.type === "screen") setScreen(message.screen);
+        if (message?.type === "secondScreen") setSecondScreen(message.secondScreen);
         if (message?.type === "reviewList") setReviewList(message.games);
         if (message?.type === "review") {
           setReview(message);
@@ -81,7 +83,7 @@ function useServer() {
   function send(message: ClientMessage) {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(message));
   }
-  return { hello, state, coach, settings, screen, connected, send, reviewList, review, reviewFrame, reviewDiagnosis, reviewAnswers };
+  return { hello, state, coach, settings, screen, secondScreen, connected, send, reviewList, review, reviewFrame, reviewDiagnosis, reviewAnswers };
 }
 
 // Side by side: own units, coach and lineups. Below this width they are pages.
