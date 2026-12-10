@@ -46,6 +46,16 @@ describe("advise", () => {
     return advise(v, db, library, null, updatePlan(NO_PLAN, v, db, library, null));
   };
 
+  it("says a way out the guide gives that holds now; one to another lineup only for a locked plan (issue 28)", () => {
+    const guarded = lineups.map((l) => (l.id !== "1" ? l : {
+      ...l, exits: [{ when: { kind: "health" as const, below: 30 }, stabilize: true }, { when: { kind: "health" as const, below: 30 }, to: "2" }],
+    }));
+    const hurt = { ...now, health: 20 };
+    expect(lock("1", hurt, guarded).todo.filter((t) => t.kind === "exit").map((t) => t.text))
+      .toEqual(["攻略的退路：血量低于 30，停手稳血", "攻略的退路：血量低于 30，转2"]);
+    expect(lock("1", now, guarded).todo.filter((t) => t.kind === "exit")).toEqual([]);
+  });
+
   it("keeps a lineup that needs an augment out of the matches until it is locked", () => {
     const needy = lineups.map((l) => (l.id === "1" ? { ...l, needsAugment: ["DA_Aug"] } : l));
     const without = advise(now, db, needy);

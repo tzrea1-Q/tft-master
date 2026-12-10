@@ -53,6 +53,9 @@ export function renderFacts(facts: ReviewFacts, db: EngineDb, lineups: readonly 
     out.push(`${at(b.at)} 当时可以转的：${lineup(b.lineupId)}，推荐度 ${b.score}（最终的阵容当时 ${b.playedScore}），没有对手在玩；能留下 ${units(b.keep)}，要卖掉 ${units(b.drop)}`);
   }
   if (l.later) out.push(`${at(l.later.at)} 事后才知道的：`, ...contest(l.later).map((s) => `  ${s}`));
+  for (const e of l.exits ?? []) {
+    out.push(`${at(e.at)} ${lineup(e.lineupId)}的${e.text.replace(/^攻略的/, "攻略写的")}；${e.taken ? "当时转了" : "当时没有转"}`);
+  }
   if (l.lobby.length) {
     out.push("各家的结局：");
     for (const p of l.lobby) out.push(`  第 ${p.standing} 名 ${who(p.n)}：${p.lineupId ? lineup(p.lineupId) : "认不出阵容"}`);

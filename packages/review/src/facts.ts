@@ -4,13 +4,13 @@
 // be seen in the game at the time; what came later is kept apart.
 
 import {
-  matchLineups, recommend, stageOf,
+  exitText, holds, matchLineups, recommend, stageOf,
   type BenchUnit, type EngineDb, type EngineLineup, type EngineSeason, type Piece,
 } from "@tft-master/core";
 import { GameFileFormatError, parseEogStats, type EogPlayer } from "@tft-master/gamefiles";
 import type { Frame, GameRow, RecordedEvent } from "@tft-master/record";
 import type {
-  Alternative, At, Contest, Copies, KeyReason, KeyRound, LineupReview, Missing, OpeningFacts, Opponent, ReviewFacts, RoundFacts,
+  Alternative, At, Contest, Copies, ExitFact, KeyReason, KeyRound, LineupReview, Missing, OpeningFacts, Opponent, ReviewFacts, RoundFacts,
 } from "@tft-master/core";
 
 export interface ReviewInput {
@@ -212,7 +212,35 @@ export function reviewFacts(input: ReviewInput): ReviewFacts {
       });
     }
     lobby.sort((a, b) => a.standing - b.standing);
-    return { played, changes, since, signal, better, later, lobby };
+    return { played, changes, since, signal, better, later, lobby, exits: exitFacts() };
+  }
+
+  /**
+   * The first round each way out of the plan's lineup held (issue 28). Unlike
+   * during the game, being contested counts: the others' boards could be seen.
+   */
+  function exitFacts(): ExitFact[] {
+    const out: ExitFact[] = [];
+    const seen = new Set<string>();
+    frames.forEach((f, i) => {
+      const id = f.advice.plan.lineupId;
+      const l = id ? byId.get(id) : undefined;
+      if (!l?.exits?.length) return;
+      const c = contest(l, i);
+      const place = {
+        label: f.label, board: boardOf(f), bench: benchOf(f), health: f.state.health, augments: f.state.augments,
+        items: [...(f.state.items ?? []), ...boardOf(f).flatMap((u) => u.items)],
+        ...(c && { rivals: c.rivals.length }),
+      };
+      l.exits.forEach((e, k) => {
+        const key = `${l.id}#${k}`;
+        if (seen.has(key) || holds(e.when, l, place) !== true) return;
+        seen.add(key);
+        const left = [frames[i + 1], frames[i + 2]].some((x) => x && x.advice.plan.lineupId !== l.id);
+        out.push({ at: atOf(f), lineupId: l.id, text: exitText(e, lineups, db, season), taken: left });
+      });
+    });
+    return out;
   }
 
   /** The best of the top routes then that nobody was after. */

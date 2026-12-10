@@ -68,12 +68,19 @@ export function ownedCopies(board: readonly Piece[], bench: readonly BenchUnit[]
 export const targetLineup = (p: Position, lineups: readonly EngineLineup[]): EngineLineup | null =>
   lineups.find((l) => l.id === p.plan?.lineupId) ?? null;
 
-/** The lineup's carries that do not have the stars to stop rolling for: three if it goes for that, otherwise two. */
+/** The star to roll the carries to: what the guide says to stop at (issue 28), else three for a reroll and two otherwise. */
+export function stopStarOf(lineup: EngineLineup, season: EngineSeason): number {
+  const slow = !!lineup.tempo && !!season.strategy.tempos[lineup.tempo].slow;
+  return lineup.pace?.stopStar ?? (slow ? 3 : 2);
+}
+
+/** The lineup's carries that do not have the stars to stop rolling for. */
 export function lackingCarries(lineup: EngineLineup, p: Pick<Position, "board" | "bench">, season: EngineSeason): string[] {
   const slow = !!lineup.tempo && !!season.strategy.tempos[lineup.tempo].slow;
+  const star = stopStarOf(lineup, season);
   const owned = ownedCopies(p.board, p.bench);
   return lineup.units
-    .filter((u) => u.carry && (!slow || u.star === 3) && (owned.get(u.unitId) ?? 0) < copies(slow ? 3 : 2))
+    .filter((u) => u.carry && (!slow || u.star === 3) && (owned.get(u.unitId) ?? 0) < copies(star))
     .map((u) => u.unitId);
 }
 

@@ -69,3 +69,5 @@
 | `provenance` | 每一部分的可信度：键是部分（`identity`、`board`、`tempo`、`path`、`opening`、`gear`、`augments`、`strength`、`exits`、`notes`、`attachments`），值是 `{ "confidence": …, "source": 出处的序号 }`，`confidence` 是 `official`（官方或统计接口的字段）、`confirmed`（人写的或确认过的）、`extracted`（机器读出、没确认）、`inferred`（我们推断的）之一。不写时，手写的部分算 `confirmed`，没写节奏时推断出的节奏算 `inferred` |
 | `quality` | 评级。写 S、A、B、C、D 时，选路线会优先评级高的 |
 | `author`、`updatedAt`、`difficulty`、`stats` | 可选，只用来显示或给教练看 |
+
+`exits` 怎么用：条件成立时，写了 `to` 的退路会让计划转去那套（计划锁定时不转，只在「这回合要做的事」里提示）；其余的退路都在「这回合要做的事」里提示。复盘会写出每条退路第一次成立的回合，以及当时转了没有。`stopStar` 不写时，追三星的阵容停在 3 星，其余停在 2 星。

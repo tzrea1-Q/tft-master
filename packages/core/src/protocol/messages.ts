@@ -124,7 +124,8 @@ export interface PlanView {
 
 /** Something to do this round. */
 export interface Todo {
-  kind: EconomyAdvice["action"];
+  /** "exit": a way out the guide gives that holds now (issue 28). */
+  kind: EconomyAdvice["action"] | "exit";
   text: string;
 }
 

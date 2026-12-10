@@ -8,7 +8,7 @@ import type { EconomyAdvice } from "./economy.ts";
 import type { EngineLineup } from "./lineups.ts";
 import { unitOdds, type UnitOdds } from "./odds.ts";
 import { orderOf, type EngineSeason } from "./season.ts";
-import { interest, lackingCarries, ownedCopies, tempoOf, type Position } from "./shop.ts";
+import { interest, lackingCarries, ownedCopies, stopStarOf, tempoOf, type Position } from "./shop.ts";
 import { unlockCondition } from "./unlocks.ts";
 
 export interface AugmentMoment {
@@ -129,7 +129,7 @@ export function rollMoment(
   const level = p.level + Number(levelFirst);
   const left = gold === null ? null : gold - (levelFirst ? economy.price! : 0);
   const owned = ownedCopies(p.board, p.bench);
-  const star = rule.slow ? 3 : 2;
+  const star = stopStarOf(target, season);
   const units = lackingCarries(target, p, season).map((unitId): RollGoal => {
     const missing = 3 ** (star - 1) - (owned.get(unitId) ?? 0);
     return {

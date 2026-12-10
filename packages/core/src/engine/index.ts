@@ -41,3 +41,4 @@ export {
 export { augmentKinds, carryLean, damageOf, itemLean, type Lean } from "./kinds.ts";
 export { recommend, type Direction, type Hand, type Recommendation, type Recommendations, type RouteKind } from "./recommend.ts";
 export { unlockedNow, unlockGoals, type UnlockGoal } from "./unlocks.ts";
+export { exitsDue, exitText, holds, type ExitPlace } from "./exits.ts";
