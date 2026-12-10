@@ -50,6 +50,8 @@ export interface ServicesOptions {
   /** Starts the process that reads the screen; absent where that cannot be done. */
   startScreen?: (() => ScreenProcess) | null;
   log?: (line: string) => void;
+  /** Shown on the settings page. */
+  appVersion?: string;
 }
 
 export interface Services {
@@ -63,7 +65,7 @@ export interface Services {
 
 export async function startServices(opts: ServicesOptions): Promise<Services> {
   const log = opts.log ?? ((line: string) => console.info(line));
-  const session = new Session();
+  const session = new Session(opts.appVersion ? { appVersion: opts.appVersion } : {});
   const coach = new Coach({
     session,
     store: new SettingsStore(opts.settingsDir, opts.cipher, opts.envFile),

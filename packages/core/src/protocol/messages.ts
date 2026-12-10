@@ -154,6 +154,8 @@ export type ServerMessage =
   | {
       type: "hello";
       catalog: Catalog;
+      /** The app's version, e.g. "0.1.0". */
+      appVersion?: string;
     }
   | { type: "state"; view: StateView; advice: Advice }
   | { type: "coach"; coach: CoachView | null }

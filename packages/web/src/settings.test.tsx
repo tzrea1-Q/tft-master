@@ -41,3 +41,8 @@ test("says why it could not open", () => {
   setup({ enabled: false, urls: [], error: "打不开：EACCES", editable: true });
   expect(screen.getByText("打不开：EACCES")).toBeTruthy();
 });
+
+test("shows which version of the app is running", () => {
+  render(<SettingsPage settings={null} screen={null} connected={true} secondScreen={null} version="16.23" appVersion="0.1.0" library={null} send={() => {}} />);
+  expect(screen.getByText("TFT Master 0.1.0 · 数据版本 16.23")).toBeTruthy();
+});
