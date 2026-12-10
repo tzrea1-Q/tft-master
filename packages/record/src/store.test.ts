@@ -26,6 +26,8 @@ describe("GameRecordStore", () => {
     expect(store.frame(id, 1)?.state.round?.label).toBe("1-2");
     expect(store.frame(id, "9-9")).toBeNull();
     expect(store.frames(id).map((f) => f.label)).toEqual(["1-2", "1-3"]);
+    expect(store.lastFrame(id)?.label).toBe("1-3");
+    expect(store.lastFrame(id + 1)).toBeNull();
   });
 
   it("updates a frame in place, keeping the raw snapshot when none is given", () => {

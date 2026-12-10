@@ -22,3 +22,4 @@ export {
   type ServerMessage,
   type Todo,
 } from "./messages.ts";
+export type * from "./review.ts";

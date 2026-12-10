@@ -2,7 +2,7 @@
 // the same page from here and get state over /ws. It listens on 127.0.0.1 unless
 // the second screen is turned on; every socket must present the session token.
 
-import { parseClientMessage, type ClientMessage } from "@tft-master/core";
+import { parseClientMessage, type ClientMessage, type ServerMessage } from "@tft-master/core";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -23,8 +23,13 @@ export interface ServerOptions {
   token?: string;
   /** Answers /art/ paths (artCache); absent: those are not found. */
   art?: ((pathname: string) => Promise<Buffer | null>) | null;
-  /** Messages other than manual entry (questions, settings). `local`: from this machine. */
-  onClient?: (message: Exclude<ClientMessage, { type: "manual" }>, ctx: { local: boolean }) => void;
+  /** Messages other than manual entry (questions, settings). `local`: from this machine; `reply` answers that page only. */
+  onClient?: (message: Exclude<ClientMessage, { type: "manual" }>, ctx: ClientContext) => void;
+}
+
+export interface ClientContext {
+  local: boolean;
+  reply: (message: ServerMessage) => void;
 }
 
 export interface RunningServer {
@@ -138,7 +143,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         const message = parseClientMessage(data.toString());
         if (!message) return;
         if (message.type === "manual") opts.session.manual(message.action);
-        else opts.onClient?.(message, { local });
+        else opts.onClient?.(message, { local, reply: (m) => ws.send(JSON.stringify(m)) });
       });
       ws.on("close", unsubscribe);
     });

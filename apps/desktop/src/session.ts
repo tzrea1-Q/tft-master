@@ -82,6 +82,11 @@ export class Session {
     return this.db;
   }
 
+  /** What the engine goes by, for working out a review; null until the database is in. */
+  get engineData(): { db: GameDatabase; lineups: readonly EngineLineup[]; season: EngineSeason } | null {
+    return this.db && this.season ? { db: this.db, lineups: this.lineups, season: this.season } : null;
+  }
+
   /** Database and strategy lineups arrived (or changed): resend the catalog and advice. */
   setData(db: GameDatabase, library: Library, season: EngineSeason | null = null): void {
     this.season = season;
