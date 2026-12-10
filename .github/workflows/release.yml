@@ -3,7 +3,8 @@ name: Release
 # Pushing a tag vX.Y.Z publishes a GitHub Release with the Windows installer.
 # Running it by hand (Actions → Release → Run workflow) on main makes a draft
 # release of the version in apps/desktop/package.json instead: the maintainer
-# installs that, and publishing the draft creates the tag.
+# installs that, and publishing the draft creates the tag. That tag runs this
+# workflow again, which then finds the release already published and stops.
 
 on:
   push:
@@ -18,8 +19,26 @@ permissions:
   contents: write
 
 jobs:
+  check:
+    name: Already published?
+    runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.check.outputs.published }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ] &&
+             [ "$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then
+            echo "$GITHUB_REF_NAME is already published (a draft was published by hand), nothing to do"
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+
   release:
     name: Package and release (Windows)
+    needs: check
+    if: needs.check.outputs.published != 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -66,14 +85,14 @@ jobs:
           $tag = "v$env:VERSION"
           $files = Get-ChildItem apps/desktop/release -Include 'TFT-Master-Setup-*.exe', 'TFT-Master-Setup-*.exe.sha256' -Recurse | ForEach-Object { $_.FullName }
           $params = @($tag) + $files + @('--title', "TFT Master $env:VERSION", '--notes-file', "docs/releases/$tag.md")
+          # A draft from an earlier run is replaced; a published release never is.
+          $json = gh release view $tag --json isDraft 2>$null
+          $existing = if ($LASTEXITCODE -eq 0 -and $json) { $json | ConvertFrom-Json } else { $null }
+          if ($existing -and -not $existing.isDraft) { throw "$tag is already published" }
+          if ($existing) { gh release delete $tag --yes }
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
             $params += @('--verify-tag')
           } else {
-            # A draft from an earlier run is replaced; a published release never is.
-            $json = gh release view $tag --json isDraft 2>$null
-            $existing = if ($LASTEXITCODE -eq 0 -and $json) { $json | ConvertFrom-Json } else { $null }
-            if ($existing -and -not $existing.isDraft) { throw "$tag is already published" }
-            if ($existing) { gh release delete $tag --yes }
             $params += @('--draft', '--target', $env:GITHUB_SHA)
           }
           gh release create @params
