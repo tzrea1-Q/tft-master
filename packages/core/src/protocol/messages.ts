@@ -5,7 +5,7 @@
 import type {
   Direction, EconomyAdvice, EngineLineupUnit, Formation, Gear, Grade, LineupMatch, Moment, PlanStatus, Recommendation, SlotAdvice, TraitCount, UnitNeed,
 } from "../engine/index.ts";
-import type { ReviewDiagnosis, ReviewFacts, ReviewFrameView, ReviewGameView } from "./review.ts";
+import type { ReviewDiagnosis, ReviewFacts, ReviewFrameView, ReviewGameView, ReviewQA } from "./review.ts";
 import type { ManualAction, Piece, StateView } from "../state/index.ts";
 
 /** A unit the entry drawer can offer, with the keys its search matches on. */
@@ -167,7 +167,13 @@ export type ServerMessage =
    * `facts` is null when the game cannot be reviewed; `reason` says why. `diagnosis` is the kept one, if any;
    * `canWrite`: an LLM is set up to write one.
    */
-  | { type: "review"; gameId: number; facts: ReviewFacts | null; reason: string | null; diagnosis: ReviewDiagnosis | null; canWrite: boolean }
+  | {
+      type: "review"; gameId: number; facts: ReviewFacts | null; reason: string | null; diagnosis: ReviewDiagnosis | null; canWrite: boolean;
+      /** Questions asked about it so far, oldest first. */
+      chat: ReviewQA[];
+    }
+  /** An answer to a question about a reviewed game, as it is written. */
+  | { type: "reviewAnswer"; gameId: number; qa: ReviewQA }
   /** The diagnosis as it is being written, then done or failed. */
   | { type: "reviewDiagnosis"; gameId: number; diagnosis: ReviewDiagnosis }
   | { type: "reviewFrame"; gameId: number; frame: ReviewFrameView | null };
@@ -243,6 +249,8 @@ export type ClientMessage =
   | { type: "review"; action: "frame"; gameId: number; roundIndex: number }
   /** Write the game's diagnosis (again). */
   | { type: "review"; action: "diagnose"; gameId: number }
+  /** Ask the coach about the game. */
+  | { type: "review"; action: "ask"; gameId: number; question: string }
   /** Open the folder of the user's guides, or read it again. Only from the desktop window. */
   | { type: "guides"; action: "open" | "reload" }
   | {
@@ -342,6 +350,10 @@ export function parseClientMessage(text: string): ClientMessage | null {
       if (m.action === "list") return { type: "review", action: "list" };
       if (m.action === "open" && id(m.gameId)) return { type: "review", action: "open", gameId: m.gameId };
       if (m.action === "diagnose" && id(m.gameId)) return { type: "review", action: "diagnose", gameId: m.gameId };
+      if (m.action === "ask" && id(m.gameId) && typeof m.question === "string") {
+        const question = m.question.trim();
+        return question && [...question].length <= MAX_QUESTION_CHARS ? { type: "review", action: "ask", gameId: m.gameId, question } : null;
+      }
       if (m.action === "frame" && id(m.gameId) && id(m.roundIndex)) return { type: "review", action: "frame", gameId: m.gameId, roundIndex: m.roundIndex };
       return null;
     }

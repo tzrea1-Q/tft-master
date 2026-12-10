@@ -2,7 +2,7 @@
 // in Electron 45's Node 24 and in Node 22 for development; no native module).
 
 import { DatabaseSync } from "node:sqlite";
-import type { CoachEntry, Frame, GameRow, GameReview, RecordedEvent, RecordSource } from "./types.ts";
+import type { CoachEntry, Frame, GameRow, GameReview, RecordedEvent, RecordSource, ReviewQuestion } from "./types.ts";
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS games (
@@ -35,6 +35,14 @@ CREATE TABLE IF NOT EXISTS events (
   data TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS events_game ON events(game_id, at);
+CREATE TABLE IF NOT EXISTS review_questions (
+  id INTEGER PRIMARY KEY,
+  game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  at INTEGER NOT NULL,
+  question TEXT NOT NULL,
+  answer TEXT NOT NULL,
+  problems TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS reviews (
   game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
   created_at INTEGER NOT NULL,
@@ -207,6 +215,22 @@ export class GameRecordStore {
       problems: JSON.parse(String(r.problems)) as string[], seconds: n(r.seconds),
       usage: r.usage === null || r.usage === undefined ? null : JSON.parse(String(r.usage)) as GameReview["usage"],
     };
+  }
+
+  /** A question asked about a reviewed game and its answer (S27). Returns its id. */
+  addQuestion(q: Omit<ReviewQuestion, "id">): number {
+    const r = this.db
+      .prepare("INSERT INTO review_questions (game_id, at, question, answer, problems) VALUES (?, ?, ?, ?, ?)")
+      .run(q.gameId, q.at, q.question, q.answer, JSON.stringify(q.problems));
+    return Number(r.lastInsertRowid);
+  }
+
+  /** Oldest first. */
+  questions(gameId: number): ReviewQuestion[] {
+    return (this.db.prepare("SELECT * FROM review_questions WHERE game_id = ? ORDER BY at, id").all(gameId) as Row[]).map((r) => ({
+      id: Number(r.id), gameId: Number(r.game_id), at: Number(r.at), question: String(r.question), answer: String(r.answer),
+      problems: JSON.parse(String(r.problems)) as string[],
+    }));
   }
 
   deleteGame(id: number): void {

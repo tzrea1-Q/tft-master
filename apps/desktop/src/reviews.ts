@@ -4,10 +4,10 @@
 // a game is opened with an LLM set up, streamed to the pages that are open on
 // it, and kept in the record; it is written again only when asked.
 
-import { renderFacts, reviewFacts, frameView, gameView, reviewable } from "@tft-master/review";
-import { writeReview, type LlmConfig } from "@tft-master/coach";
-import type { ClientMessage, ReviewDiagnosis, ReviewFacts, ServerMessage } from "@tft-master/core";
-import type { GameRecordStore, GameReview, GameRow } from "@tft-master/record";
+import { renderFacts, renderQuestionContext, reviewFacts, frameView, gameView, reviewable } from "@tft-master/review";
+import { askReview, writeReview, type LlmConfig } from "@tft-master/coach";
+import type { ClientMessage, ReviewDiagnosis, ReviewFacts, ReviewQA, ServerMessage } from "@tft-master/core";
+import type { GameRecordStore, GameReview, GameRow, ReviewQuestion } from "@tft-master/record";
 import type { ClientContext } from "./server.ts";
 import type { Session } from "./session.ts";
 
@@ -24,8 +24,12 @@ export interface ReviewsOptions {
 type Reply = (message: ServerMessage) => void;
 type Message = Extract<ClientMessage, { type: "review" }>;
 
-/** How often a diagnosis being written is sent on, at most. */
+/** How often a diagnosis or answer being written is sent on, at most. */
 const STREAM_MS = 250;
+/** Earlier questions about the game the coach is reminded of. */
+const HISTORY = 3;
+
+const asked = (q: ReviewQuestion): ReviewQA => ({ id: q.id, question: q.question, status: "done", answer: q.answer, problems: q.problems, error: null });
 
 const kept = (r: GameReview): ReviewDiagnosis => ({
   status: "done", diagnosis: r.diagnosis, lessons: r.lessons, problems: r.problems, error: null, createdAt: r.createdAt,
@@ -33,6 +37,10 @@ const kept = (r: GameReview): ReviewDiagnosis => ({
 
 export class Reviews {
   private readonly writing = new Map<number, { listeners: Set<Reply>; last: ReviewDiagnosis }>();
+  /** Questions being answered: their ids, so idle() can wait for them. */
+  private readonly answering = new Set<number>();
+  /** Ids of answers being written; kept ones have the record's (small) ids. */
+  private nextId = Date.now();
   private readonly opts: ReviewsOptions;
 
   constructor(opts: ReviewsOptions) {
@@ -47,13 +55,15 @@ export class Reviews {
       this.opts.log?.(`Review failed: ${String(error)}`);
       if (message.action === "list") ctx.reply({ type: "reviewList", games: [] });
       else if (message.action === "frame") ctx.reply({ type: "reviewFrame", gameId: message.gameId, frame: null });
-      else ctx.reply({ type: "review", gameId: message.gameId, facts: null, reason: "这局的记录读不了", diagnosis: null, canWrite: false });
+      else if (message.action === "ask") {
+        ctx.reply({ type: "reviewAnswer", gameId: message.gameId, qa: { id: this.nextId++, question: message.question, status: "error", answer: "", problems: [], error: "这局的记录读不了" } });
+      } else ctx.reply({ type: "review", gameId: message.gameId, facts: null, reason: "这局的记录读不了", diagnosis: null, canWrite: false, chat: [] });
     }
   }
 
   /** Resolves once nothing is being written (tests). */
   async idle(): Promise<void> {
-    while (this.writing.size) await new Promise((r) => setTimeout(r, 5));
+    while (this.writing.size || this.answering.size) await new Promise((r) => setTimeout(r, 5));
   }
 
   private answer(message: Message, reply: Reply): void {
@@ -77,14 +87,21 @@ export class Reviews {
     }
     const canWrite = this.opts.llm() !== null;
     const worked = this.facts(gameId);
+    if (message.action === "ask") {
+      this.ask(gameId, message.question, worked, reply);
+      return;
+    }
     if ("reason" in worked) {
-      reply({ type: "review", gameId, facts: null, reason: worked.reason, diagnosis: null, canWrite: false });
+      reply({ type: "review", gameId, facts: null, reason: worked.reason, diagnosis: null, canWrite: false, chat: [] });
       return;
     }
     const running = this.writing.get(gameId);
     const stored = store!.review(gameId);
     if (message.action === "open") {
-      reply({ type: "review", gameId, facts: worked.facts, reason: null, diagnosis: running?.last ?? (stored ? kept(stored) : null), canWrite });
+      reply({
+        type: "review", gameId, facts: worked.facts, reason: null, diagnosis: running?.last ?? (stored ? kept(stored) : null), canWrite,
+        chat: store!.questions(gameId).map(asked),
+      });
       if (running) running.listeners.add(reply);
       else if (!stored && canWrite) this.write(gameId, worked.facts, reply);
       return;
@@ -104,6 +121,50 @@ export class Reviews {
     const frames = store.frames(gameId);
     if (!reviewable(events, frames)) return { reason: "这局是旧版本记录的，缺复盘要用的数据" };
     return { game, facts: reviewFacts({ game, frames, events, lineups: data.lineups, season: data.season, db: data.db }) };
+  }
+
+  /** Answers a question about the game from its facts, its diagnosis and the rounds the question names. */
+  private ask(gameId: number, question: string, worked: { game: GameRow; facts: ReviewFacts } | { reason: string }, reply: Reply): void {
+    const id = this.nextId++;
+    const config = this.opts.llm();
+    const data = this.opts.session.engineData;
+    const fail = (error: string) => reply({ type: "reviewAnswer", gameId, qa: { id, question, status: "error", answer: "", problems: [], error } });
+    if ("reason" in worked) return fail(worked.reason);
+    if (!config || !data) return fail("在「设置」里配好 LLM 才能追问");
+    const { store } = this.opts;
+    const { facts, game } = worked;
+    const frames = store!.frames(gameId);
+    const given = renderQuestionContext({
+      facts, frame: (roundIndex) => frameView(frames, roundIndex, game.selfPuuid), notes: store!.review(gameId), question,
+      db: data.db, lineups: data.lineups,
+    });
+    const history = store!.questions(gameId).slice(-HISTORY).map(({ question: q, answer }) => ({ question: q, answer }));
+    const now = this.opts.now ?? Date.now;
+    let sentAt = 0;
+    const send = (qa: ReviewQA, force = false) => {
+      if (!force && now() - sentAt < STREAM_MS) return;
+      sentAt = now();
+      try {
+        reply({ type: "reviewAnswer", gameId, qa });
+      } catch {
+        // The page has gone; the answer is still kept.
+      }
+    };
+    const writing = (answer: string): ReviewQA => ({ id, question, status: "writing", answer, problems: [], error: null });
+    send(writing(""), true);
+    this.answering.add(id);
+    void askReview({
+      config, facts, given, question, history, db: data.db,
+      ...(this.opts.fetch ? { fetch: this.opts.fetch } : {}),
+      onText: (_stage, text) => send(writing(text)),
+    }).then((r) => {
+      const problems = r.problems.map((p) => p.message);
+      store!.addQuestion({ gameId, at: now(), question, answer: r.text, problems });
+      send({ id, question, status: "done", answer: r.text, problems, error: null }, true);
+    }, (error: unknown) => {
+      this.opts.log?.(`Question about game ${gameId} failed: ${String(error)}`);
+      send({ id, question, status: "error", answer: "", problems: [], error: error instanceof Error ? error.message : String(error) }, true);
+    }).finally(() => this.answering.delete(id));
   }
 
   private write(gameId: number, facts: ReviewFacts, reply: Reply): void {

@@ -70,6 +70,19 @@ describe("GameRecordStore", () => {
     expect(store.review(id)).toBeNull();
   });
 
+  it("keeps the questions asked about a game, oldest first", () => {
+    const store = new GameRecordStore(":memory:");
+    const id = store.startGame({ source: "live", startedAt: 1 });
+    store.addQuestion({ gameId: id, at: 2, question: "b", answer: "B", problems: [] });
+    const first = store.addQuestion({ gameId: id, at: 1, question: "a", answer: "A", problems: ["x"] });
+    expect(store.questions(id)).toEqual([
+      { id: first, gameId: id, at: 1, question: "a", answer: "A", problems: ["x"] },
+      expect.objectContaining({ question: "b" }),
+    ]);
+    store.deleteGame(id);
+    expect(store.questions(id)).toEqual([]);
+  });
+
   it("persists to a file with WAL", () => {
     const dir = mkdtempSync(join(tmpdir(), "tftm-record-"));
     try {

@@ -1,6 +1,6 @@
 import type { EngineDb, ReviewFacts } from "@tft-master/core";
 import { describe, expect, it } from "vitest";
-import { checkReview, parseReview, writeReview } from "./review.ts";
+import { askReview, checkReview, parseReview, writeReview } from "./review.ts";
 
 const db: EngineDb = {
   units: [
@@ -95,5 +95,28 @@ describe("writeReview", () => {
     expect(calls).toBe(1);
     expect(out.rewrite).toBeNull();
     expect(out.shown.notes.lessons).toHaveLength(1);
+  });
+});
+
+describe("askReview", () => {
+  const config = { baseUrl: "https://llm.example", apiKey: "k", model: "m", thinking: false };
+
+  it("asks with the game, earlier questions as turns, and rewrites once what the given text does not bear out", async () => {
+    const answers = ["[3-2] 金克丝被抢了", "记录里没有 3-2；[4-2] **对手 1** 拿了 3 张阿狸"];
+    const sent: { messages: { role: string; content: string }[] }[] = [];
+    const f = (async (_url: string, init: RequestInit) => {
+      sent.push(JSON.parse(String(init.body)));
+      return sse(answers.shift()!);
+    }) as unknown as typeof fetch;
+    const out = await askReview({
+      config, facts, given: factsText, db, fetch: f, question: "4-2 该转吗？",
+      history: [{ question: "为什么第 6？", answer: "[4-1] 没升级" }],
+    });
+    expect(sent[0]!.messages.map((m) => m.role)).toEqual(["system", "user", "assistant", "user"]);
+    expect(sent[0]!.messages[1]!.content).toContain("为什么第 6？");
+    expect(sent[0]!.messages[3]!.content).toBe("4-2 该转吗？");
+    expect(out.text).toBe("记录里没有 3-2；[4-2] 对手 1 拿了 3 张阿狸");
+    expect(out.problems).toEqual([]);
+    expect(out.runs).toHaveLength(2);
   });
 });

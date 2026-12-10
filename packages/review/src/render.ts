@@ -2,7 +2,7 @@
 // and what a person reads to check them. Opponents are "对手 n" here, always:
 // names never go to the model or into a report.
 
-import type { Contest, EngineDb, EngineLineup, KeyReason, ReviewFacts } from "@tft-master/core";
+import type { Contest, EngineDb, EngineLineup, KeyReason, Piece, ReviewFacts, ReviewFrameView } from "@tft-master/core";
 
 const WHY: Record<KeyReason, string> = { loss: "掉血多", change: "换了目标", streak: "连胜连败断了", window: "决策窗口" };
 const MISSING = { screen: "没有屏幕识别（金币、等级未知）", augments: "没有录入海克斯", opponents: "没有对手的棋盘" };
@@ -78,4 +78,54 @@ export function renderFacts(facts: ReviewFacts, db: EngineDb, lineups: readonly 
     if (k.said.coach.length) out.push(`  教练当时说：${k.said.coach.join("；")}`);
   }
   return out.join("\n");
+}
+
+/** One round in full, for a question about it: the player's board and what was said, everyone else's board. */
+export function renderFrame(frame: ReviewFrameView, db: EngineDb, lineups: readonly EngineLineup[]): string {
+  const unit = (id: string) => db.units.find((u) => u.id === id)?.name ?? id;
+  const item = (id: string) => db.items.find((i) => i.id === id)?.name ?? id;
+  const board = (units: readonly Piece[]) => (units.length
+    ? units.map((u) => `${unit(u.unitId)}${u.star}★${u.items.length ? `（${u.items.map(item).join("、")}）` : ""}`).join("、")
+    : "空");
+  const lineup = lineups.find((l) => l.id === frame.lineupId)?.name;
+  const me = [
+    frame.health !== null ? `${frame.health} 血` : null,
+    frame.level !== null ? `${frame.level} 级` : null,
+    frame.gold !== null ? `${frame.gold} 金` : null,
+    lineup ? `目标「${lineup}」` : null,
+  ].filter(Boolean).join("，");
+  const out = [`## [${frame.at.label ?? "?"}] 这回合的详情`, `我：${me}`, `  场上：${board(frame.board)}`];
+  if (frame.bench.length) out.push(`  备战席：${frame.bench.map((b) => `${unit(b.unitId)}${b.star}★`).join("、")}`);
+  if (frame.todo.length) out.push(`  引擎当时说：${frame.todo.join("；")}`);
+  for (const c of frame.coach) if (c.directive) out.push(`  教练当时说：${c.directive}`);
+  for (const o of frame.opponents ?? []) out.push(`对手 ${o.n}：${o.health} 血，场上：${board(o.board)}`);
+  return out.join("\n");
+}
+
+/** Rounds a question may bring in full. */
+const ROUNDS_ASKED = 3;
+
+/**
+ * What the coach goes by to answer a question about a game (S27): the facts, the diagnosis if
+ * written, and in full the rounds the question names ("4-2" or "[4-2]"), at most three.
+ */
+export function renderQuestionContext(o: {
+  facts: ReviewFacts;
+  /** The round in full, by planning-phase index; null if the record has none. */
+  frame: (roundIndex: number) => ReviewFrameView | null;
+  notes: { diagnosis: readonly string[]; lessons: readonly string[] } | null;
+  question: string;
+  db: EngineDb;
+  lineups: readonly EngineLineup[];
+}): string {
+  const labels = [...new Set([...o.question.matchAll(/(\d)\s*-\s*(\d)/g)].map((m) => `${m[1]}-${m[2]}`))];
+  const rounds = labels.flatMap((label) => o.facts.rounds.find((r) => r.at.label === label) ?? []).slice(0, ROUNDS_ASKED);
+  return [
+    renderFacts(o.facts, o.db, o.lineups),
+    ...(o.notes ? ["", "## 诊断", ...o.notes.diagnosis.map((d) => `- ${d}`), "## 教训", ...o.notes.lessons.map((l) => `- ${l}`)] : []),
+    ...rounds.flatMap((r) => {
+      const frame = o.frame(r.at.roundIndex);
+      return frame ? ["", renderFrame(frame, o.db, o.lineups)] : [];
+    }),
+  ].join("\n");
 }

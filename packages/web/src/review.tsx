@@ -5,8 +5,9 @@
 
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { MAX_QUESTION_CHARS } from "@tft-master/core";
 import type {
-  Catalog, CatalogUnit, ClientMessage, Contest, KeyReason, Piece, ReviewDiagnosis, ReviewFacts, ReviewFrameView, ReviewGameView, ServerMessage,
+  Catalog, CatalogUnit, ClientMessage, Contest, KeyReason, Piece, ReviewDiagnosis, ReviewFacts, ReviewFrameView, ReviewGameView, ReviewQA, ServerMessage,
 } from "@tft-master/core";
 import { lineupName } from "./format.ts";
 import { ItemIcon, Portrait, unitName } from "./unit.tsx";
@@ -14,6 +15,7 @@ import { ItemIcon, Portrait, unitName } from "./unit.tsx";
 type Review = Extract<ServerMessage, { type: "review" }>;
 type Frame = Extract<ServerMessage, { type: "reviewFrame" }>;
 type Diagnosis = Extract<ServerMessage, { type: "reviewDiagnosis" }>;
+type Answer = Extract<ServerMessage, { type: "reviewAnswer" }>;
 
 interface ReviewProps {
   games: ReviewGameView[] | null;
@@ -21,6 +23,8 @@ interface ReviewProps {
   frame: Frame | null;
   /** The diagnosis as it is being written, newer than the one that came with the facts. */
   diagnosis?: Diagnosis | null;
+  /** Answers to questions, as they are written. */
+  answers?: Answer[];
   catalog: Catalog | undefined;
   connected: boolean;
   send: (message: ClientMessage) => void;
@@ -55,7 +59,7 @@ const when = (at: number) => {
   return `${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
 };
 
-export function ReviewPage({ games, review, frame, diagnosis = null, catalog, connected, send }: ReviewProps) {
+export function ReviewPage({ games, review, frame, diagnosis = null, answers = [], catalog, connected, send }: ReviewProps) {
   const [gameId, setGameId] = useState<number | null>(null);
   useEffect(() => {
     if (connected && gameId === null) send({ type: "review", action: "list" });
@@ -65,6 +69,7 @@ export function ReviewPage({ games, review, frame, diagnosis = null, catalog, co
     const game = games?.find((g) => g.id === gameId) ?? null;
     return <GameReview game={game} review={review?.gameId === gameId ? review : null} frame={frame?.gameId === gameId ? frame : null}
       written={diagnosis?.gameId === gameId ? diagnosis.diagnosis : null}
+      answers={answers.filter((a) => a.gameId === gameId).map((a) => a.qa)}
       catalog={catalog} connected={connected} send={send} onBack={() => setGameId(null)} />;
   }
   return <section class="block review-list" aria-label="对局记录">
@@ -90,6 +95,7 @@ interface GameProps {
   game: ReviewGameView | null;
   review: Review | null;
   written: ReviewDiagnosis | null;
+  answers: ReviewQA[];
   frame: Frame | null;
   catalog: Catalog | undefined;
   connected: boolean;
@@ -97,7 +103,7 @@ interface GameProps {
   onBack: () => void;
 }
 
-function GameReview({ game, review, written, frame, catalog, connected, send, onBack }: GameProps) {
+function GameReview({ game, review, written, answers, frame, catalog, connected, send, onBack }: GameProps) {
   const [anonymous, setAnonymous] = useAnonymous();
   const [round, setRound] = useState<number | null>(null);
   const facts = review?.facts ?? null;
@@ -136,6 +142,8 @@ function GameReview({ game, review, written, frame, catalog, connected, send, on
         </section>
         <Notes diagnosis={written ?? review.diagnosis} canWrite={review.canWrite} facts={facts} ctx={ctx}
           onWrite={() => send({ type: "review", action: "diagnose", gameId: facts.gameId })} />
+        <Chat chat={[...review.chat, ...answers.filter((a) => !review.chat.some((c) => c.id === a.id))]} canAsk={review.canWrite} facts={facts} ctx={ctx}
+          ask={(question) => send({ type: "review", action: "ask", gameId: facts.gameId, question })} />
         <Opening facts={facts} ctx={ctx} />
         <Lineup facts={facts} ctx={ctx} />
         <KeyRounds facts={facts} ctx={ctx} />
@@ -194,6 +202,39 @@ function Notes({ diagnosis, canWrite, facts, ctx, onWrite }: {
       {diagnosis.problems.length > 0 && <details class="muted"><summary>有 {diagnosis.problems.length} 处和事实对不上</summary>
         <ul>{diagnosis.problems.map((p) => <li key={p}>{p}</li>)}</ul></details>}
     </>}
+  </section>;
+}
+
+/** Questions about the game and the coach's answers, then a box to ask another. */
+function Chat({ chat, canAsk, facts, ctx, ask }: {
+  chat: ReviewQA[]; canAsk: boolean; facts: ReviewFacts; ctx: Ctx; ask: (question: string) => void;
+}) {
+  const [question, setQuestion] = useState("");
+  const busy = chat.some((c) => c.status === "writing");
+  const enabled = canAsk && ctx.connected && !busy;
+  const submit = () => {
+    const trimmed = question.trim();
+    if (!enabled || !trimmed) return;
+    ask(trimmed);
+    setQuestion("");
+  };
+  if (!canAsk && !chat.length) return null;
+  return <section class="block chat" aria-label="追问">
+    {chat.length > 0 && <ol class="qa">{chat.map((c) => <li key={c.id}>
+      <p class="q">{c.question}</p>
+      {c.status === "error" ? <p class="error">{c.error}</p>
+        : <p class="a">{c.answer ? <Cited text={c.answer} facts={facts} ctx={ctx} /> : <span class="muted">正在想…</span>}</p>}
+      {c.problems.length > 0 && <details class="muted"><summary>有 {c.problems.length} 处和事实对不上</summary>
+        <ul>{c.problems.map((p) => <li key={p}>{p}</li>)}</ul></details>}
+    </li>)}</ol>}
+    {canAsk && <div class="composer">
+      <input aria-label="追问这局" placeholder="问问这局，比如：4-2 该转吗？" maxLength={MAX_QUESTION_CHARS} disabled={!enabled}
+        value={question} onInput={(event) => setQuestion(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229) submit();
+        }} />
+      <button disabled={!enabled} onClick={submit}>问</button>
+    </div>}
   </section>;
 }
 

@@ -3,6 +3,7 @@ import type { Frame, GameRow, RecordedEvent } from "@tft-master/record";
 import { describe, expect, it } from "vitest";
 import { reviewFacts } from "./facts.ts";
 import { frameView, gameView, reviewable } from "./views.ts";
+import { renderFrame } from "./render.ts";
 
 const db: EngineDb = {
   units: [
@@ -262,5 +263,14 @@ describe("review views", () => {
     expect(reviewable([], old)).toBe(false);
     expect(gameView(record([{}]).game, old[0]!, lineups).lineupId).toBeNull();
     expect(frameView(old, 1, "me")?.lineupId).toBeNull();
+  });
+});
+
+describe("renderFrame", () => {
+  it("writes one round with opponents as 对手 n", () => {
+    const { frames } = record([{ board: [p("A", 2)], level: 6, plan: "LA", todo: ["升 7 级"], others: { y: [p("C")] } }]);
+    const text = renderFrame(frameView(frames, 1, "me")!, db, lineups);
+    expect(text).toBe("## [1-2] 这回合的详情\n我：100 血，6 级，目标「阿体系」\n  场上：阿2★\n  引擎当时说：升 7 级\n对手 1：100 血，场上：西1★");
+    expect(text).not.toContain("name-y");
   });
 });
