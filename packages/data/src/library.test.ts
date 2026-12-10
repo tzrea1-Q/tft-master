@@ -2,7 +2,10 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadLibrary, migrateGuides, parseGuide, type GameDatabase } from "./index.ts";
+import {
+  addLineup, createLibrary, dropLineup, loadLibraries, loadLibrary, migrateGuides, parseGuide, putLineup, removeLibrary, renameLibrary,
+  type GameDatabase,
+} from "./index.ts";
 
 const unit = (n: number, cost: number) => ({ id: `DA_U${n}`, chessId: String(n), name: `弈子${n}`, cost, inShop: true });
 const db = {
@@ -189,5 +192,75 @@ describe("loadLibrary", () => {
     expect(library).toMatchObject({ id: "guides", own: true, problems: ["b.json：不是 JSON"] });
     expect(library.lineups.map((l) => l.id)).toEqual(["9001"]);
     expect(await readFile(join(libs(), "guides.json")).catch(() => null)).toBeNull();
+  });
+});
+
+describe("libraries (S33)", () => {
+  const raw = (name = "官方1") => JSON.stringify({ lineup_list: [
+    { id: "1", detail: JSON.stringify({ line_name: name, hero_location: [{ chess_type: "hero", hero_id: "DA_U3", is_carry_hero: true }] }) },
+    official("3", ["DA_U1"]),
+  ] });
+  const libs = () => join(dir, "libraries");
+
+  it("makes, renames and puts aside a library, and chooses the one in use", async () => {
+    const id = await createLibrary(libs(), " 冲分 ");
+    expect((await loadLibraries({ db, lineupsRaw: raw(), librariesDir: libs() })).all.map((l) => [l.id, l.name, l.lineups.length]))
+      .toEqual([["builtin", "自带攻略库", 2], [id, "冲分", 0]]);
+    // An empty library is not used: there is nothing to go by.
+    const empty = await loadLibraries({ db, lineupsRaw: raw(), librariesDir: libs(), activeId: id });
+    expect(empty.active).toMatchObject({ id: "builtin", problems: ["选的库「冲分」里没有能用的阵容"] });
+    await renameLibrary(libs(), id, "上分");
+    await addLineup(libs(), id, (await loadLibrary({ db, lineupsRaw: raw(), librariesDir: null })).lineups[0]!, "ref");
+    expect(await loadLibrary({ db, lineupsRaw: raw(), librariesDir: libs() })).toMatchObject({ id, name: "上分", kind: "custom" });
+    // The built-in one may be chosen over the user's.
+    expect((await loadLibrary({ db, lineupsRaw: raw(), librariesDir: libs(), activeId: "builtin" })).id).toBe("builtin");
+    await removeLibrary(libs(), id);
+    expect((await loadLibraries({ db, lineupsRaw: raw(), librariesDir: libs(), activeId: id })).active)
+      .toMatchObject({ id: "builtin", problems: ["选的库已经不在了"] });
+    await expect(renameLibrary(libs(), id, "x")).rejects.toThrow("没有这个库");
+  });
+
+  it("follows the built-in lineup it refers to", async () => {
+    const id = await createLibrary(libs(), "我的");
+    const [first] = (await loadLibrary({ db, lineupsRaw: raw(), librariesDir: null })).lineups;
+    await addLineup(libs(), id, first!, "ref");
+    await expect(addLineup(libs(), id, first!, "copy")).rejects.toThrow("已经有编号 1");
+    const later = await loadLibrary({ db, lineupsRaw: raw("官方1 改"), librariesDir: libs() });
+    expect(later.lineups.map((l) => [l.name, l.origin])).toEqual([["官方1 改", { library: "builtin", id: "1", mode: "ref" }]]);
+    // Gone from the built-in library: said, and left out.
+    const gone = await loadLibraries({ db, lineupsRaw: JSON.stringify({ lineup_list: [official("3", ["DA_U1"])] }), librariesDir: libs() });
+    expect(gone.all[1]!.lineups).toEqual([]);
+    expect(gone.active.problems).toEqual([`${id}.json 1：引用的阵容 1 自带库里已经没有了`]);
+  });
+
+  it("keeps a copy as it was, and says when its original has changed", async () => {
+    const id = await createLibrary(libs(), "我的");
+    const [first] = (await loadLibrary({ db, lineupsRaw: raw(), librariesDir: null })).lineups;
+    await addLineup(libs(), id, first!, "copy");
+    const same = await loadLibrary({ db, lineupsRaw: raw(), librariesDir: libs() });
+    expect(same.lineups[0]).toEqual({ ...first, origin: { library: "builtin", id: "1", mode: "copy" } });
+    const changed = await loadLibrary({ db, lineupsRaw: raw("官方1 改"), librariesDir: libs() });
+    expect(changed.lineups[0]).toMatchObject({ name: "官方1", origin: { mode: "copy", outdated: true } });
+    // Brought up to date with the original.
+    const [now] = (await loadLibrary({ db, lineupsRaw: raw("官方1 改"), librariesDir: null })).lineups;
+    await putLineup(libs(), id, changed.lineups[0]!, now);
+    expect((await loadLibrary({ db, lineupsRaw: raw("官方1 改"), librariesDir: libs() })).lineups[0])
+      .toMatchObject({ name: "官方1 改", origin: { mode: "copy" } });
+    await dropLineup(libs(), id, "1");
+    expect((await loadLibraries({ db, lineupsRaw: raw(), librariesDir: libs() })).all[1]!.lineups).toEqual([]);
+  });
+
+  it("makes a reference a copy when it is changed, and adds a new lineup last", async () => {
+    const id = await createLibrary(libs(), "我的");
+    const [first] = (await loadLibrary({ db, lineupsRaw: raw(), librariesDir: null })).lineups;
+    await addLineup(libs(), id, first!, "ref");
+    const [ref] = (await loadLibrary({ db, lineupsRaw: raw(), librariesDir: libs() })).lineups;
+    await putLineup(libs(), id, { ...ref!, name: "我改的" });
+    await putLineup(libs(), id, parseGuide(guide, db));
+    const lib = await loadLibrary({ db, lineupsRaw: raw("官方1 改"), librariesDir: libs() });
+    expect(lib.lineups.map((l) => [l.id, l.name, l.origin])).toEqual([
+      ["1", "我改的", { library: "builtin", id: "1", mode: "copy", outdated: true }],
+      ["9001", "我的阵容", undefined],
+    ]);
   });
 });

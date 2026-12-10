@@ -3,7 +3,7 @@
 // plain-Node dev server (serve.ts), which has no Electron.
 
 import { fromGameFiles } from "@tft-master/core";
-import { loadLibrary, seasonConfig, syncDatabase } from "@tft-master/data";
+import { seasonConfig, syncDatabase, type GameDatabase, type SeasonConfig } from "@tft-master/data";
 import { LiveGameFiles } from "@tft-master/gamefiles";
 import { GameRecordStore } from "@tft-master/record";
 import type { Pixels } from "@tft-master/vision";
@@ -14,6 +14,7 @@ import { artCache, artUrl } from "./art.ts";
 import { Coach } from "./coach.ts";
 import { SettingsStore, type KeyCipher } from "./llm-settings.ts";
 import { Recorder } from "./recorder.ts";
+import { LibraryManager } from "./libraries.ts";
 import { Reviews } from "./reviews.ts";
 import { SecondScreen } from "./second-screen.ts";
 import { replayInto } from "./replay.ts";
@@ -102,8 +103,17 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
   const guidesDir = join(opts.settingsDir, "guides");
   const librariesDir = join(opts.settingsDir, "libraries");
   mkdirSync(librariesDir, { recursive: true });
-  /** Reads the guides again; there is nothing to read them against until the database is in. */
-  let reload: (() => Promise<void>) | null = null;
+  /** The database and its season, once in: the libraries are read against them. */
+  let loaded: { db: GameDatabase; season: SeasonConfig | null } | null = null;
+  const libraries = new LibraryManager({
+    dir: librariesDir, guidesDir, statePath: join(opts.settingsDir, "library.json"), log,
+    onLoad: (library, all) => {
+      if (!loaded) return;
+      session.setData(loaded.db, library, loaded.season, all);
+      coach.setData(loaded.db, library.lineups);
+      log(`${library.lineups.length} lineups from the library ${library.id}`);
+    },
+  });
   // Kept next to the database; nothing to show without one (smoke test).
   const art = opts.cacheDir ? artCache({ dir: join(opts.settingsDir, "art") }) : null;
   const server = await startServer({
@@ -115,7 +125,9 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
       if (message.type === "guides") {
         if (!ctx.local) return;
         if (message.action === "open") opts.openFolder?.(librariesDir);
-        else void reload?.();
+        else void libraries.reload();
+      } else if (message.type === "library") {
+        if (ctx.local) void libraries.handle(message);
       } else if (message.type === "snapshots") {
         if (!ctx.local) return;
         if ("enabled" in message) screen.setSnapshots(message.enabled);
@@ -140,13 +152,8 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
     void syncDatabase({ cacheDir })
       .then(async ({ db, source, lineupsRaw }) => {
         const season = seasonConfig(db.version.season);
-        reload = async () => {
-          const library = await loadLibrary({ db, lineupsRaw, librariesDir, guidesDir });
-          session.setData(db, library, season);
-          coach.setData(db, library.lineups);
-          log(`${library.lineups.length} lineups from the library ${library.id}`);
-        };
-        await reload();
+        loaded = { db, season };
+        await libraries.setData(db, lineupsRaw);
         screen.setVocabulary(vocabulary(db, season));
         // The item bench is known by the icons the pages show (S21); fetched once, then kept.
         if (art && opts.startScreen && !opts.replay) {

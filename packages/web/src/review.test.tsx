@@ -14,7 +14,7 @@ const guide = (id: string, name: string) => ({
   augments: { recommended: [], alternatives: [] }, needsAugment: [], gear: [], notes: [],
 });
 const catalog: Catalog = {
-  version: "16.23", units: [ahri, garen], items: [], augments: {}, library: null,
+  version: "16.23", units: [ahri, garen], items: [], augments: {}, library: null, libraries: [],
   guides: [guide("A", "【狐狸阵】4法师"), guide("B", "【盖伦阵】斗士")],
 };
 const games: ReviewGameView[] = [

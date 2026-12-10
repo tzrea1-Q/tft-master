@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import qrcode from "qrcode-generator";
-import type { ClientMessage, LibraryView, LlmSettingsView, ScreenStatusView, SecondScreenView } from "@tft-master/core";
+import type { ClientMessage, LibraryListing, LibraryView, LlmSettingsView, ScreenStatusView, SecondScreenView } from "@tft-master/core";
+import { LibraryManager } from "./libraries.tsx";
 
 const SCREEN: Record<ScreenStatusView["state"], string> = {
   off: "已关闭",
@@ -50,7 +51,7 @@ function SecondScreenBlock({ status, connected, send }: {
   </section>;
 }
 
-export function SettingsPage({ settings, screen, connected, secondScreen, version, appVersion = null, library, send }: {
+export function SettingsPage({ settings, screen, connected, secondScreen, version, appVersion = null, library, libraries = [], send }: {
   settings: LlmSettingsView | null;
   screen: ScreenStatusView | null;
   connected: boolean;
@@ -58,6 +59,7 @@ export function SettingsPage({ settings, screen, connected, secondScreen, versio
   version: string | null;
   appVersion?: string | null;
   library: LibraryView | null;
+  libraries?: readonly LibraryListing[];
   send: (message: ClientMessage) => void;
 }) {
   const [saved, setSaved] = useState(false);
@@ -108,5 +110,6 @@ export function SettingsPage({ settings, screen, connected, secondScreen, versio
         <button disabled={!connected} onClick={() => send({ type: "guides", action: "reload" })}>重新读取</button>
       </div>}
     </section>
+    {settings?.editable && libraries.length > 0 && <LibraryManager libraries={libraries} connected={connected} send={send} />}
   </>;
 }

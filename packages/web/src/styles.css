@@ -241,6 +241,9 @@ nav button:focus-visible { outline-offset: -3px; }
 
 /* Guides */
 .library { display: grid; }
+.libraries { display: grid; gap: 6px; margin-bottom: 10px; }
+.libraries .actions, .block > .actions { flex-wrap: wrap; gap: 6px 12px; }
+.block > header select { font: inherit; font-weight: 600; max-width: 100%; }
 .library > li + li { border-top: 1px solid var(--line); }
 .entry > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 8px 0; cursor: pointer; list-style: none; }
 .entry > summary::-webkit-details-marker { display: none; }

@@ -1,8 +1,9 @@
 // How close the board is to the lineups the engine matched.
 
-import { GRADES, type Advice, type Catalog, type CatalogUnit, type GuideView, type ManualAction, type StateView } from "@tft-master/core";
+import type { Advice, Catalog, CatalogUnit, ClientMessage, ManualAction, StateView } from "@tft-master/core";
 import { lineupName, oddsText } from "./format.ts";
 import { Fold, Grade, Guide } from "./guide.tsx";
+import { LibraryBrowser } from "./libraries.tsx";
 import { Portrait, unitName } from "./unit.tsx";
 
 type Match = Advice["matches"][number];
@@ -71,46 +72,22 @@ export function WithAugment({ advice, augments, disabled, act }: {
   </details>;
 }
 
-/** The whole library, best first. */
-function AllGuides({ catalog, byId, locked, disabled, act }: {
-  catalog: Catalog;
-  byId: ReadonlyMap<string, CatalogUnit>;
-  locked: string | null;
-  disabled: boolean;
-  act: (action: ManualAction) => void;
-}) {
-  const groups = [...GRADES, null].map((grade) => [grade, catalog.guides.filter((g) => g.grade === grade)] as const).filter(([, guides]) => guides.length);
-  if (!groups.length) return null;
-  const entry = (guide: GuideView) => {
-    const { short, detail } = lineupName(guide.name);
-    return <li key={guide.id}><Fold className="entry" summary={<><Grade grade={guide.grade} /><b>{short}</b>
-      <span class="muted">{[guide.tempo, guide.difficulty, guide.needsAugment.length && "要专属海克斯"].filter(Boolean).join(" · ")}</span></>}>
-      {() => <>
-        {detail && <p class="muted">{detail}</p>}
-        <button class="lock" aria-pressed={locked === guide.id} aria-label={`锁定${short}`} disabled={disabled}
-          onClick={() => act({ kind: "lockLineup", lineupId: locked === guide.id ? null : guide.id })}>{locked === guide.id ? "已锁定" : "锁定这套"}</button>
-        <Guide guide={guide} fielded={null} catalog={catalog} byId={byId} />
-      </>}
-    </Fold></li>;
-  };
-  return <section class="block" aria-label="全部阵容">
-    <header><h2>全部阵容</h2><span class="muted">{catalog.guides.length} 套</span></header>
-    <ul class="library">{groups.flatMap(([, guides]) => guides.map(entry))}</ul>
-  </section>;
-}
-
-export function LineupPage({ view, advice, byId, catalog, disabled, act }: {
+export function LineupPage({ view, advice, byId, catalog, disabled, act, editable = false, send = () => {} }: {
   view: StateView | undefined;
   advice: Advice | undefined;
   catalog: Catalog | undefined;
   byId: ReadonlyMap<string, CatalogUnit>;
   disabled: boolean;
   act: (action: ManualAction) => void;
+  /** The desktop window: the libraries can be changed (S33). */
+  editable?: boolean;
+  send?: (message: ClientMessage) => void;
 }) {
   const exclusive = view && advice && <WithAugment advice={advice} augments={catalog?.augments ?? {}} disabled={disabled} act={act} />;
   const guideOf = (id: string) => catalog?.guides.find((g) => g.id === id);
   const fielded = view?.board ? new Set(view.board.units.map((u) => u.unitId)) : null;
-  const all = catalog && <AllGuides catalog={catalog} byId={byId} locked={view?.lockedLineup ?? null} disabled={disabled} act={act} />;
+  const all = catalog && <LibraryBrowser catalog={catalog} byId={byId} locked={view?.lockedLineup ?? null} disabled={disabled}
+    editable={editable} act={act} send={send} />;
   if (!view || !advice?.matches.length) return <><section class="block"><p class="muted">上场弈子后，这里会列出最接近的阵容。</p></section>{exclusive}{all}</>;
   const traits = advice.traits.filter((trait) => trait.active > 0);
   return <>

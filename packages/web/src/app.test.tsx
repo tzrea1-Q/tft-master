@@ -11,7 +11,7 @@ const ahri = { id: "DA_Ahri19", name: "阿狸", initials: "al", pinyin: "ali", e
 const garen = { id: "DA_Garen19", name: "盖伦", initials: "gl", pinyin: "gailun", en: "garen", cost: 2, traits: ["斗士"], image: null };
 const sword = { id: "DA_Sword", name: "长剑", image: "https://example.test/sword.png" };
 const hello: Extract<ServerMessage, { type: "hello" }> = {
-  type: "hello", catalog: { version: "16.23", units: [ahri, garen], items: [sword], augments: { DA_Rhyme: { name: "狂斧", tier: 3, initials: "kf", pinyin: "kuangfu" }, DA_Loan: { name: "贷款", tier: 2, initials: "dk", pinyin: "daikuan" } }, guides: [], library: null },
+  type: "hello", catalog: { version: "16.23", units: [ahri, garen], items: [sword], augments: { DA_Rhyme: { name: "狂斧", tier: 3, initials: "kf", pinyin: "kuangfu" }, DA_Loan: { name: "贷款", tier: 2, initials: "dk", pinyin: "daikuan" } }, guides: [], library: null, libraries: [] },
 };
 const guide: GuideView = {
   id: "1", name: "【狐狸阵】4法师", grade: "S", tempo: "速升 8 级", difficulty: "困难", stats: "前四 60%", updatedAt: "2099-01-01",
