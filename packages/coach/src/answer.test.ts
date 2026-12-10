@@ -241,10 +241,34 @@ describe("answer deadlines", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("treats an empty answer as an error", async () => {
+  // S29: the thinking model sometimes spends its whole answer thinking.
+  it("asks at once without thinking when thinking ends with no answer", async () => {
+    const { promise, calls } = start();
+    await vi.advanceTimersByTimeAsync(1000);
+    calls[0]!.end();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls.map((c) => c.thinking)).toEqual([true, false]);
+    calls[1]!.send(GOOD);
+    calls[1]!.end();
+    expect(await promise).toMatchObject({ quick: true, shown: { parsed: { directive: "存钱" } } });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("treats an empty answer as an error once nothing else can answer", async () => {
     const { promise, calls } = start();
     await vi.advanceTimersByTimeAsync(0);
     calls[0]!.end();
+    await vi.advanceTimersByTimeAsync(0);
+    calls[1]!.end();
     await expect(promise).rejects.toThrow("没有给出回答");
+    expect(calls).toHaveLength(2);
+
+    const late = start();
+    await vi.advanceTimersByTimeAsync(quickAfterMs);
+    late.calls[1]!.fail(new Error("reset"));
+    await vi.advanceTimersByTimeAsync(0);
+    late.calls[0]!.end();
+    await expect(late.promise).rejects.toThrow("没有给出回答");
+    expect(late.calls).toHaveLength(2);
   });
 });

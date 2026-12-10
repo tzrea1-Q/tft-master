@@ -171,12 +171,13 @@ const names = (ids: readonly string[], ctx: Ctx) => ids.map((id) => unitName(id,
 function Cited({ text, facts, ctx }: { text: string; facts: ReviewFacts; ctx: Ctx }) {
   const parts: (string | JSX.Element)[] = [];
   let last = 0;
-  for (const m of text.matchAll(/\[(\d-\d)\]|对手\s*(\d+)/g)) {
+  // A round may carry a note, "[5-3 事后看]".
+  for (const m of text.matchAll(/\[(\d-\d)(\s[^[\]\n]{1,10})?\]|对手\s*(\d+)/g)) {
     parts.push(text.slice(last, m.index));
     last = m.index + m[0].length;
     const round = m[1] ? facts.rounds.find((r) => r.at.label === m[1]) : undefined;
-    if (round) parts.push(<RoundLink key={last} at={round.at} ctx={ctx} />);
-    else if (m[2]) parts.push(ctx.who(Number(m[2])));
+    if (round) parts.push(<RoundLink key={last} at={round.at} ctx={ctx} />, m[2] ?? "");
+    else if (m[3]) parts.push(ctx.who(Number(m[3])));
     else parts.push(m[0]);
   }
   parts.push(text.slice(last));

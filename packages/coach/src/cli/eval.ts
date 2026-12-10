@@ -11,6 +11,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { normalize, parseLineups, parseTencentJs, seasonConfig } from "@tft-master/data";
 import { answer, DEADLINES } from "../answer.ts";
+import { DEEPSEEK_FLASH_PEAK, metered, totalCost } from "../cost.ts";
 import { BASELINES, holdingsFromPack, report, type EvalRow } from "../eval.ts";
 import { buildKnowledge } from "../knowledge.ts";
 import { parseLlmEnv, type LlmConfig } from "../llm.ts";
@@ -46,11 +47,13 @@ mkdirSync(out, { recursive: true });
 console.log(`Eval ${label} on ${ids.length} situations → ${out}`);
 
 const rows: EvalRow[] = [];
+const costs: { id: string; requests: number; prompt: number; cacheHit: number; output: number; yuan: number }[] = [];
 for (const id of ids) {
+  const meter = metered();
   const situation = readFileSync(join(packs, `situation-${id}.md`), "utf8");
   const t0 = performance.now();
   try {
-    const result = await answer({ config, knowledge, db, situation, holdings: holdingsFromPack(situation, db), ...(deadlines && { deadlines }) });
+    const result = await answer({ config, knowledge, db, situation, holdings: holdingsFromPack(situation, db), fetch: meter.fetch, ...(deadlines && { deadlines }) });
     writeFileSync(join(out, `${id}.txt`), result.first.chat.text);
     if (result.rewrite) writeFileSync(join(out, `${id}-rewrite.txt`), result.rewrite.chat.text);
     rows.push({ id, answer: result, error: null });
@@ -67,12 +70,23 @@ for (const id of ids) {
     rows.push({ id, answer: null, error: String(error).slice(0, 200) });
     console.log(`${id} error: ${String(error).slice(0, 200)}`);
   }
+  // Let the meter read the end of a stream the caller stopped reading.
+  await new Promise((r) => setTimeout(r, 50));
+  costs.push({ id, requests: meter.requests, ...totalCost(meter.usages, DEEPSEEK_FLASH_PEAK) });
 }
 
-const text = report(label, rows, BASELINES[thinking ? "thinking" : "nothink"]);
+const spent = costs.reduce((s, c) => s + c.yuan, 0);
+const perSituation = costs.map((c) => c.yuan).sort((a, b) => a - b);
+const text = [
+  report(label, rows, BASELINES[thinking ? "thinking" : "nothink"]),
+  "",
+  `成本（${DEEPSEEK_FLASH_PEAK.label}）：${costs.reduce((s, c) => s + c.requests, 0)} 次请求，合计 ${spent.toFixed(3)} 元；` +
+    `每个局面中位 ${(perSituation[Math.floor(perSituation.length / 2)] ?? 0).toFixed(4)} 元，最多 ${(perSituation.at(-1) ?? 0).toFixed(4)} 元；` +
+    `输入 ${costs.reduce((s, c) => s + c.prompt, 0)} token（缓存命中 ${costs.reduce((s, c) => s + c.cacheHit, 0)}），输出 ${costs.reduce((s, c) => s + c.output, 0)} token。`,
+].join("\n");
 writeFileSync(join(out, "report.md"), text);
 writeFileSync(
   join(out, "results.json"),
-  JSON.stringify(rows.map((r) => ({ id: r.id, error: r.error, first: r.answer?.first, rewrite: r.answer?.rewrite })), null, 1),
+  JSON.stringify(rows.map((r, i) => ({ id: r.id, error: r.error, first: r.answer?.first, rewrite: r.answer?.rewrite, cost: costs[i] })), null, 1),
 );
 console.log(`\n${text}`);

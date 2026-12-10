@@ -100,7 +100,7 @@ export function summarize(rows: EvalRow[]): Summary {
 export function report(model: string, rows: EvalRow[], baseline: Baseline): string {
   const s = summarize(rows);
   const lines = [
-    `# 评测：${model}（07 的 ${rows.length} 个局面）`,
+    `# 评测：${model}（${rows.length} 个局面）`,
     "",
     "| 局面 | 首字 | 完成 | 输出 token | 缓存命中 | 格式 | 引擎校验（首答） | 重写 |",
     "|---|---|---|---|---|---|---|---|",

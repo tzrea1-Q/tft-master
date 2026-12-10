@@ -9,7 +9,7 @@
 import type { StateEvent } from "@tft-master/core";
 import { loadCachedDatabase, loadLibrary, seasonConfig } from "@tft-master/data";
 import { GameRecordStore } from "@tft-master/record";
-import { askReview, parseLlmEnv, writeReview, type LlmConfig } from "@tft-master/coach";
+import { askReview, DEEPSEEK_FLASH_PEAK, metered, parseLlmEnv, totalCost, writeReview, type LlmConfig } from "@tft-master/coach";
 import type { ReviewFacts, ReviewFrameView } from "@tft-master/core";
 import { frameView, renderFacts, renderQuestionContext, reviewFacts } from "@tft-master/review";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -108,10 +108,14 @@ async function writeReviews(): Promise<void> {
   const env = parseLlmEnv(readFileSync(join(homedir(), ".config/tft-master/llm.env"), "utf8"));
   if (!env.apiKey || !env.baseUrl || !env.model) throw new Error("No LLM key in ~/.config/tft-master/llm.env");
   const config: LlmConfig = { baseUrl: env.baseUrl, apiKey: env.apiKey, model: env.model, thinking: !argv.includes("--no-thinking") };
-  const rows = ["", "| 局 | 首次问题 | 重写后 | 首字（秒） | 完成（秒） | 输入 / 输出 token |", "|---|---|---|---|---|---|"];
+  const rows = ["", "| 局 | 首次问题 | 重写后 | 首字（秒） | 完成（秒） | 输入 / 输出 token | 成本（元） |", "|---|---|---|---|---|---|---|"];
+  const done: { seconds: number; yuan: number; rewritten: boolean; left: number }[] = [];
   const results = await Promise.all(written.map(async ({ game, facts, factsText, frame }) => {
     try {
-      const r = await writeReview({ config, facts, factsText, db });
+      const meter = metered();
+      const r = await writeReview({ config, facts, factsText, db, fetch: meter.fetch });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const yuan = totalCost(meter.usages, DEEPSEEK_FLASH_PEAK).yuan;
       if (questions.length) await ask(game, facts, frame, r.shown.notes, config);
       const runs = [r.first, ...(r.rewrite ? [r.rewrite] : [])];
       const seconds = (ms: number | null) => (ms === null ? "-" : (ms / 1000).toFixed(1));
@@ -121,11 +125,18 @@ async function writeReviews(): Promise<void> {
         ...(r.shown.problems.length ? ["对不上的地方：", ...r.shown.problems.map((p) => `- ${p.message}`)] : []),
         ...(r.rewrite ? ["", "首次回答（被要求重写）：", r.first.chat.text.trim(), ...r.first.problems.map((p) => `- ${p.message}`)] : []),
       ].join("\n") + "\n");
+      const totalMs = runs.reduce((s, x) => s + x.chat.totalMs, 0);
+      done.push({ seconds: totalMs / 1000, yuan, rewritten: Boolean(r.rewrite), left: r.shown.problems.length });
       return `| ${[game, r.first.problems.length, r.rewrite ? r.rewrite.problems.length : "-", seconds(r.first.chat.ttftMs),
-        seconds(runs.reduce((s, x) => s + x.chat.totalMs, 0)), `${tokens[0]} / ${tokens[1]}`].join(" | ")} |`;
+        seconds(totalMs), `${tokens[0]} / ${tokens[1]}`, yuan.toFixed(4)].join(" | ")} |`;
     } catch (error) {
-      return `| ${game} | 出错：${String(error)} | | | | |`;
+      return `| ${game} | 出错：${String(error)} | | | | | |`;
     }
   }));
-  lines.push(...rows, ...results.sort());
+  const sorted = (xs: number[]) => [...xs].sort((a, b) => a - b);
+  const mid = (xs: number[]) => sorted(xs)[Math.floor(xs.length / 2)] ?? NaN;
+  lines.push(...rows, ...results.sort(), "",
+    `合计 ${done.length} 局：完成中位 ${mid(done.map((d) => d.seconds)).toFixed(1)} 秒（最长 ${Math.max(...done.map((d) => d.seconds)).toFixed(1)}），` +
+      `重写 ${done.filter((d) => d.rewritten).length} 局，显示的诊断仍对不上 ${done.filter((d) => d.left).length} 局；` +
+      `成本（${DEEPSEEK_FLASH_PEAK.label}）每局中位 ${mid(done.map((d) => d.yuan)).toFixed(4)} 元，合计 ${done.reduce((s, d) => s + d.yuan, 0).toFixed(3)} 元。`);
 }

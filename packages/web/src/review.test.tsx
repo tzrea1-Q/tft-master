@@ -110,13 +110,15 @@ test("says why a game cannot be reviewed", () => {
 test("shows the coach's diagnosis with the rounds it cites to open, and lets it be written again", () => {
   const { sent, rerender } = setup();
   fireEvent.click(screen.getByText("狐狸阵"));
-  const done = { status: "done" as const, diagnosis: ["定阵：[4-2] 对手 1 也在玩阿狸，该转"], lessons: ["撞车就转"], problems: ["这局没有 9-9 这个回合"], error: null, createdAt: 1 };
+  const done = { status: "done" as const, diagnosis: ["定阵：[4-2] 对手 1 也在玩阿狸，该转"], lessons: ["[4-2 事后看] 撞车就转"], problems: ["这局没有 9-9 这个回合"], error: null, createdAt: 1 };
   rerender({ review: { type: "review", gameId: 7, facts, reason: null, diagnosis: done, canWrite: true, chat: [] } });
   const notes = screen.getByLabelText("诊断");
   expect(notes.textContent).toContain("路人甲 也在玩阿狸");
-  expect(notes.textContent).toContain("撞车就转");
+  // A round with a note opens as well, and keeps the note.
+  expect(notes.textContent).toContain("4-2 事后看 撞车就转");
+  expect(within(notes).getAllByText("4-2")).toHaveLength(2);
   expect(notes.textContent).toContain("有 1 处和事实对不上");
-  fireEvent.click(within(notes).getByText("4-2"));
+  fireEvent.click(within(notes).getAllByText("4-2")[0]!);
   expect(sent.at(-1)).toEqual({ type: "review", action: "frame", gameId: 7, roundIndex: 21 });
   fireEvent.click(within(notes).getByText("重新生成"));
   expect(sent.at(-1)).toEqual({ type: "review", action: "diagnose", gameId: 7 });
