@@ -55,6 +55,8 @@ export class Recorder {
   private frameLabel = new Map<number, string | null>();
   private coach = new Map<number, Map<number, CoachEntry>>();
   private shown: string | null = null;
+  /** The lineups last kept for the game: a library read again mid-game is kept again. */
+  private kept: readonly unknown[] | null = null;
   private readonly opts: RecorderOptions;
   private readonly unsubscribe: (() => void)[] = [];
 
@@ -116,8 +118,14 @@ export class Recorder {
       this.frameLabel.clear();
       this.coach.clear();
       this.shown = null;
+      this.kept = null;
     }
     const gameId = this.gameId;
+    const lineups = this.opts.session.lineupsInUse;
+    if (lineups.length && lineups !== this.kept && !this.ended) {
+      store.saveLineups(gameId, this.opts.session.libraryId, lineups);
+      this.kept = lineups;
+    }
     const record = this.opts.session.record();
     const round = record.view.round;
     const roundIndex = round?.index ?? 0;

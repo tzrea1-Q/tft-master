@@ -13,7 +13,7 @@ export interface ExportedGame {
   format: "tft-master-game";
   version: 1;
   exportedAt: number;
-  game: Omit<GameRow, "id" | "selfPuuid"> & { self: string };
+  game: Omit<GameRow, "id" | "selfPuuid" | "library"> & { self: string };
   frames: (Omit<Frame, "gameId" | "raw"> & { players: ExportedPlayer[] | null })[];
   events: Omit<RecordedEvent, "gameId">[];
 }

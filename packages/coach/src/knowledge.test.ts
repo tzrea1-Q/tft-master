@@ -53,7 +53,8 @@ const lineups: Lineup[] = [
       { unitId: "DA_Bee99", star: 2, items: ["DA_Edge"], carry: true },
       { unitId: "DA_Moth99", star: 1, items: [], carry: false },
     ],
-    boards: { early: ["DA_Ant99"], middle: [] }, unlockUnitIds: ["DA_Moth99"],
+    sources: [], provenance: {},
+    boards: { early: ["DA_Ant99"], middle: [] },
     start: [], codes: {}, pace: { levels: [{ round: "4-1", level: 8 }], rollAt: 8 },
     gear: [{ unitId: "DA_Bee99", sets: [["DA_Edge", "DA_Badge"], ["DA_Edge"]], artifacts: [], radiants: [], emblems: ["DA_Badge"] }],
     augments: { recommended: ["DA_Gold"], alternatives: [] },
@@ -64,7 +65,8 @@ const lineups: Lineup[] = [
   {
     id: "8", name: "【护卫】", quality: "A", author: "", updatedAt: "",
     units: [{ unitId: "DA_Ant99", star: 2, items: [], carry: false }],
-    boards: { early: [], middle: [] }, unlockUnitIds: [], start: [], codes: {}, gear: [], augments: { recommended: [], alternatives: [] }, notes: {},
+    sources: [], provenance: {},
+    boards: { early: [], middle: [] }, start: [], codes: {}, gear: [], augments: { recommended: [], alternatives: [] }, notes: {},
     tempo: "reroll5", enter: { items: [], units: [], augments: [], traits: [], itemKinds: [], augmentKinds: [] }, needsAugment: [], components: [],
   },
 ];
@@ -105,10 +107,15 @@ describe("buildKnowledge", () => {
       "- 选秀散件优先级：手套 > 长剑",
       "- 蜜蜂的装备，按优先级：利刃/纹章；利刃；转职 纹章",
       "- 推荐海克斯：金币雨；可替换：",
-      "- 需解锁弈子：飞蛾",
       "- 前期：前期连胜",
       "- 克制/强度：怕控制",
     ]);
+  });
+
+  it("names the units to unlock as the season has them", () => {
+    const config = seasonConfig("2026.S19")!;
+    const unlocks = { ...config.unlocks, units: [{ ...config.unlocks.units[0]!, unit: "DA_Moth99" }] };
+    expect(buildKnowledge(db, lineups, { ...config, unlocks }).lineups.get("7")).toContain("- 需解锁弈子：飞蛾");
   });
 
   it("says there are no engine numbers when the season has no config", () => {
@@ -160,8 +167,9 @@ describe.runIf(existsSync(cache) && existsSync(packs))("against the 07 packs (lo
     // prototype could not resolve an id (it printed the raw id) or listed both
     // same-named Akali rows; we resolve every id and keep one row per name. Its
     // levels were those of the boards, not when to level, and its stars lacked some (issue 23).
+    // Since issue 28 the unlock notes are part of 中期, and which units to unlock is the season's to say.
     expect(section(ours, 3)).toEqual(section(theirs, 3));
-    const unresolved = (l: string) => /DA_\w+19|等级节奏/.test(l);
+    const unresolved = (l: string) => /DA_\w+19|等级节奏|^- 解锁：|^- 需解锁弈子：/.test(l);
     const theirLineups = section(theirs, 4).filter((l) => !unresolved(l));
     const noStars = (l: string) => l.replace(/\d★/g, "");
     const ourLineups = new Set(section(ours, 4).map(noStars));

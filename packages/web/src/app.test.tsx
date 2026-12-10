@@ -411,9 +411,9 @@ test("lets a player who has the augment a lineup hangs on say so", () => {
 });
 
 test("says how big the library is and what is wrong with the user's own guides", () => {
-  setup({ hello: { ...hello, catalog: { ...hello.catalog, library: { lineups: 30, own: true, problems: ["a.json：不是 JSON"] } } } });
+  setup({ hello: { ...hello, catalog: { ...hello.catalog, library: { name: "我的攻略", lineups: 30, own: true, problems: ["a.json：不是 JSON"] } } } });
   click("设置");
-  expect(screen.getByText("攻略 30 套，来自你的攻略文件夹")).toBeTruthy();
+  expect(screen.getByText("正在用「我的攻略」，30 套阵容")).toBeTruthy();
   expect(screen.getByText("a.json：不是 JSON")).toBeTruthy();
 });
 
@@ -646,7 +646,7 @@ test("puts the coach first, then the engine's word, and keeps the reasons for co
 test("opens and reads the guides folder again from the desktop window", () => {
   const { send } = setup();
   click("设置");
-  click("打开攻略文件夹");
+  click("打开攻略库文件夹");
   click("重新读取");
   expect(send.mock.calls.slice(-2)).toEqual([[{ type: "guides", action: "open" }], [{ type: "guides", action: "reload" }]]);
 });

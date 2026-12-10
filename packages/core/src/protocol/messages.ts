@@ -85,6 +85,8 @@ export interface GuideNote {
 
 /** The strategy library, as the settings page shows it. */
 export interface LibraryView {
+  /** The library in use (issue 28). */
+  name: string;
   lineups: number;
   /** Whether they are the user's own guides, or the official lineups. */
   own: boolean;

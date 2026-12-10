@@ -108,7 +108,7 @@
 依据：[03](../.scratch/tft-agent/issues/03-data-sources.md)、[20](../.scratch/tft-agent/issues/20-strategy-sources-freshness.md)。
 
 - **数据库**：腾讯官方静态数据（game.gtimg.cn 下的 `tft/js/{chess,race,job,equip,hex}.js`），按版本同步。chess.js 里**没有解锁条件**，需要从官方阵容的解锁说明补齐，或者人工维护。
-- **攻略库只有一个来源**（S18，用户 2026-12-08 决定）：用户放进本机攻略文件夹的攻略（[格式](own-guides.md)）。强弱看攻略自己的评级，不再用掌盟统计。文件夹是空的，才用官方阵容推荐；两者从不混用，因为会互相矛盾。原定的「用户给链接、article2md 转换、LLM 归纳」没有做：维护量太大（[23](../.scratch/tft-agent/issues/23-guidance-and-strategy-library.md)）。
+- **攻略库只有一个来源**（S18，用户 2026-12-08 决定；M4 起改为自带库和自定义库，同一时间只用一个，见 [28](../.scratch/tft-agent/issues/28-guide-skeleton-and-libraries.md)）：用户放进本机攻略文件夹的攻略（[格式](own-guides.md)）。强弱看攻略自己的评级，不再用掌盟统计。文件夹是空的，才用官方阵容推荐；两者从不混用，因为会互相矛盾。原定的「用户给链接、article2md 转换、LLM 归纳」没有做：维护量太大（[23](../.scratch/tft-agent/issues/23-guidance-and-strategy-library.md)）。
 - **专属海克斯**：需要某个海克斯的阵容不自动推荐，玩家拿到后在「阵容」页锁定。
 - **版权**：收录的内容只存在本地，不进仓库。
 

@@ -1,6 +1,7 @@
 // Local SQLite storage of game records, on Node's built-in node:sqlite (works
 // in Electron 45's Node 24 and in Node 22 for development; no native module).
 
+import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import type { CoachEntry, Frame, GameRow, GameReview, RecordedEvent, RecordSource, ReviewQuestion } from "./types.ts";
 
@@ -13,7 +14,8 @@ CREATE TABLE IF NOT EXISTS games (
   placement INTEGER,
   last_label TEXT,
   data_version TEXT,
-  self_puuid TEXT
+  self_puuid TEXT,
+  library TEXT
 );
 CREATE TABLE IF NOT EXISTS frames (
   game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
@@ -43,6 +45,16 @@ CREATE TABLE IF NOT EXISTS review_questions (
   answer TEXT NOT NULL,
   problems TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS lineups (
+  hash TEXT PRIMARY KEY,
+  data TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS game_lineups (
+  game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  hash TEXT NOT NULL REFERENCES lineups(hash),
+  seq INTEGER NOT NULL,
+  PRIMARY KEY (game_id, hash)
+);
 CREATE TABLE IF NOT EXISTS reviews (
   game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
   created_at INTEGER NOT NULL,
@@ -70,6 +82,7 @@ function toGame(r: Row): GameRow {
     lastLabel: s(r.last_label),
     dataVersion: s(r.data_version),
     selfPuuid: s(r.self_puuid),
+    library: s(r.library),
   };
 }
 
@@ -94,6 +107,9 @@ export class GameRecordStore {
     this.db = new DatabaseSync(path);
     if (path !== ":memory:") this.db.exec("PRAGMA journal_mode = WAL");
     this.db.exec("PRAGMA foreign_keys = ON");
+    // Records made before a column existed get it; CREATE TABLE IF NOT EXISTS leaves them as they were.
+    const columns = (this.db.prepare("PRAGMA table_info(games)").all() as Row[]).map((c) => String(c.name));
+    if (columns.length && !columns.includes("library")) this.db.exec("ALTER TABLE games ADD COLUMN library TEXT");
     this.db.exec(SCHEMA);
   }
 
@@ -120,6 +136,39 @@ export class GameRecordStore {
     this.db
       .prepare(`UPDATE games SET ${keys.map((k) => `${columns[k]} = ?`).join(", ")} WHERE id = ?`)
       .run(...keys.map((k) => patch[k] ?? null), id);
+  }
+
+  /**
+   * The lineups a game was advised by, as they were (issue 28): each version is
+   * kept once, by its content, so a review is worked out by the guides of its
+   * day however they change after.
+   */
+  saveLineups<T extends { id: string }>(gameId: number, library: string | null, lineups: readonly T[]): void {
+    this.db.prepare("UPDATE games SET library = ? WHERE id = ?").run(library, gameId);
+    const next = this.db.prepare("SELECT COALESCE(MAX(seq), 0) + 1 AS seq FROM game_lineups WHERE game_id = ?");
+    const keep = this.db.prepare("INSERT OR IGNORE INTO lineups (hash, data) VALUES (?, ?)");
+    const link = this.db.prepare("INSERT INTO game_lineups (game_id, hash, seq) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET seq = excluded.seq");
+    let seq = Number((next.get(gameId) as Row).seq);
+    for (const lineup of lineups) {
+      const data = JSON.stringify(lineup);
+      const hash = createHash("sha256").update(data).digest("hex");
+      keep.run(hash, data);
+      link.run(gameId, hash, seq++);
+    }
+  }
+
+  /** The lineups a game was advised by, the last version of each; none for a game recorded before issue 28. */
+  gameLineups<T extends { id: string }>(gameId: number): T[] {
+    const rows = this.db
+      .prepare("SELECT l.data FROM game_lineups g JOIN lineups l ON l.hash = g.hash WHERE g.game_id = ? ORDER BY g.seq")
+      .all(gameId) as Row[];
+    const byId = new Map<string, T>();
+    for (const r of rows) {
+      const lineup = JSON.parse(String(r.data)) as T;
+      byId.delete(lineup.id);
+      byId.set(lineup.id, lineup);
+    }
+    return [...byId.values()];
   }
 
   /** Inserts or replaces the frame of a planning phase. A null `raw` keeps the stored snapshot. */

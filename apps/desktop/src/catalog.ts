@@ -13,16 +13,17 @@ const syllables = (name: string, pattern?: "first") =>
 
 const NOTES: [keyof Lineup["notes"], string, GuideView["notes"][number]["stages"]][] = [
   ["core", "核心", null],
-  ["unlock", "解锁", null],
+  ["opening", "开局留牌", [1, 1]],
   ["early", "前期", [1, 2]],
+  ["augments", "海克斯", null],
+  ["carousel", "选秀", null],
   ["middle", "中期", [3, 4]],
   ["rolling", "搜牌", [3, 4]],
-  ["late", "后期", [5, 9]],
+  ["stabilize", "稳血或升 9", [4, 5]],
+  ["endgame", "收尾", [5, 9]],
   ["items", "装备", null],
-  ["augments", "海克斯", null],
   ["positioning", "站位", null],
   ["matchups", "克制", null],
-  ["tips", "信息差", null],
 ];
 
 const plain = (text: string) => text.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").trim();
@@ -69,6 +70,6 @@ export function buildCatalog(db: GameDatabase | null, library: Library | null, s
   const guides = (library?.lineups ?? []).map((l) => guideView(l, season)).sort((a, b) => gradeOf(a) - gradeOf(b));
   return {
     version: db.version.version, units, items, augments, guides,
-    library: library && { lineups: library.lineups.length, own: library.own, problems: library.problems },
+    library: library && { name: library.name, lineups: library.lineups.length, own: library.own, problems: library.problems },
   };
 }

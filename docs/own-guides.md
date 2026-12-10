@@ -1,14 +1,21 @@
-# 自己的攻略
+# 自己的攻略库
 
-把 JSON 文件放进攻略文件夹，在「设置」页点「重新读取」或重启助手后生效；「打开攻略文件夹」能直接打开它。**只要有一套能用的攻略，就只用你的攻略**，不再掺官方阵容；一套都没有才用官方的。内容只在本机读取。
+攻略库分两种（[28 号票](../.scratch/tft-agent/issues/28-guide-skeleton-and-libraries.md)）：**自带攻略库**由助手从官方阵容推荐自动整理，只读；**自定义攻略库**是你自己的，一个库一个 JSON 文件，放在攻略库文件夹里。同一时间只用一个库：按文件名排序，第一个里面有能用的阵容的自定义库就是在用的库，一个都没有才用自带库，两者不混用。在「设置」页点「重新读取」或重启助手后生效；「打开攻略库文件夹」能直接打开它。内容只在本机读取。
 
-- Windows：`%APPDATA%\TFT Master\guides`
-- 开发用的 `serve`：`~/.cache/tft-master/guides`
+- Windows：`%APPDATA%\TFT Master\libraries`
+- 开发用的 `serve`：`~/.cache/tft-master/libraries`
 
-「设置」页会显示读到了几套，以及哪些用不了、为什么。
+「设置」页会显示在用哪个库、有几套阵容，以及哪些用不了、为什么。
+
+以前的攻略文件夹 `guides/`（和 `libraries` 在同一个目录下）里的文件，第一次启动新版本时会合并成一个库 `libraries/guides.json`（「我的攻略」），原文件夹不动；之后只读 `libraries`。`guides/` 里有读不了的文件时先不迁移，照旧从原处读，修好后下次启动再迁移。
+
+一个库的文件：`format`、`id`、`name` 都可以不写，不写时按文件名起；旧格式只有 `guides` 也能读。
 
 ```json
 {
+  "format": 2,
+  "id": "mine",
+  "name": "我的攻略",
   "guides": [
     {
       "id": "9001",
@@ -27,7 +34,7 @@
       "components": ["女神之泪", "无用大棒"],
       "augments": { "recommended": ["玻璃大炮"], "alternatives": [] },
       "enter": { "items": ["女神之泪", "无用大棒"], "itemKinds": ["ap"], "text": "开局有眼泪或大棒" },
-      "notes": { "core": "……", "early": "……", "middle": "……", "late": "……" }
+      "notes": { "core": "……", "opening": "……", "early": "……", "middle": "……", "rolling": "……", "stabilize": "……" }
     }
   ]
 }
@@ -45,6 +52,14 @@
 | `components` | 选秀优先拿的散件，最想要的在前 |
 | `needsAugment` | 没有就不该玩的海克斯，有其中一个即可。写了就不会自动推荐，要在「阵容」页锁定 |
 | `enter` | 适合玩的开局，选路线时按它算推荐度：`units`（开局有对子或两星的弈子）、`traits`（开局有好几个不同弈子的羁绊）、`items`（散件、成装、神器或纹章）、`itemKinds`（`ad` 物理、`ap` 法系）、`augments`（具体的海克斯）、`augmentKinds`（`economy` 经济、`artifact` 神器、`emblem` 转职、`hero` 专属），任意一项命中都算；`text` 用一句话说，只显示、不参与计算 |
-| `notes` | 打法，教练会看：`core`、`early`、`middle`、`late`，以及 `rolling`、`unlock`、`items`、`augments`、`positioning`、`matchups`、`tips` |
+| `notes` | 打法，按时刻分段，教练会看：`core`（核心思路）、`opening`（1 阶段留牌）、`early`（2 阶段运营）、`augments`（海克斯）、`carousel`（选秀）、`middle`（3 阶段准备和解锁）、`rolling`（大搜）、`stabilize`（稳血或升 9）、`endgame`（收尾补强），以及 `items`、`positioning`、`matchups`。以前的 `unlock` 归到 `middle`，`late` 归到 `stabilize`，`tips` 归到 `core` |
+| `stopStar` | 大搜时主 C 到几星就停手（2 或 3） |
+| `units[].flex` | `true` 表示灵活位，可以换成别的弈子 |
+| `augments.avoid` | 这套阵容不要拿的海克斯 |
+| `exits` | 转型与退路，按顺序：`when` 是什么情况（`short`：到 `by` 回合 `units`（不写就是主 C）还差 `copies` 张或不到 `star` 星；`contested`：有 `rivals` 家在玩；`noAugment`：没拿到必须的海克斯；`health`：血量低于 `below`；`got`：拿到了 `items` 或 `augments` 里的一个），`to` 是转去这个库里哪套（写 `id`），`tempo` 是改成什么节奏，`stabilize: true` 是停手稳血，`text` 用一句话说 |
+| `statistics` | 对局统计：`avgPlace`（平均名次）、`top4`、`win`、`pickRate`（0–1）、`games`（样本量）、`date`、`tier` |
+| `season`、`patch` | 适用的赛季和版本，如 `2026.S19`、`19.1b` |
+| `sources` | 出处列表：`kind`（`official`、`stats`、`image`、`article`、`video`、`manual`）、`title`、`author`、`url`、`publishedAt`、`fetchedAt` |
+| `provenance` | 每一部分的可信度：键是部分（`identity`、`board`、`tempo`、`path`、`opening`、`gear`、`augments`、`strength`、`exits`、`notes`、`attachments`），值是 `{ "confidence": …, "source": 出处的序号 }`，`confidence` 是 `official`（官方或统计接口的字段）、`confirmed`（人写的或确认过的）、`extracted`（机器读出、没确认）、`inferred`（我们推断的）之一。不写时，手写的部分算 `confirmed`，没写节奏时推断出的节奏算 `inferred` |
 | `quality` | 评级。写 S、A、B、C、D 时，选路线会优先评级高的 |
 | `author`、`updatedAt`、`difficulty`、`stats` | 可选，只用来显示或给教练看 |

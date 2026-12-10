@@ -101,10 +101,10 @@ export function SettingsPage({ settings, screen, connected, secondScreen, versio
     <SecondScreenBlock status={secondScreen} connected={connected} send={send} />
     <section class="block">
       <p class="muted">{appVersion ? `TFT Master ${appVersion} · ` : ""}{version ? `数据版本 ${version}` : "游戏数据还没加载"}</p>
-      {library && <p class="muted">攻略 {library.lineups} 套，来自{library.own ? "你的攻略文件夹" : "官方推荐（攻略文件夹是空的）"}</p>}
+      {library && <p class="muted">正在用「{library.name}」，{library.lineups} 套阵容{library.own ? "" : "（攻略库文件夹里没有能用的库）"}</p>}
       {library?.problems.map((problem) => <p key={problem} class="error">{problem}</p>)}
       {settings?.editable && <div class="actions">
-        <button disabled={!connected} onClick={() => send({ type: "guides", action: "open" })}>打开攻略文件夹</button>
+        <button disabled={!connected} onClick={() => send({ type: "guides", action: "open" })}>打开攻略库文件夹</button>
         <button disabled={!connected} onClick={() => send({ type: "guides", action: "reload" })}>重新读取</button>
       </div>}
     </section>

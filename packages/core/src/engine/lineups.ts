@@ -10,6 +10,8 @@ export interface EngineLineupUnit {
   carry: boolean;
   /** Where it stands: rows 1 (the front) to 4, columns 1 to 7. */
   at?: { row: number; col: number };
+  /** A place any of several units may take (掌盟's 灵活位), not a key one. */
+  flex?: boolean;
 }
 
 /** When to level and roll: go for three stars at a low level, or level first (issue 23). */
@@ -48,6 +50,29 @@ export interface Opening {
   augmentKinds: AugmentKind[];
 }
 
+/** When a guide says to leave its lineup (issue 28): the case it is for. */
+export type ExitWhen =
+  /** By this round, these units (the carries if none) are short of so many copies or of a star. */
+  | { kind: "short"; by: string; units: string[]; copies?: number; star?: number }
+  /** So many others are playing it. */
+  | { kind: "contested"; rivals: number }
+  /** None of the augments it needs came. */
+  | { kind: "noAugment" }
+  | { kind: "health"; below: number }
+  /** One of these items or augments came. */
+  | { kind: "got"; items: string[]; augments: string[] };
+
+/** One way out of a lineup: what to do when the case holds. */
+export interface Exit {
+  when: ExitWhen;
+  /** The lineup to go for instead, by id. */
+  to?: string;
+  tempo?: Tempo;
+  /** Stop going for it and spend on holding the health. */
+  stabilize?: boolean;
+  text?: string;
+}
+
 /** Structurally compatible with @tft-master/data's Lineup. */
 export interface EngineLineup {
   id: string;
@@ -57,7 +82,7 @@ export interface EngineLineup {
   boards?: { early: string[]; middle: string[] };
   tempo?: Tempo;
   /** Where the guide departs from the tempo. */
-  pace?: { levels: LevelGoal[]; rollAt?: number };
+  pace?: { levels: LevelGoal[]; rollAt?: number; stopStar?: number };
   gear?: Gear[];
   /** Augments the lineup is not worth playing without; one of them will do. */
   needsAugment?: string[];
@@ -66,6 +91,8 @@ export interface EngineLineup {
   components?: string[];
   grade?: Grade;
   enter?: Opening;
+  /** Ways out, in the order the guide gives them. */
+  exits?: Exit[];
 }
 
 /** Where a grade is among all; lineups without one are in the middle. */
