@@ -71,6 +71,9 @@ export function parseReview(text: string): ReviewNotes {
   return { diagnosis: section("诊断"), lessons: section("教训") };
 }
 
+/** A cited round, "[4-2]", also with a note after it such as "[5-3 事后看]" (S29). */
+const ROUND = /\[(\d-\d)(?:\s[^[\]\n]{1,10})?\]/g;
+
 /** What in the notes the facts do not bear out. */
 export function checkReview(notes: ReviewNotes, facts: ReviewFacts, factsText: string, db: EngineDb): ReviewProblem[] {
   const problems: ReviewProblem[] = [];
@@ -81,7 +84,7 @@ export function checkReview(notes: ReviewNotes, facts: ReviewFacts, factsText: s
   if (notes.lessons.length < 1 || notes.lessons.length > 2) add("format", `【教训】要 1–2 条，现在 ${notes.lessons.length} 条`);
 
   for (const d of notes.diagnosis) {
-    const cited = [...d.matchAll(/\[(\d-\d)\]/g)].map((m) => m[1]!);
+    const cited = [...d.matchAll(ROUND)].map((m) => m[1]!);
     if (!cited.length) add("uncited", `这条诊断没有引用回合：「${d.slice(0, 20)}…」`);
   }
   checkGrounded([...notes.diagnosis, ...notes.lessons].join("\n"), facts, factsText, db, add);
@@ -93,7 +96,7 @@ function checkGrounded(
   text: string, facts: ReviewFacts, given: string, db: EngineDb, add: (code: ReviewProblem["code"], message: string) => void,
 ): void {
   const labels = new Set(facts.rounds.map((r) => r.at.label));
-  for (const m of text.matchAll(/\[(\d-\d)\]/g)) if (!labels.has(m[1]!)) add("round", `这局没有 ${m[1]} 这个回合`);
+  for (const m of text.matchAll(ROUND)) if (!labels.has(m[1]!)) add("round", `这局没有 ${m[1]} 这个回合`);
   const opponents = new Set(facts.opponents.map((o) => o.n));
   for (const m of text.matchAll(/对手\s*(\d+)/g)) if (!opponents.has(Number(m[1]))) add("opponent", `这局没有对手 ${m[1]}`);
   // A name the facts do not have is one the model made up; the longest names first, so 卡莎 does not hide in 卡莎（变体）.

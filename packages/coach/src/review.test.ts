@@ -54,6 +54,13 @@ describe("checkReview", () => {
     expect(checkReview(parseReview(bad), facts, factsText, db).map((p) => p.code).sort()).toEqual(["lineup", "opponent", "round", "uncited", "unit"]);
   });
 
+  it("takes a round with a note after it as cited", () => {
+    const noted = good.replace("- [4-1] 引擎说升 8 级", "- [4-1 当时看] 引擎说升 8 级");
+    expect(noted).not.toBe(good);
+    expect(checkReview(parseReview(noted), facts, factsText, db)).toEqual([]);
+    expect(checkReview(parseReview(noted.replace("[4-1 当时看]", "[3-2 当时看]")), facts, factsText, db).map((p) => p.code)).toEqual(["round"]);
+  });
+
   it("asks for the right number of bullets", () => {
     expect(checkReview(parseReview("【诊断】\n【教训】\n1. a\n2. b\n3. c"), facts, factsText, db).map((p) => p.message))
       .toEqual(["【诊断】要 2–4 条，现在 0 条", "【教训】要 1–2 条，现在 3 条"]);

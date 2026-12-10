@@ -42,6 +42,13 @@ export class CoachTimeoutError extends Error {
   override name = "CoachTimeoutError";
 }
 
+/** The model ended without answering, e.g. it spent the whole answer thinking. */
+export class EmptyAnswerError extends LlmError {
+  constructor() {
+    super("模型没有给出回答", null);
+  }
+}
+
 export interface AnswerRun {
   chat: ChatResult;
   parsed: ParsedAdvice;
@@ -88,7 +95,7 @@ async function run(input: AnswerInput, messages: ChatMessage[], stage: "first" |
       input.onText?.(stage, text);
     },
   });
-  if (!chat.text.trim()) throw new LlmError("模型没有给出回答", null);
+  if (!chat.text.trim()) throw new EmptyAnswerError();
   const parsed = parseAdvice(chat.text);
   return { chat, parsed, format: checkFormat(chat.text), check: checkAdvice(parsed, input.holdings, input.db) };
 }
@@ -126,6 +133,12 @@ function runFirst(input: AnswerInput, messages: ChatMessage[]): Promise<{ first:
         },
         (error: unknown) => {
           running--;
+          // Thinking ended with no answer before the deadline: ask without thinking now.
+          if (!quick && !winner && error instanceof EmptyAnswerError && !attempts.some((a) => a.quick)) {
+            clearTimeout(timer);
+            start(true);
+            return;
+          }
           // The loser's cancellation is not news; a failure matters once nothing else can answer.
           if (winner ? winner !== attempt : running > 0) return;
           clearTimeout(timer);
