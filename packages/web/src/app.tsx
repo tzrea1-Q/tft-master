@@ -3,13 +3,14 @@
 
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { uncertainTarget, type ClientMessage, type CoachView, type LlmSettingsView, type ManualAction,
-  type ScreenStatusView, type ServerMessage, type StateView } from "@tft-master/core";
+  type ReviewGameView, type ScreenStatusView, type ServerMessage, type StateView } from "@tft-master/core";
 import { CoachPanel, Composer } from "./coach.tsx";
 import { FORMATION_HINT, FormationMap } from "./formation.tsx";
 import { LineupPage, LineupProgress } from "./lineup.tsx";
 import { Moments } from "./moments.tsx";
 import { PiecesPage } from "./pieces.tsx";
 import { PlanPanel } from "./plan.tsx";
+import { ReviewPage } from "./review.tsx";
 import { SettingsPage } from "./settings.tsx";
 import { ShopPanel } from "./shop.tsx";
 import { unitName } from "./unit.tsx";
@@ -22,12 +23,16 @@ interface AppProps {
   settings: LlmSettingsView | null;
   screen: ScreenStatusView | null;
   send: (message: ClientMessage) => void;
+  /** Answers to the review page; absent before it has asked. */
+  reviewList?: ReviewGameView[] | null;
+  review?: Extract<ServerMessage, { type: "review" }> | null;
+  reviewFrame?: Extract<ServerMessage, { type: "reviewFrame" }> | null;
   /** Room for own units, coach and lineups side by side. */
   wide?: boolean;
 }
 
 const PHASES = { planning: "备战", combat: "战斗", draft: "选秀" };
-const PAGES = { match: "对局", lineup: "阵容", pieces: "棋子", settings: "设置" };
+const PAGES = { match: "对局", lineup: "阵容", pieces: "棋子", review: "复盘", settings: "设置" };
 type Page = keyof typeof PAGES;
 
 function StatusBar({ view, connected }: { view: StateView | undefined; connected: boolean }) {
@@ -49,7 +54,7 @@ function StatusBar({ view, connected }: { view: StateView | undefined; connected
   </header>;
 }
 
-export function App({ hello, state, coach, settings, screen, connected, send, wide = false }: AppProps) {
+export function App({ hello, state, coach, settings, screen, connected, send, reviewList = null, review = null, reviewFrame = null, wide = false }: AppProps) {
   const [page, setPage] = useState<Page>("match");
   const root = useRef<HTMLElement>(null);
   const view = state?.view;
@@ -104,16 +109,18 @@ export function App({ hello, state, coach, settings, screen, connected, send, wi
   const config = <div class="scroll"><SettingsPage settings={settings} screen={screen} connected={connected} send={send}
     secondScreenUrls={hello?.secondScreenUrls ?? []} version={catalog?.version ?? null} library={catalog?.library ?? null} /></div>;
 
-  const columns = wide && page !== "settings";
+  const reviews = <div class="scroll"><ReviewPage games={reviewList} review={review} frame={reviewFrame} catalog={catalog} connected={connected} send={send} /></div>;
+
+  const columns = wide && page !== "settings" && page !== "review";
   const current: Page = columns ? "match" : page;
-  const pages: Page[] = wide ? ["match", "settings"] : ["match", "lineup", "pieces", "settings"];
+  const pages: Page[] = wide ? ["match", "review", "settings"] : ["match", "lineup", "pieces", "review", "settings"];
   return <main class={`assistant${wide ? " wide" : ""}`} ref={root}>
     <StatusBar view={view} connected={connected} />
     {columns ? <div class="columns">
       <section class="page side" aria-label="棋子">{pieces}</section>
       <section class="page" aria-label="对局">{match}</section>
       <section class="page side" aria-label="阵容">{lineup}</section>
-    </div> : <section class="page" aria-label={PAGES[current]}>{{ match, lineup, pieces, settings: config }[current]}</section>}
+    </div> : <section class="page" aria-label={PAGES[current]}>{{ match, lineup, pieces, review: reviews, settings: config }[current]}</section>}
     <nav aria-label="页面">
       {pages.map((name) => <button key={name} aria-current={current === name ? "page" : undefined}
         onClick={() => setPage(name)}>{PAGES[name]}</button>)}

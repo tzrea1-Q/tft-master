@@ -1,6 +1,9 @@
-// What the review says, as facts the engine works out from a game record
-// (issue 26). Every fact names the round it comes from, so the page can open
-// that frame and the coach can only cite what is here.
+// The single-game review (issue 26), as the page gets it: facts the engine
+// works out from a game record, each naming the round it comes from, so the
+// page can open that frame and the coach can only cite what is here.
+// Opponents are numbered; their names are only for this machine's pages.
+
+import type { BenchUnit, Piece } from "../state/index.ts";
 
 /** Where a fact comes from: the planning phase (frame) of the record. */
 export interface At {
@@ -11,7 +14,6 @@ export interface At {
 /** An opponent, numbered by first appearance as in an export ("对手 n"). Names stay on this machine. */
 export interface Opponent {
   n: number;
-  puuid: string;
   name: string;
 }
 
@@ -52,7 +54,7 @@ export interface Contest {
 }
 
 /** What the player had to go by when the lineups were open. */
-export interface Opening {
+export interface OpeningFacts {
   at: At;
   /** Units with two copies or more, board and bench. */
   pairs: { unitId: string; copies: number }[];
@@ -121,9 +123,38 @@ export interface ReviewFacts {
   lastLabel: string | null;
   opponents: Opponent[];
   rounds: RoundFacts[];
-  opening: Opening | null;
+  opening: OpeningFacts | null;
   lineup: LineupReview;
   keyRounds: KeyRound[];
   /** What the record lacks, so the review does not guess at it. */
   missing: Missing[];
+}
+
+/** One game in the review list: only what the record already has. */
+export interface ReviewGameView {
+  id: number;
+  source: "live" | "replay";
+  startedAt: number;
+  endedAt: number | null;
+  placement: number | null;
+  lastLabel: string | null;
+  /** The plan's lineup in the last round, and its name if the library still has it. */
+  lineupId: string | null;
+  lineupName: string | null;
+}
+
+/** One planning phase of a game, opened from a fact. */
+export interface ReviewFrameView {
+  at: At;
+  health: number | null;
+  standing: number | null;
+  level: number | null;
+  gold: number | null;
+  board: Piece[];
+  bench: BenchUnit[];
+  lineupId: string | null;
+  todo: string[];
+  coach: { question: string; directive: string | null; reasons: string[] }[];
+  /** Their boards as the game file had them; null without it. */
+  opponents: { n: number; health: number; standing: number; board: Piece[] }[] | null;
 }

@@ -5,6 +5,7 @@
 import type {
   Direction, EconomyAdvice, EngineLineupUnit, Formation, Gear, Grade, LineupMatch, Moment, PlanStatus, Recommendation, SlotAdvice, TraitCount, UnitNeed,
 } from "../engine/index.ts";
+import type { ReviewFacts, ReviewFrameView, ReviewGameView } from "./review.ts";
 import type { ManualAction, Piece, StateView } from "../state/index.ts";
 
 /** A unit the entry drawer can offer, with the keys its search matches on. */
@@ -159,7 +160,12 @@ export type ServerMessage =
   | { type: "state"; view: StateView; advice: Advice }
   | { type: "coach"; coach: CoachView | null }
   | { type: "settings"; llm: LlmSettingsView }
-  | { type: "screen"; screen: ScreenStatusView };
+  | { type: "screen"; screen: ScreenStatusView }
+  /** Answers to the review page's requests, sent to that page only. */
+  | { type: "reviewList"; games: ReviewGameView[] }
+  /** `facts` is null when the game cannot be reviewed; `reason` says why. */
+  | { type: "review"; gameId: number; facts: ReviewFacts | null; reason: string | null }
+  | { type: "reviewFrame"; gameId: number; frame: ReviewFrameView | null };
 
 /** The LLM coach's answer for the current planning phase or the last follow-up question. */
 export interface CoachView {
@@ -226,6 +232,10 @@ export type ClientMessage =
   /** Keep screenshots of key moments, or open the folder they are in. Only from the desktop window. */
   | { type: "snapshots"; enabled: boolean }
   | { type: "snapshots"; action: "open" }
+  /** The review page: the list of recorded games, one game's facts, one of its rounds. */
+  | { type: "review"; action: "list" }
+  | { type: "review"; action: "open"; gameId: number }
+  | { type: "review"; action: "frame"; gameId: number; roundIndex: number }
   /** Open the folder of the user's guides, or read it again. Only from the desktop window. */
   | { type: "guides"; action: "open" | "reload" }
   | {
@@ -320,6 +330,13 @@ export function parseClientMessage(text: string): ClientMessage | null {
       return typeof m.enabled === "boolean" ? { type: "setScreen", enabled: m.enabled } : null;
     case "guides":
       return m.action === "open" || m.action === "reload" ? { type: "guides", action: m.action } : null;
+    case "review": {
+      const id = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 1e9;
+      if (m.action === "list") return { type: "review", action: "list" };
+      if (m.action === "open" && id(m.gameId)) return { type: "review", action: "open", gameId: m.gameId };
+      if (m.action === "frame" && id(m.gameId) && id(m.roundIndex)) return { type: "review", action: "frame", gameId: m.gameId, roundIndex: m.roundIndex };
+      return null;
+    }
     case "snapshots":
       return typeof m.enabled === "boolean" ? { type: "snapshots", enabled: m.enabled }
         : m.action === "open" ? { type: "snapshots", action: "open" } : null;

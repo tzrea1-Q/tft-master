@@ -2,6 +2,7 @@ import { NO_ADVICE, type Advice, type EngineDb, type EngineLineup, type EngineSe
 import type { Frame, GameRow, RecordedEvent } from "@tft-master/record";
 import { describe, expect, it } from "vitest";
 import { reviewFacts } from "./facts.ts";
+import { frameView, gameView, reviewable } from "./views.ts";
 
 const db: EngineDb = {
   units: [
@@ -104,7 +105,7 @@ const review = (rounds: Round[], events: RecordedEvent[] = []) => reviewFacts({ 
 describe("reviewFacts", () => {
   it("numbers opponents by first appearance and leaves the player out", () => {
     const facts = review([{ others: { x: [], y: [] } }]);
-    expect(facts.opponents.map((o) => [o.n, o.puuid])).toEqual([[1, "x"], [2, "y"]]);
+    expect(facts.opponents).toEqual([{ n: 1, name: "name-x" }, { n: 2, name: "name-y" }]);
   });
 
   it("tells the health lost in each combat, and wins from losses only against players", () => {
@@ -230,5 +231,36 @@ describe("reviewFacts", () => {
   it("names what the record lacks", () => {
     expect(review([{}]).missing).toEqual(["screen", "augments"]);
     expect(review([{ level: 3 }]).missing).toEqual(["augments"]);
+    expect(review([{ level: 3, others: {} }]).missing).toEqual(["augments", "opponents"]);
+  });
+});
+
+describe("review views", () => {
+  it("opens one round with everyone's board, opponents numbered as in the facts", () => {
+    const { frames } = record([{ board: [p("A")], others: { y: [p("C", 2)], x: [] } }, { others: { x: [p("B")], y: [] } }]);
+    const view = frameView(frames, 2, "me")!;
+    expect(view.at.label).toBe("1-3");
+    expect(view.opponents).toEqual([
+      { n: 1, health: 100, standing: 1, board: [] },
+      { n: 2, health: 100, standing: 1, board: [p("B")] },
+    ]);
+    expect(frameView(frames, 9, "me")).toBeNull();
+    expect(frameView(frames, 1, null)?.opponents).toBeNull();
+  });
+
+  it("lists a game with the plan's lineup of its last round", () => {
+    const { frames, game } = record([{ plan: "LC" }, { plan: "LA" }]);
+    expect(gameView(game, frames.at(-1)!, lineups)).toMatchObject({ id: 1, placement: 5, lineupId: "LA", lineupName: "阿体系" });
+    expect(gameView(game, null, lineups).lineupId).toBeNull();
+  });
+
+  it("does not review records from before S11, nor frames without the plan and recommendations", () => {
+    const { frames } = record([{}, {}]);
+    expect(reviewable([{ gameId: 1, at: 0, roundIndex: 1, kind: "phaseEnd", data: {} }], frames)).toBe(true);
+    expect(reviewable([{ gameId: 1, at: 0, roundIndex: 1, kind: "phase", data: {} }], frames)).toBe(false);
+    const old = frames.map((f) => ({ ...f, advice: { ...f.advice, plan: undefined, recommend: undefined } })) as unknown as Frame[];
+    expect(reviewable([], old)).toBe(false);
+    expect(gameView(record([{}]).game, old[0]!, lineups).lineupId).toBeNull();
+    expect(frameView(old, 1, "me")?.lineupId).toBeNull();
   });
 });

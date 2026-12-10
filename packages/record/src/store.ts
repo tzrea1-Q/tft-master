@@ -148,6 +148,12 @@ export class GameRecordStore {
     ).map(toFrame);
   }
 
+  /** The last frame of a game, or null if it has none. */
+  lastFrame(gameId: number): Frame | null {
+    const r = this.db.prepare("SELECT * FROM frames WHERE game_id = ? ORDER BY round_index DESC LIMIT 1").get(gameId) as Row | undefined;
+    return r ? toFrame(r) : null;
+  }
+
   /** One frame by planning-phase index or by round label such as "4-2". */
   frame(gameId: number, round: number | string): Frame | null {
     const r = (

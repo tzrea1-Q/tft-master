@@ -14,6 +14,7 @@ import { artCache, artUrl } from "./art.ts";
 import { Coach } from "./coach.ts";
 import { SettingsStore, type KeyCipher } from "./llm-settings.ts";
 import { Recorder } from "./recorder.ts";
+import { answerReview } from "./reviews.ts";
 import { replayInto } from "./replay.ts";
 import { Snapshots } from "./screen/snapshots.ts";
 import { ScreenWatch, type ScreenProcess } from "./screen/watch.ts";
@@ -116,6 +117,8 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
           mkdirSync(snapshotsDir, { recursive: true });
           opts.openFolder?.(snapshotsDir);
         }
+      } else if (message.type === "review") {
+        answerReview(message, ctx, store, session, log);
       } else if (message.type !== "setScreen") coach.handle(message, ctx);
       else if (ctx.local) screen.setEnabled(message.enabled);
     },

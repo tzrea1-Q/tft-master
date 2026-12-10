@@ -10,8 +10,8 @@ import {
 import { GameFileFormatError, parseEogStats, type EogPlayer } from "@tft-master/gamefiles";
 import type { Frame, GameRow, RecordedEvent } from "@tft-master/record";
 import type {
-  Alternative, At, Contest, Copies, KeyReason, KeyRound, LineupReview, Missing, Opening, Opponent, ReviewFacts, RoundFacts,
-} from "./types.ts";
+  Alternative, At, Contest, Copies, KeyReason, KeyRound, LineupReview, Missing, OpeningFacts, Opponent, ReviewFacts, RoundFacts,
+} from "@tft-master/core";
 
 export interface ReviewInput {
   game: GameRow;
@@ -90,7 +90,7 @@ export function reviewFacts(input: ReviewInput): ReviewFacts {
       if (n === undefined) {
         n = numberOf.size + 1;
         numberOf.set(p.puuid, n);
-        opponents.push({ n, puuid: p.puuid, name: p.gameName });
+        opponents.push({ n, name: p.gameName });
       }
       return { n, board: p.board, owned: count(p.board) };
     });
@@ -317,13 +317,13 @@ export function reviewFacts(input: ReviewInput): ReviewFacts {
     const out: Missing[] = [];
     if (!frames.some((f) => f.state.level !== null)) out.push("screen");
     if (!frames.some((f) => f.state.augments.length > 0)) out.push("augments");
-    if (!players.some((p) => p !== null)) out.push("opponents");
+    if (!players.some((p) => p !== null && p.length > 0)) out.push("opponents");
     return out;
   }
 }
 
 /** What the player had when the lineups were open: 2-1, or the first round of stage 2. */
-function openingOf(frames: readonly Frame[]): Opening | null {
+function openingOf(frames: readonly Frame[]): OpeningFacts | null {
   const f = frames.find((x) => x.label === "2-1") ?? frames.find((x) => stageOf(x.label) === 2);
   if (!f) return null;
   const owned = count([...boardOf(f), ...benchOf(f)]);

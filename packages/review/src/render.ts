@@ -2,8 +2,7 @@
 // and what a person reads to check them. Opponents are "对手 n" here, always:
 // names never go to the model or into a report.
 
-import type { EngineDb, EngineLineup } from "@tft-master/core";
-import type { Contest, KeyReason, ReviewFacts } from "./types.ts";
+import type { Contest, EngineDb, EngineLineup, KeyReason, ReviewFacts } from "@tft-master/core";
 
 const WHY: Record<KeyReason, string> = { loss: "掉血多", change: "换了目标", streak: "连胜连败断了", window: "决策窗口" };
 const MISSING = { screen: "没有屏幕识别（金币、等级未知）", augments: "没有录入海克斯", opponents: "没有对手的棋盘" };

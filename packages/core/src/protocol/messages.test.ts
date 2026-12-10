@@ -55,6 +55,16 @@ describe("parseClientMessage", () => {
     expect(parseClientMessage(JSON.stringify({ type: "snapshots", action: "delete" }))).toBeNull();
   });
 
+  it("accepts the review page's requests, and nothing else", () => {
+    const parse = (m: unknown) => parseClientMessage(JSON.stringify(m));
+    expect(parse({ type: "review", action: "list", extra: 1 })).toEqual({ type: "review", action: "list" });
+    expect(parse({ type: "review", action: "open", gameId: 3 })).toEqual({ type: "review", action: "open", gameId: 3 });
+    expect(parse({ type: "review", action: "frame", gameId: 3, roundIndex: 12 })).toEqual({ type: "review", action: "frame", gameId: 3, roundIndex: 12 });
+    expect(parse({ type: "review", action: "open", gameId: "3" })).toBeNull();
+    expect(parse({ type: "review", action: "frame", gameId: 3, roundIndex: 1.5 })).toBeNull();
+    expect(parse({ type: "review", action: "delete", gameId: 3 })).toBeNull();
+  });
+
   it("accepts what to do with the guides folder, and nothing else", () => {
     expect(parseClientMessage(JSON.stringify({ type: "guides", action: "reload", x: 1 }))).toEqual({ type: "guides", action: "reload" });
     expect(parseClientMessage(JSON.stringify({ type: "guides", action: "open" }))).toEqual({ type: "guides", action: "open" });
