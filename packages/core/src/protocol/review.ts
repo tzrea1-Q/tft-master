@@ -170,3 +170,14 @@ export interface ReviewDiagnosis {
   /** When it was written; null while writing. */
   createdAt: number | null;
 }
+
+/** A question about a reviewed game and the coach's answer (S27). */
+export interface ReviewQA {
+  /** Unique within the game; a kept one's id from the record. */
+  id: number;
+  question: string;
+  status: "writing" | "done" | "error";
+  answer: string;
+  problems: string[];
+  error: string | null;
+}

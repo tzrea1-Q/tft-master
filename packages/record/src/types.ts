@@ -79,3 +79,14 @@ export interface GameReview {
   seconds: number | null;
   usage: { promptTokens: number; completionTokens: number } | null;
 }
+
+/** A question asked about a reviewed game, and the coach's answer (S27). */
+export interface ReviewQuestion {
+  id: number;
+  gameId: number;
+  at: number;
+  question: string;
+  answer: string;
+  /** Where the answer is still at odds with what it was given. */
+  problems: string[];
+}

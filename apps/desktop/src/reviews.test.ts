@@ -20,12 +20,14 @@ const ANSWER = "【诊断】\n- 定阵：[2-1] 开局没有对子，定阵没问
 
 function model(answer = ANSWER) {
   let calls = 0;
-  const fake = (async () => {
+  const bodies: string[] = [];
+  const fake = (async (_url: string, init: RequestInit) => {
     calls++;
+    bodies.push(String(init.body));
     const body = [{ choices: [{ delta: { content: answer } }] }, "[DONE]"].map((e) => `data: ${typeof e === "string" ? e : JSON.stringify(e)}\n\n`).join("");
     return new Response(body, { status: 200 });
   }) as unknown as typeof fetch;
-  return { fetch: fake, calls: () => calls };
+  return { fetch: fake, calls: () => calls, bodies };
 }
 
 async function setup(withLlm = true, answer?: string) {
@@ -103,10 +105,36 @@ describe("Reviews", () => {
     expect(store.review(gameId)?.problems).toContain("这局没有 9-9 这个回合");
   });
 
+  it("answers a question about the game with the rounds it names in full, and keeps it", async () => {
+    const { reviews, store, gameId, got, ctx, fake } = await setup(true, "[6-5] 场上 8 个弈子，记录里没有站位");
+    reviews.handle({ type: "review", action: "ask", gameId, question: "6-5 为什么输？" }, ctx);
+    expect(got[0]).toMatchObject({ type: "reviewAnswer", gameId, qa: { question: "6-5 为什么输？", status: "writing" } });
+    await reviews.idle();
+    expect(got.at(-1)).toMatchObject({ type: "reviewAnswer", qa: { status: "done", answer: "[6-5] 场上 8 个弈子，记录里没有站位", problems: [] } });
+    expect(fake.bodies[0]).toContain("[6-5] 这回合的详情");
+    expect(store.questions(gameId)).toMatchObject([{ question: "6-5 为什么输？" }]);
+
+    // Kept: it comes with the facts next time, and the next question is asked with it.
+    got.length = 0;
+    reviews.handle({ type: "review", action: "open", gameId }, { ...ctx });
+    await reviews.idle();
+    const review = got.find((m) => m.type === "review");
+    expect(review?.type === "review" && review.chat).toMatchObject([{ question: "6-5 为什么输？", status: "done" }]);
+    reviews.handle({ type: "review", action: "ask", gameId, question: "那该怎么打？" }, ctx);
+    await reviews.idle();
+    expect(fake.bodies.at(-1)).toContain("6-5 为什么输？");
+  });
+
+  it("says that a question needs an LLM", async () => {
+    const { reviews, gameId, got, ctx } = await setup(false);
+    reviews.handle({ type: "review", action: "ask", gameId, question: "为什么？" }, ctx);
+    expect(got[0]).toMatchObject({ type: "reviewAnswer", qa: { status: "error", error: "在「设置」里配好 LLM 才能追问" } });
+  });
+
   it("says why a game cannot be reviewed", async () => {
     const { reviews, store, got, ctx } = await setup(false);
     reviews.handle({ type: "review", action: "open", gameId: 999 }, ctx);
-    expect(got[0]).toEqual({ type: "review", gameId: 999, facts: null, reason: "找不到这局的记录", diagnosis: null, canWrite: false });
+    expect(got[0]).toEqual({ type: "review", gameId: 999, facts: null, reason: "找不到这局的记录", diagnosis: null, canWrite: false, chat: [] });
     new Reviews({ store, session: new Session(), llm: () => null }).handle({ type: "review", action: "open", gameId: 1 }, ctx);
     expect(got[1]).toMatchObject({ facts: null, reason: "游戏数据还没加载，稍后再试" });
   });

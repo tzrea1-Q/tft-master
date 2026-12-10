@@ -63,6 +63,9 @@ describe("parseClientMessage", () => {
     expect(parse({ type: "review", action: "open", gameId: "3" })).toBeNull();
     expect(parse({ type: "review", action: "frame", gameId: 3, roundIndex: 1.5 })).toBeNull();
     expect(parse({ type: "review", action: "diagnose", gameId: 3 })).toEqual({ type: "review", action: "diagnose", gameId: 3 });
+    expect(parse({ type: "review", action: "ask", gameId: 3, question: " 4-2 该转吗？ " })).toEqual({ type: "review", action: "ask", gameId: 3, question: "4-2 该转吗？" });
+    expect(parse({ type: "review", action: "ask", gameId: 3, question: "  " })).toBeNull();
+    expect(parse({ type: "review", action: "ask", gameId: 3, question: "问".repeat(201) })).toBeNull();
     expect(parse({ type: "review", action: "delete", gameId: 3 })).toBeNull();
   });
 

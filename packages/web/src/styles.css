@@ -331,3 +331,9 @@ nav button:focus-visible { outline-offset: -3px; }
 .lessons { padding-left: 20px; color: var(--text); }
 .notes details { margin-top: 8px; }
 .notes details summary { cursor: pointer; }
+.chat { display: grid; gap: 10px; }
+.qa { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
+.qa .q { color: var(--text); font-weight: 600; }
+.qa .q::before { content: "问 "; color: var(--mute); font-weight: 400; }
+.qa .a { margin-top: 2px; color: var(--soft); white-space: pre-wrap; }
+.chat .composer { padding: 0; border-top: 0; }

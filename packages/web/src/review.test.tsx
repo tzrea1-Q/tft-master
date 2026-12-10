@@ -49,7 +49,10 @@ const facts: ReviewFacts = {
 function setup(answers: { review?: Extract<ServerMessage, { type: "review" }>; frame?: Extract<ServerMessage, { type: "reviewFrame" }> } = {}) {
   const sent: ClientMessage[] = [];
   const send = vi.fn((m: ClientMessage) => sent.push(m));
-  const props = { games, review: answers.review ?? null, frame: answers.frame ?? null, diagnosis: null as Extract<ServerMessage, { type: "reviewDiagnosis" }> | null, catalog, connected: true, send };
+  const props = {
+    games, review: answers.review ?? null, frame: answers.frame ?? null, diagnosis: null as Extract<ServerMessage, { type: "reviewDiagnosis" }> | null,
+    answers: [] as Extract<ServerMessage, { type: "reviewAnswer" }>[], catalog, connected: true, send,
+  };
   const view = render(<ReviewPage {...props} />);
   return { sent, rerender: (more: Partial<typeof props>) => view.rerender(<ReviewPage {...props} {...more} />) };
 }
@@ -67,7 +70,7 @@ test("asks for the games, lists them, and asks for the facts of the one opened",
 test("shows the contest that could be seen apart from what came later, and opens a round", () => {
   const { sent, rerender } = setup();
   fireEvent.click(screen.getByText("狐狸阵"));
-  rerender({ review: { type: "review", gameId: 7, facts, reason: null, diagnosis: null, canWrite: false } });
+  rerender({ review: { type: "review", gameId: 7, facts, reason: null, diagnosis: null, canWrite: false, chat: [] } });
   expect(screen.getByText("当时看得到的")).toBeTruthy();
   expect(screen.getByText("事后才知道的")).toBeTruthy();
   expect(screen.getByText(/在玩这套：路人甲$/)).toBeTruthy();
@@ -78,7 +81,7 @@ test("shows the contest that could be seen apart from what came later, and opens
   fireEvent.click(screen.getAllByText("4-1")[0]!);
   expect(sent.at(-1)).toEqual({ type: "review", action: "frame", gameId: 7, roundIndex: 20 });
   rerender({
-    review: { type: "review", gameId: 7, facts, reason: null, diagnosis: null, canWrite: false },
+    review: { type: "review", gameId: 7, facts, reason: null, diagnosis: null, canWrite: false, chat: [] },
     frame: { type: "reviewFrame", gameId: 7, frame: {
       at: at(20, "4-1"), health: 61, standing: 5, level: 7, gold: 51, board: [{ unitId: ahri.id, star: 2, items: [] }], bench: [],
       lineupId: "A", todo: [], coach: [], opponents: [{ n: 1, health: 40, standing: 7, board: [{ unitId: ahri.id, star: 2, items: [] }] }],
@@ -90,7 +93,7 @@ test("shows the contest that could be seen apart from what came later, and opens
 test("shows opponents as 对手 n when asked, and remembers it", () => {
   const { rerender } = setup();
   fireEvent.click(screen.getByText("狐狸阵"));
-  rerender({ review: { type: "review", gameId: 7, facts, reason: null, diagnosis: null, canWrite: false } });
+  rerender({ review: { type: "review", gameId: 7, facts, reason: null, diagnosis: null, canWrite: false, chat: [] } });
   fireEvent.click(screen.getByLabelText("匿名显示"));
   expect(screen.queryByText(/路人甲/)).toBeNull();
   expect(screen.getByText(/在玩这套：对手 1$/)).toBeTruthy();
@@ -100,7 +103,7 @@ test("shows opponents as 对手 n when asked, and remembers it", () => {
 test("says why a game cannot be reviewed", () => {
   const { rerender } = setup();
   fireEvent.click(screen.getByText("狐狸阵"));
-  rerender({ review: { type: "review", gameId: 7, facts: null, reason: "这局是旧版本记录的，回合对不上，不能复盘", diagnosis: null, canWrite: false } });
+  rerender({ review: { type: "review", gameId: 7, facts: null, reason: "这局是旧版本记录的，回合对不上，不能复盘", diagnosis: null, canWrite: false, chat: [] } });
   expect(screen.getByText(/旧版本记录的/)).toBeTruthy();
 });
 
@@ -108,7 +111,7 @@ test("shows the coach's diagnosis with the rounds it cites to open, and lets it 
   const { sent, rerender } = setup();
   fireEvent.click(screen.getByText("狐狸阵"));
   const done = { status: "done" as const, diagnosis: ["定阵：[4-2] 对手 1 也在玩阿狸，该转"], lessons: ["撞车就转"], problems: ["这局没有 9-9 这个回合"], error: null, createdAt: 1 };
-  rerender({ review: { type: "review", gameId: 7, facts, reason: null, diagnosis: done, canWrite: true } });
+  rerender({ review: { type: "review", gameId: 7, facts, reason: null, diagnosis: done, canWrite: true, chat: [] } });
   const notes = screen.getByLabelText("诊断");
   expect(notes.textContent).toContain("路人甲 也在玩阿狸");
   expect(notes.textContent).toContain("撞车就转");
@@ -120,7 +123,7 @@ test("shows the coach's diagnosis with the rounds it cites to open, and lets it 
 
   // While it is written again, what has come so far shows.
   rerender({
-    review: { type: "review", gameId: 7, facts, reason: null, diagnosis: done, canWrite: true },
+    review: { type: "review", gameId: 7, facts, reason: null, diagnosis: done, canWrite: true, chat: [] },
     diagnosis: { type: "reviewDiagnosis", gameId: 7, diagnosis: { ...done, status: "writing", diagnosis: ["[4-1] 没升级"], lessons: [], problems: [], createdAt: null } },
   });
   expect(screen.getByLabelText("诊断").textContent).toContain("正在写…");
@@ -130,7 +133,24 @@ test("shows the coach's diagnosis with the rounds it cites to open, and lets it 
 test("says where the diagnosis would come from without an LLM", () => {
   const { rerender } = setup();
   fireEvent.click(screen.getByText("狐狸阵"));
-  rerender({ review: { type: "review", gameId: 7, facts, reason: null, diagnosis: null, canWrite: false } });
+  rerender({ review: { type: "review", gameId: 7, facts, reason: null, diagnosis: null, canWrite: false, chat: [] } });
   expect(screen.getByLabelText("诊断").textContent).toContain("配好 LLM");
   expect(screen.queryByText("重新生成")).toBeNull();
+});
+
+test("asks about the game and shows the answer as it comes, one question at a time", () => {
+  const { sent, rerender } = setup();
+  fireEvent.click(screen.getByText("狐狸阵"));
+  const chat = [{ id: 1, question: "为什么第 6？", status: "done" as const, answer: "[4-1] 没升级", problems: [], error: null }];
+  const review = { type: "review" as const, gameId: 7, facts, reason: null, diagnosis: null, canWrite: true, chat };
+  rerender({ review });
+  const box = screen.getByLabelText("追问");
+  expect(box.textContent).toContain("为什么第 6？");
+  fireEvent.input(screen.getByLabelText("追问这局"), { target: { value: " 4-2 该转吗？ " } });
+  fireEvent.keyDown(screen.getByLabelText("追问这局"), { key: "Enter" });
+  expect(sent.at(-1)).toEqual({ type: "review", action: "ask", gameId: 7, question: "4-2 该转吗？" });
+
+  rerender({ review, answers: [{ type: "reviewAnswer", gameId: 7, qa: { id: 99, question: "4-2 该转吗？", status: "writing", answer: "对手 1 已经", problems: [], error: null } }] });
+  expect(screen.getByLabelText("追问").textContent).toContain("路人甲 已经");
+  expect((screen.getByLabelText("追问这局") as HTMLInputElement).disabled).toBe(true);
 });
