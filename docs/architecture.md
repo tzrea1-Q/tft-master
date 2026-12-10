@@ -1,0 +1,82 @@
+# 架构
+
+TFT Master 是一个 Electron 应用。主进程持有一局的全部状态，算出建议，再通过本地 HTTP + WebSocket 服务推给页面；桌面窗口和手机上的第二屏加载的是同一个网页。页面只负责显示和发送用户的操作，自己不改状态。
+
+## 一局里的数据怎么流动
+
+```mermaid
+flowchart LR
+  subgraph 只读来源
+    F["对局文件<br/>TFTEoGStats.json · TFT.log"]
+    S["屏幕像素<br/>回合 · 底栏 · 装备栏"]
+    U["用户录入<br/>备战席 · 海克斯 · 纠错"]
+  end
+  F -->|gamefiles: LiveGameFiles| E[状态事件]
+  S -->|"vision（识别进程）"| E
+  U -->|ManualAction| E
+  E -->|"core: reduce"| ST[(GameState)]
+  ST -->|"core: view"| V[StateView]
+  V -->|"core/engine"| A["建议<br/>计划 · 商店 · 运营 · 时刻卡"]
+  V --> C["coach<br/>LLM 方向 + 理由"]
+  A --> C
+  A & V & C -->|WebSocket| W["web<br/>桌面窗口 · 第二屏"]
+  ST & A & C -->|recorder| R[("records.sqlite")]
+  R -->|"review: reviewFacts"| RV["复盘事实"] -->|"coach: writeReview"| W
+```
+
+1. **来源**只有三条，都是只读的（见 [README 的零接触边界](../README.md#零接触边界)）：
+   - 游戏客户端写在本机的对局文件，每次打开、读完即关；
+   - 截取屏幕上已经合成的像素，只在游戏位于前台时截；
+   - 用户在页面上的录入。
+2. **状态模型**（`packages/core/src/state`）用 `reduce(state, event)` 把各来源的事件折叠成一局的状态，再由 `view(state, now)` 按优先级和过期规则给出当前能信的状态。日志只说哪个阶段*结束*了，所以事件叫 `phaseEnd`。
+3. **引擎**（`packages/core/src/engine`）是确定性的，100ms 内给出：
+   - 阵容推荐度和一局一个的计划；
+   - 商店逐格的必买、可买、不买，以及概率和期望花费；
+   - 运营建议、解锁进度、时刻卡和站位图；
+   - 对 LLM 回答的校验。
+
+   逐格规则写在赛季配置里（`packages/data/config/s19.json` 的 `strategy`），代码只算事实。
+4. **教练**（`packages/coach`）是异步的，不在关键路径上。
+   - 战斗一开始就在后台问下一回合，备战开始时才显示，时限按备战剩余时间算。
+   - 思考太慢就改用不思考的快速回答。
+   - 回答里的动作要过引擎校验，命中硬问题就重写一次。
+5. **对局记录**（`packages/record`，`node:sqlite`）每个备战阶段存一帧：合并后的状态、对局文件的原始快照、教练的回答。
+6. **复盘**（`packages/review`）从一局记录算出带回合出处的事实。复盘教练只能引用这些事实，`checkReview` 核对它引用的回合、对手、弈子和阵容名，对不上就重写一次。
+
+## 进程
+
+| 进程 | 做什么 |
+|---|---|
+| Electron 主进程（`apps/desktop/src/main.ts` → `services.ts`） | `Session`（状态 + 建议）、`Coach`、`Recorder`、`Reviews`、本地服务 `server.ts`、美术缓存 `art.ts` |
+| 屏幕识别（utilityProcess，`apps/desktop/src/screen/process.ts`） | 每 1.5 秒截两小块（回合编号、底栏）和装备栏，用 PP-OCRv5（onnxruntime-web）读出数字和名字，再用名表纠错；Win32 调用（`win32.ts`，koffi）只问前台窗口在哪、截屏幕 DC |
+| 窗口（BrowserWindow） | 加载本地服务上的页面，地址带每次启动都换的 token，只听 127.0.0.1 |
+| 第二屏（可选，`second-screen.ts`） | 另在所有网卡上听一个端口，有自己的 token，端口和 token 跨启动不变 |
+
+棋子头像和装备图标由主进程从腾讯 CDN 拉取并缓存，页面走 `/art/` 取，不直连 CDN。
+
+## 包
+
+| 包 | 内容 | 依赖 |
+|---|---|---|
+| `packages/core` | 状态模型、引擎、页面与服务之间的消息格式（`src/protocol`）。引擎只依赖结构化的 `EngineDb`，不依赖 data | 无（测试里用到 data、gamefiles） |
+| `packages/data` | 腾讯静态数据的同步与缓存、每赛季的人工配置、攻略库 | core |
+| `packages/gamefiles` | 解析对局文件、识别本机玩家、实时跟随、录制回放、匿名化工具 | 无 |
+| `packages/vision` | 屏幕识别：HUD 区域、OCR、装备图标比对 | core、data |
+| `packages/coach` | 知识包与检索、局面渲染、流式 LLM 客户端、回答校验、复盘教练、评测与计费 | core、data |
+| `packages/record` | 对局记录的存储与匿名化导出 | core、gamefiles |
+| `packages/review` | 复盘事实、复盘页的视图 | core、gamefiles、record |
+| `packages/web` | Preact 页面：对局、阵容、棋子、复盘、设置 | core |
+| `apps/desktop` | Electron 主进程，把以上串起来；评测脚本 `eval-games.ts`、`review-games.ts` | 全部（打包时 bundle） |
+
+库包直接以 TS 源码导出，不单独构建；桌面端用 esbuild 打成 `dist/main.cjs` 和 `dist/screen.cjs`。唯一的生产依赖是 koffi（原生模块，不能 bundle）。
+
+## 设计依据
+
+每条决定的依据在 [`.scratch/tft-agent/issues/`](../.scratch/tft-agent/issues/)，规划地图是 [`.scratch/tft-agent/map.md`](../.scratch/tft-agent/map.md)。常用的几张：
+
+- 状态模型：21 号票；
+- 逐格指令：18 号票；
+- LLM 选型：22 号票；
+- 计划：23 号票；
+- 推荐度：24 号票；
+- 复盘：26 号票。

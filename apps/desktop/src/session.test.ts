@@ -52,6 +52,11 @@ describe("Session", () => {
     expect(last?.type === "state" && last.view.round?.label).toBe("1-2");
   });
 
+  it("tells the page which version of the app it is", () => {
+    expect(new Session({ appVersion: "0.1.0" }).hello()).toMatchObject({ type: "hello", appVersion: "0.1.0" });
+    expect(new Session().hello()).not.toHaveProperty("appVersion");
+  });
+
   it("adds engine advice once the database is loaded", () => {
     const session = new Session({ now: () => 0 });
     const got: ServerMessage[] = [];

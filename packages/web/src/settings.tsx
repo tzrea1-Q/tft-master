@@ -50,12 +50,13 @@ function SecondScreenBlock({ status, connected, send }: {
   </section>;
 }
 
-export function SettingsPage({ settings, screen, connected, secondScreen, version, library, send }: {
+export function SettingsPage({ settings, screen, connected, secondScreen, version, appVersion = null, library, send }: {
   settings: LlmSettingsView | null;
   screen: ScreenStatusView | null;
   connected: boolean;
   secondScreen: SecondScreenView | null;
   version: string | null;
+  appVersion?: string | null;
   library: LibraryView | null;
   send: (message: ClientMessage) => void;
 }) {
@@ -99,7 +100,7 @@ export function SettingsPage({ settings, screen, connected, secondScreen, versio
     </section>}
     <SecondScreenBlock status={secondScreen} connected={connected} send={send} />
     <section class="block">
-      <p class="muted">{version ? `数据版本 ${version}` : "游戏数据还没加载"}</p>
+      <p class="muted">{appVersion ? `TFT Master ${appVersion} · ` : ""}{version ? `数据版本 ${version}` : "游戏数据还没加载"}</p>
       {library && <p class="muted">攻略 {library.lineups} 套，来自{library.own ? "你的攻略文件夹" : "官方推荐（攻略文件夹是空的）"}</p>}
       {library?.problems.map((problem) => <p key={problem} class="error">{problem}</p>)}
       {settings?.editable && <div class="actions">

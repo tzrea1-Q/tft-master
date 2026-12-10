@@ -48,6 +48,7 @@ app.whenReady().then(async () => {
   const args = parseArgs(process.argv);
   services = await startServices({
     ...args,
+    appVersion: app.getVersion(),
     staticDir: join(__dirname, "renderer"),
     cacheDir: smoke ? null : join(app.getPath("userData"), "data-cache"),
     settingsDir: app.getPath("userData"),

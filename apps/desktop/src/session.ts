@@ -38,6 +38,8 @@ interface Subscriber {
 
 export interface SessionOptions {
   now?: () => number;
+  /** Shown on the settings page. */
+  appVersion?: string;
 }
 
 export interface BoardRecord {
@@ -57,6 +59,7 @@ export interface GameRecord {
 }
 
 export class Session {
+  private readonly appVersion: string | null;
   private state: GameState = initialState();
   private db: GameDatabase | null = null;
   private lineups: readonly EngineLineup[] = [];
@@ -75,6 +78,7 @@ export class Session {
 
   constructor(opts: SessionOptions = {}) {
     this.now = opts.now ?? Date.now;
+    this.appVersion = opts.appVersion ?? null;
   }
 
   get database(): GameDatabase | null {
@@ -185,7 +189,7 @@ export class Session {
   }
 
   hello(): ServerMessage {
-    return { type: "hello", catalog: this.catalog };
+    return { type: "hello", catalog: this.catalog, ...(this.appVersion ? { appVersion: this.appVersion } : {}) };
   }
 
   snapshot(): ServerMessage {

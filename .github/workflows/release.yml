@@ -1,0 +1,80 @@
+name: Release
+
+# Pushing a tag vX.Y.Z publishes a GitHub Release with the Windows installer.
+# Running it by hand (Actions → Release → Run workflow) on main makes a draft
+# release of the version in apps/desktop/package.json instead: the maintainer
+# installs that, and publishing the draft creates the tag.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Package and release (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content apps/desktop/package.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "tag $env:GITHUB_REF_NAME does not match apps/desktop/package.json version $version"
+          }
+          if (-not (Test-Path "docs/releases/v$version.md")) { throw "docs/releases/v$version.md is missing" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: OCR model (downloaded by the build)
+        uses: actions/cache@v6
+        with:
+          path: data/cache/ocr
+          key: ocr-${{ hashFiles('apps/desktop/scripts/ocr-model.mjs') }}
+          enableCrossOsArchive: true
+      - run: pnpm build
+      - run: pnpm --filter @tft-master/desktop package:win
+      - name: Install silently and launch the installed app
+        shell: pwsh
+        run: apps/desktop/scripts/smoke-installed.ps1
+      - name: Checksum
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem apps/desktop/release -Filter 'TFT-Master-Setup-*.exe' | Select-Object -First 1
+          $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $($installer.Name)" | Out-File -Encoding ascii "apps/desktop/release/$($installer.Name).sha256"
+          Get-Content "apps/desktop/release/$($installer.Name).sha256"
+      - name: Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $tag = "v$env:VERSION"
+          $files = Get-ChildItem apps/desktop/release -Include 'TFT-Master-Setup-*.exe', 'TFT-Master-Setup-*.exe.sha256' -Recurse | ForEach-Object { $_.FullName }
+          $params = @($tag) + $files + @('--title', "TFT Master $env:VERSION", '--notes-file', "docs/releases/$tag.md")
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $params += @('--verify-tag')
+          } else {
+            # A draft from an earlier run is replaced; a published release never is.
+            $json = gh release view $tag --json isDraft 2>$null
+            $existing = if ($LASTEXITCODE -eq 0 -and $json) { $json | ConvertFrom-Json } else { $null }
+            if ($existing -and -not $existing.isDraft) { throw "$tag is already published" }
+            if ($existing) { gh release delete $tag --yes }
+            $params += @('--draft', '--target', $env:GITHUB_SHA)
+          }
+          gh release create @params
+          if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }
