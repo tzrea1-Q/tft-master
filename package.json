@@ -15,7 +15,8 @@
     "test:watch": "vitest",
     "typecheck": "pnpm -r typecheck",
     "eval": "node packages/coach/src/cli/eval.ts",
-    "eval:games": "node apps/desktop/src/eval-games.ts"
+    "eval:games": "node apps/desktop/src/eval-games.ts",
+    "review:games": "node apps/desktop/src/review-games.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -2,6 +2,7 @@
 // back by its round label, with the merged state, the raw snapshot and the log.
 
 import type { CoachView } from "@tft-master/core";
+import { parseGuide, type GameDatabase } from "@tft-master/data";
 import { GameRecordStore } from "@tft-master/record";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -81,6 +82,25 @@ describe("Recorder", () => {
     session.setCoach({ ...answer, id: 8, label: "1-2", status: "done", directive: "升级" });
     expect(store.frame(gameId, "1-2")!.coach.map((c) => c.id)).toEqual([7, 8]);
     expect(store.frame(gameId, "1-3")!.coach).toEqual([]);
+  });
+
+  it("keeps what the assistant showed each time it changes, for the review", () => {
+    const db: GameDatabase = {
+      version: { version: "16.23", season: "2026.S19", time: "t" },
+      units: [{ id: "DA_Ahri19", tencentId: "1", name: "阿狸", cost: 4, traitIds: [], role: "法师", image: "", inShop: true }],
+      traits: [], items: [], augments: [],
+    } as unknown as GameDatabase;
+    const session = new Session({ now: () => 0 });
+    session.setData(db, { lineups: [parseGuide({ id: "7", name: "测试阵容", units: [{ unit: "DA_Ahri19", carry: true }] }, db)], own: false, problems: [] });
+    const store = new GameRecordStore(":memory:");
+    const recorder = new Recorder({ session, store, source: "live" });
+    session.apply({ type: "phaseEnd", at: 1, phase: "draft" });
+    session.manual({ kind: "lockLineup", lineupId: "7" });
+    session.apply({ type: "phaseEnd", at: 2, phase: "planning" });
+    session.apply({ type: "phaseEnd", at: 3, phase: "combat" });
+    const shown = store.events(recorder.currentGameId!).filter((e) => e.kind === "shown");
+    expect(shown).toHaveLength(1);
+    expect(shown[0]!.data).toMatchObject({ lineupId: "7", status: "locked", mustBuy: [] });
   });
 
   it("starts a new game at the carousel after the end-of-game stats", () => {

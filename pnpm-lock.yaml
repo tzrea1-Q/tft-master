@@ -54,6 +54,9 @@ importers:
       '@tft-master/record':
         specifier: workspace:*
         version: link:../../packages/record
+      '@tft-master/review':
+        specifier: workspace:*
+        version: link:../../packages/review
       '@tft-master/vision':
         specifier: workspace:*
         version: link:../../packages/vision
@@ -116,6 +119,18 @@ importers:
       '@tft-master/gamefiles':
         specifier: workspace:*
         version: link:../gamefiles
+
+  packages/review:
+    dependencies:
+      '@tft-master/core':
+        specifier: workspace:*
+        version: link:../core
+      '@tft-master/gamefiles':
+        specifier: workspace:*
+        version: link:../gamefiles
+      '@tft-master/record':
+        specifier: workspace:*
+        version: link:../record
 
   packages/vision:
     dependencies:
@@ -506,6 +521,11 @@ packages:
     cpu: [arm64]
     os: [linux]
 
+  '@koromix/koffi-linux-arm@3.4.1':
+    resolution: {integrity: sha512-Q+CaBvx5qOBGgXS17nFiKOt84ZBqOjhJeEFWFEb6sjfEupD3YQlWS9gK82y3TDb4PJMRgNaf6RT6jMQvQGF/MA==}
+    cpu: [arm]
+    os: [linux]
+
   '@koromix/koffi-linux-ia32@3.4.1':
     resolution: {integrity: sha512-B47TOWhxsy5FJd0WUHDgx5MvTB0sJRx5q06JnpOfFF1YrdRymJsF7+9fDbhtnWkrVwARWk9PMKr/LEvD1xq7Vw==}
     cpu: [ia32]
@@ -571,6 +591,10 @@ packages:
 
   '@noble/hashes@1.8.0':
     resolution: {integrity: sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==}
+    engines: {node: ^14.21.3 || >=16}
+
+  '@noble/hashes@1.8.2':
+    resolution: {integrity: sha512-VikVyIydzTgljeRv24Tm3dC6OlUzV9maz6WNtXgNsXXqSWsLggZ5SiVRjnIOuPIscCxpV/8PszvRW2mpsVgKBA==}
     engines: {node: ^14.21.3 || >=16}
 
   '@oxc-project/types@0.160.0':
@@ -2675,6 +2699,9 @@ snapshots:
   '@koromix/koffi-linux-arm64@3.4.1':
     optional: true
 
+  '@koromix/koffi-linux-arm@3.4.1':
+    optional: true
+
   '@koromix/koffi-linux-ia32@3.4.1':
     optional: true
 
@@ -2722,6 +2749,8 @@ snapshots:
       - supports-color
 
   '@noble/hashes@1.8.0': {}
+
+  '@noble/hashes@1.8.2': {}
 
   '@oxc-project/types@0.160.0': {}
 
@@ -3090,7 +3119,7 @@ snapshots:
       '@electron/rebuild': 4.2.1(supports-color@7.1.0)
       '@electron/universal': 2.0.3(supports-color@7.1.0)
       '@malept/flatpak-bundler': 0.4.0(supports-color@7.1.0)
-      '@noble/hashes': 1.8.0
+      '@noble/hashes': 1.8.2
       '@peculiar/webcrypto': 1.7.2
       '@types/fs-extra': 9.0.13
       ajv: 8.20.0
@@ -3896,6 +3925,7 @@ snapshots:
       '@koromix/koffi-freebsd-arm64': 3.4.1
       '@koromix/koffi-freebsd-ia32': 3.4.1
       '@koromix/koffi-freebsd-x64': 3.4.1
+      '@koromix/koffi-linux-arm': 3.4.1
       '@koromix/koffi-linux-arm64': 3.4.1
       '@koromix/koffi-linux-ia32': 3.4.1
       '@koromix/koffi-linux-loong64': 3.4.1
