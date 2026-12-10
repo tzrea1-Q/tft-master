@@ -91,7 +91,7 @@ describe("Recorder", () => {
       traits: [], items: [], augments: [],
     } as unknown as GameDatabase;
     const session = new Session({ now: () => 0 });
-    session.setData(db, { lineups: [parseGuide({ id: "7", name: "测试阵容", units: [{ unit: "DA_Ahri19", carry: true }] }, db)], own: false, problems: [] });
+    session.setData(db, { id: "mine", name: "我的攻略", kind: "custom", lineups: [parseGuide({ id: "7", name: "测试阵容", units: [{ unit: "DA_Ahri19", carry: true }] }, db)], own: false, problems: [] });
     const store = new GameRecordStore(":memory:");
     const recorder = new Recorder({ session, store, source: "live" });
     session.apply({ type: "phaseEnd", at: 1, phase: "draft" });

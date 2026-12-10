@@ -7,6 +7,8 @@ export {
   type AugmentKind,
   type EngineLineup,
   type EngineLineupUnit,
+  type Exit,
+  type ExitWhen,
   type Gear,
   type Grade,
   type ItemKind,

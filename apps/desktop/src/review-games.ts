@@ -30,7 +30,9 @@ const home = join(homedir(), ".cache", "tft-master");
 const cached = await loadCachedDatabase(join(home, "data-cache"));
 if (!cached) throw new Error("No game data cached: start the app or the dev server once");
 const { db, lineupsRaw } = cached;
-const library = await loadLibrary({ db, lineupsRaw, guidesDir: argv.includes("--guides") ? join(home, "guides") : null });
+// --guides: the user's libraries, as the app finds them (the old guides/ folder is moved in first).
+const own = argv.includes("--guides");
+const library = await loadLibrary({ db, lineupsRaw, librariesDir: own ? join(home, "libraries") : null, guidesDir: own ? join(home, "guides") : null });
 const season = seasonConfig(db.version.season);
 if (!season) throw new Error(`No season config for ${db.version.season}`);
 const only = flag("--only")?.split(",");

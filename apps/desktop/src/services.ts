@@ -98,8 +98,10 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
       enabled: () => screen.keepsSnapshots,
     });
   }
+  // Guides were kept in guides/ before issue 28; they are moved into a library on load.
   const guidesDir = join(opts.settingsDir, "guides");
-  mkdirSync(guidesDir, { recursive: true });
+  const librariesDir = join(opts.settingsDir, "libraries");
+  mkdirSync(librariesDir, { recursive: true });
   /** Reads the guides again; there is nothing to read them against until the database is in. */
   let reload: (() => Promise<void>) | null = null;
   // Kept next to the database; nothing to show without one (smoke test).
@@ -112,7 +114,7 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
     onClient: (message, ctx) => {
       if (message.type === "guides") {
         if (!ctx.local) return;
-        if (message.action === "open") opts.openFolder?.(guidesDir);
+        if (message.action === "open") opts.openFolder?.(librariesDir);
         else void reload?.();
       } else if (message.type === "snapshots") {
         if (!ctx.local) return;
@@ -139,10 +141,10 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
       .then(async ({ db, source, lineupsRaw }) => {
         const season = seasonConfig(db.version.season);
         reload = async () => {
-          const library = await loadLibrary({ db, lineupsRaw, guidesDir });
+          const library = await loadLibrary({ db, lineupsRaw, librariesDir, guidesDir });
           session.setData(db, library, season);
           coach.setData(db, library.lineups);
-          log(`${library.lineups.length} ${library.own ? "guides of one's own" : "official lineups"}`);
+          log(`${library.lineups.length} lineups from the library ${library.id}`);
         };
         await reload();
         screen.setVocabulary(vocabulary(db, season));

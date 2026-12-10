@@ -32,7 +32,7 @@ function model(answer = ANSWER) {
 
 async function setup(withLlm = true, answer?: string) {
   const session = new Session({ now: () => 0 });
-  session.setData(db, { lineups: [parseGuide({ id: "7", name: "薇恩", units: [{ unit: "DA_Vayne19", carry: true }] }, db)], own: false, problems: [] },
+  session.setData(db, { id: "mine", name: "我的攻略", kind: "custom", lineups: [parseGuide({ id: "7", name: "薇恩", units: [{ unit: "DA_Vayne19", carry: true }] }, db)], own: false, problems: [] },
     seasonConfig(db.version.season));
   const store = new GameRecordStore(":memory:");
   const recorder = new Recorder({ session, store, source: "replay" });
@@ -64,6 +64,24 @@ describe("Reviews", () => {
     expect(frame?.type === "reviewFrame" && frame.frame?.board.length).toBeGreaterThan(0);
     // Nothing that names a player goes to the page with a round.
     expect(JSON.stringify(frame)).not.toMatch(/puuid/i);
+  });
+
+  it("works a game out by the guides of its day, however they change after (issue 28)", async () => {
+    const { reviews, session, store, gameId, got, ctx } = await setup(false);
+    expect(store.game(gameId)?.library).toBe("mine");
+    reviews.handle({ type: "review", action: "list" }, ctx);
+    const before = got[0]?.type === "reviewList" ? got[0].games[0] : null;
+    expect(before?.lineupName).toBe("薇恩");
+    reviews.handle({ type: "review", action: "open", gameId }, ctx);
+    const facts = got[1]?.type === "review" ? got[1].facts : null;
+
+    session.setData(db, { id: "other", name: "别的库", kind: "custom", own: true, problems: [], lineups: [
+      parseGuide({ id: "7", name: "改过的薇恩", units: [{ unit: "DA_Vayne19", star: 3, carry: true }] }, db),
+    ] }, seasonConfig(db.version.season));
+    reviews.handle({ type: "review", action: "list" }, ctx);
+    expect(got[2]?.type === "reviewList" && got[2].games[0]?.lineupName).toBe("薇恩");
+    reviews.handle({ type: "review", action: "open", gameId }, ctx);
+    expect(got[3]?.type === "review" && got[3].facts).toEqual(facts);
   });
 
   it("writes the diagnosis the first time a game is opened, keeps it, and writes it again only when asked", async () => {

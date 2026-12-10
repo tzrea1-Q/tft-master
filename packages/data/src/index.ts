@@ -13,5 +13,11 @@ export {
 export { DataUnavailableError, loadCachedDatabase, syncDatabase } from "./sync.ts";
 export { DataFormatError, normalize, parseLenientJson, parseTencentJs } from "./tencent.ts";
 export { extractUnlocks, parseLineupDetail, type UnitName, type UnlockMention } from "./unlocks.ts";
-export { parseLineups, parseLineupsWithReport, type Lineup, type LineupUnit } from "./lineups.ts";
-export { loadLibrary, parseGuide, type Library } from "./library.ts";
+export {
+  CONFIDENCES, filledParts, GUIDE_PARTS, NOTE_KEYS, parseLineups, parseLineupsWithReport, provenanceOf,
+  type Confidence, type GuidePart, type GuideSource, type Lineup, type LineupNotes, type LineupStatistics, type LineupUnit,
+  type Provenance, type SourceKind,
+} from "./lineups.ts";
+export {
+  BUILTIN_ID, builtinLibrary, LIBRARY_FORMAT, loadLibrary, migrateGuides, MIGRATED_ID, parseGuide, type Library,
+} from "./library.ts";

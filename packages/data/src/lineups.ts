@@ -1,39 +1,102 @@
-import type { EngineLineup, Gear, Grade, Opening, Tempo } from "@tft-master/core";
+import type { EngineLineup, EngineLineupUnit, Exit, Gear, Grade, Opening, Tempo } from "@tft-master/core";
 import type { GameDatabase } from "./model.ts";
 import { DataFormatError, normalizeUnitId, object, parseLenientJson } from "./tencent.ts";
 
-export interface LineupUnit {
-  unitId: string;
-  star: number;
-  items: string[];
-  carry: boolean;
-  /** Rows 1 (the front) to 4, columns 1 to 7. */
-  at?: { row: number; col: number };
-}
+export type LineupUnit = EngineLineupUnit;
 
-/** Free-text guidance of a lineup, keyed by topic. Not our text: cached locally, never committed. */
+/**
+ * Free-text guidance of a lineup (issue 28), one part for each moment the coach
+ * has a task for (packages/coach/src/focus.ts) and a few for the whole game.
+ * Not our text: cached locally, never committed.
+ */
 export interface LineupNotes {
   /** What it wins by. */
   core?: string;
-  unlock?: string;
+  /** 1-x: what to keep. */
+  opening?: string;
+  /** 2-x: win streak or save, who to field. */
   early?: string;
-  middle?: string;
-  late?: string;
-  rolling?: string;
-  items?: string;
   augments?: string;
+  carousel?: string;
+  /** 3-x: what to keep for the plan, what is left to unlock. */
+  middle?: string;
+  /** The big roll. */
+  rolling?: string;
+  /** 4-5 to 5-x: hold the health or level to 9. */
+  stabilize?: string;
+  /** From 5-5: who to swap in. */
+  endgame?: string;
+  items?: string;
   positioning?: string;
   matchups?: string;
-  /** Facts about what it is made of. */
-  tips?: string;
 }
 
+export const NOTE_KEYS = [
+  "core", "opening", "early", "augments", "carousel", "middle", "rolling", "stabilize", "endgame", "items", "positioning", "matchups",
+] as const satisfies readonly (keyof LineupNotes)[];
+
+/** Where the notes of a guide written before issue 28 go: some share a part, one after the other. */
+export const OLD_NOTE_KEYS: Readonly<Record<string, keyof LineupNotes>> = {
+  unlock: "middle", late: "stabilize", tips: "core",
+};
+
+/** The parts of the guide skeleton (issue 28), each with where it came from. */
+export const GUIDE_PARTS = [
+  "identity", "board", "tempo", "path", "opening", "gear", "augments", "strength", "exits", "notes", "attachments",
+] as const;
+export type GuidePart = (typeof GUIDE_PARTS)[number];
+
+/**
+ * How far a part is to be trusted: the structured fields of an official source,
+ * what a person wrote or checked, what was read off an image or text by a
+ * machine and not yet checked, or what we worked out.
+ */
+export type Confidence = "official" | "confirmed" | "extracted" | "inferred";
+export const CONFIDENCES: readonly Confidence[] = ["official", "confirmed", "extracted", "inferred"];
+
+export interface Provenance {
+  confidence: Confidence;
+  /** Index into the guide's sources. */
+  source?: number;
+}
+
+export type SourceKind = "official" | "stats" | "image" | "article" | "video" | "manual";
+export const SOURCE_KINDS: readonly SourceKind[] = ["official", "stats", "image", "article", "video", "manual"];
+
+export interface GuideSource {
+  kind: SourceKind;
+  title?: string;
+  author?: string;
+  url?: string;
+  publishedAt?: string;
+  fetchedAt?: string;
+}
+
+/** Numbers from games played, for the built-in library (S34). */
+export interface LineupStatistics {
+  avgPlace?: number;
+  /** 0–1. */
+  top4?: number;
+  win?: number;
+  pickRate?: number;
+  games?: number;
+  /** The day the numbers are of. */
+  date?: string;
+  tier?: string;
+}
+
+/** One lineup guide, as the guide skeleton (issue 28) has it. Only id, name and units are a must. */
 export interface Lineup {
   id: string;
   name: string;
   quality: string;
   author: string;
   updatedAt: string;
+  /** The season and patch it is for, e.g. "2026.S19" and "19.1b". */
+  season?: string;
+  patch?: string;
+  sources: GuideSource[];
+  provenance: Partial<Record<GuidePart, Provenance>>;
   units: LineupUnit[];
   /** Units fielded on the way to the final board. */
   boards: { early: string[]; middle: string[] };
@@ -41,9 +104,8 @@ export interface Lineup {
   start: LineupUnit[];
   /** The codes the game's own planner takes for the boards. */
   codes: { early?: string; late?: string };
-  unlockUnitIds: string[];
-  /** Augment ids. */
-  augments: { recommended: string[]; alternatives: string[] };
+  /** Augment ids; `avoid` are not to be taken for it. */
+  augments: { recommended: string[]; alternatives: string[]; avoid?: string[] };
   tempo: Tempo;
   /** What makes it playable: unit, item and augment ids, the kinds of items and augments, and in words. */
   enter: Opening & { text?: string };
@@ -55,9 +117,46 @@ export interface Lineup {
   pace?: NonNullable<EngineLineup["pace"]>;
   gear: Gear[];
   grade?: Grade;
+  statistics?: LineupStatistics;
+  exits?: Exit[];
   /** For the UI. */
   difficulty?: string;
   stats?: string;
+}
+
+/** The parts a lineup has something in. */
+export function filledParts(l: Lineup): GuidePart[] {
+  const has: Record<GuidePart, boolean> = {
+    identity: true,
+    board: l.units.length > 0,
+    tempo: true,
+    path: l.boards.early.length + l.boards.middle.length + l.start.length + l.components.length > 0,
+    opening: l.enter.units.length + l.enter.traits.length + l.enter.items.length + l.enter.itemKinds.length
+      + l.enter.augments.length + l.enter.augmentKinds.length > 0 || !!l.enter.text,
+    gear: l.gear.length > 0,
+    augments: l.augments.recommended.length + l.augments.alternatives.length + (l.augments.avoid?.length ?? 0) + l.needsAugment.length > 0,
+    strength: !!l.grade || !!l.statistics || !!l.difficulty || !!l.stats,
+    exits: !!l.exits?.length,
+    notes: Object.values(l.notes).some(Boolean),
+    attachments: !!(l.codes.early || l.codes.late),
+  };
+  return GUIDE_PARTS.filter((p) => has[p]);
+}
+
+/**
+ * Where each filled part came from: as given, else `confidence` from the first
+ * source. A tempo nobody gave is ours.
+ */
+export function provenanceOf(
+  l: Lineup,
+  confidence: Confidence,
+  given: Lineup["provenance"] = {},
+  tempoGiven = true,
+): Lineup["provenance"] {
+  const base: Provenance = { confidence, ...(l.sources.length && { source: 0 }) };
+  return Object.fromEntries(filledParts(l).map((part) => [
+    part, given[part] ?? (part === "tempo" && !tempoGiven ? { confidence: "inferred" } : base),
+  ]));
 }
 
 /** Null if there is no such place on the board. */
@@ -79,7 +178,7 @@ export function inferTempo(units: readonly LineupUnit[], db: GameDatabase): Temp
 }
 
 const NOTE_FIELDS: [keyof LineupNotes, string][] = [
-  ["unlock", "hero_task_info"],
+  ["middle", "hero_task_info"],
   ["early", "early_info"],
   ["rolling", "d_time"],
   ["items", "equipment_info"],
@@ -139,7 +238,7 @@ export function parseLineupsWithReport(raw: string, db: GameDatabase): { lineups
       const notes: LineupNotes = {};
       for (const [key, field] of NOTE_FIELDS) {
         const text = detail[field];
-        if (typeof text === "string" && text.trim()) notes[key] = text.trim();
+        if (typeof text === "string" && text.trim()) notes[key] = notes[key] ? `${notes[key]}\n\n${text.trim()}` : text.trim();
       }
       const hexbuff = detail.hexbuff && typeof detail.hexbuff === "object"
         ? (detail.hexbuff as Record<string, unknown>)
@@ -161,17 +260,18 @@ export function parseLineupsWithReport(raw: string, db: GameDatabase): { lineups
         augmentKinds: [],
       };
 
-      lineups.push({
+      const author = typeof authorData.name === "string" ? authorData.name : "";
+      const updatedAt = typeof entry.update_time === "string" ? entry.update_time : "";
+      const lineup: Lineup = {
         id: String(entry.id ?? ""),
         name,
         quality: String(entry.quality ?? ""),
-        author: typeof authorData.name === "string" ? authorData.name : "",
-        updatedAt: typeof entry.update_time === "string" ? entry.update_time : "",
+        author,
+        updatedAt,
+        sources: [{ kind: "official", title: "官方阵容推荐", ...(author && { author }), ...(updatedAt && { publishedAt: updatedAt }) }],
+        provenance: {},
         units,
         boards: { early: heroIds(detail.hero_location_l6), middle: heroIds(detail.hero_location_l8) },
-        unlockUnitIds: Array.isArray(detail.hero_task_id_list)
-          ? detail.hero_task_id_list.filter((id): id is string => typeof id === "string").map(normalizeUnitId)
-          : [],
         start: [],
         codes: {},
         gear: [],
@@ -181,7 +281,9 @@ export function parseLineupsWithReport(raw: string, db: GameDatabase): { lineups
         needsAugment: name.includes("强化专属") ? enter.augments : [],
         components: idList(detail.equipment_order),
         notes,
-      });
+      };
+      lineup.provenance = provenanceOf(lineup, "official", {}, false);
+      lineups.push(lineup);
     } catch (error) {
       if (!(error instanceof SyntaxError || error instanceof DataFormatError)) throw error;
       skipped++;

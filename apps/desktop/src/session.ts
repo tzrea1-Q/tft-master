@@ -63,6 +63,7 @@ export class Session {
   private state: GameState = initialState();
   private db: GameDatabase | null = null;
   private lineups: readonly EngineLineup[] = [];
+  private library: string | null = null;
   private season: EngineSeason | null = null;
   private catalog: Catalog = buildCatalog(null, null);
   private plan: PlanState = NO_PLAN;
@@ -90,11 +91,22 @@ export class Session {
     return this.db && this.season ? { db: this.db, lineups: this.lineups, season: this.season } : null;
   }
 
+  /** The lineups advice goes by now, kept with each game (issue 28). */
+  get lineupsInUse(): readonly EngineLineup[] {
+    return this.lineups;
+  }
+
+  /** The strategy library in use, by id; null until one is in. */
+  get libraryId(): string | null {
+    return this.library;
+  }
+
   /** Database and strategy lineups arrived (or changed): resend the catalog and advice. */
   setData(db: GameDatabase, library: Library, season: EngineSeason | null = null): void {
     this.season = season;
     this.db = db;
     this.lineups = library.lineups;
+    this.library = library.id;
     this.catalog = buildCatalog(db, library, season);
     this.updatePlan();
     this.broadcast(this.hello());

@@ -21,6 +21,8 @@ export interface GameRow {
   dataVersion: string | null;
   /** The local player's PUUID. Local only: never exported. */
   selfPuuid: string | null;
+  /** The strategy library in use, by id (issue 28); null before. */
+  library: string | null;
 }
 
 /** One answer of the coach, as shown to the user. */

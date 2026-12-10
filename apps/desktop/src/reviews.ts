@@ -6,7 +6,7 @@
 
 import { renderFacts, renderQuestionContext, reviewFacts, frameView, gameView, reviewable } from "@tft-master/review";
 import { askReview, writeReview, type LlmConfig } from "@tft-master/coach";
-import type { ClientMessage, ReviewDiagnosis, ReviewFacts, ReviewQA, ServerMessage } from "@tft-master/core";
+import type { ClientMessage, EngineLineup, ReviewDiagnosis, ReviewFacts, ReviewQA, ServerMessage } from "@tft-master/core";
 import type { GameRecordStore, GameReview, GameRow, ReviewQuestion } from "@tft-master/record";
 import type { ClientContext } from "./server.ts";
 import type { Session } from "./session.ts";
@@ -67,13 +67,12 @@ export class Reviews {
   }
 
   private answer(message: Message, reply: Reply): void {
-    const { store, session } = this.opts;
+    const { store } = this.opts;
     if (message.action === "list") {
-      const lineups = session.engineData?.lineups ?? [];
       const games = store?.games().flatMap((game) => {
         const last = store.lastFrame(game.id);
         // A game the app saw nothing of but its start has nothing to review.
-        return last ? [gameView(game, last, lineups)] : [];
+        return last ? [gameView(game, last, this.lineupsOf(game.id))] : [];
       }) ?? [];
       reply({ type: "reviewList", games });
       return;
@@ -120,7 +119,17 @@ export class Reviews {
     const events = store.events(gameId);
     const frames = store.frames(gameId);
     if (!reviewable(events, frames)) return { reason: "这局是旧版本记录的，缺复盘要用的数据" };
-    return { game, facts: reviewFacts({ game, frames, events, lineups: data.lineups, season: data.season, db: data.db }) };
+    return { game, facts: reviewFacts({ game, frames, events, lineups: this.lineupsOf(gameId), season: data.season, db: data.db }) };
+  }
+
+  /**
+   * The lineups a game was advised by, as they were then (issue 28), so changing
+   * a guide later does not change the review; the ones in use for a game
+   * recorded before they were kept.
+   */
+  private lineupsOf(gameId: number): readonly EngineLineup[] {
+    const kept = this.opts.store?.gameLineups<EngineLineup>(gameId) ?? [];
+    return kept.length ? kept : this.opts.session.engineData?.lineups ?? [];
   }
 
   /** Answers a question about the game from its facts, its diagnosis and the rounds the question names. */
@@ -136,7 +145,7 @@ export class Reviews {
     const frames = store!.frames(gameId);
     const given = renderQuestionContext({
       facts, frame: (roundIndex) => frameView(frames, roundIndex, game.selfPuuid), notes: store!.review(gameId), question,
-      db: data.db, lineups: data.lineups,
+      db: data.db, lineups: this.lineupsOf(gameId),
     });
     const history = store!.questions(gameId).slice(-HISTORY).map(({ question: q, answer }) => ({ question: q, answer }));
     const now = this.opts.now ?? Date.now;
@@ -194,7 +203,7 @@ export class Reviews {
 
     const started = now();
     void writeReview({
-      config, facts, factsText: renderFacts(facts, data.db, data.lineups), db: data.db,
+      config, facts, factsText: renderFacts(facts, data.db, this.lineupsOf(gameId)), db: data.db,
       ...(this.opts.fetch ? { fetch: this.opts.fetch } : {}),
       onText: (_stage, text) => {
         // The rewrite starts over: what is shown follows whichever is being written.

@@ -123,17 +123,20 @@ export function buildKnowledge(
   const augmentName = (id: string) => db.augments.find((a) => a.id === id)?.name ?? id;
   const NOTES: [keyof Lineup["notes"], string][] = [
     ["core", "核心"],
-    ["unlock", "解锁"],
+    ["opening", "开局留牌"],
     ["early", "前期"],
-    ["middle", "中期"],
-    ["late", "后期"],
-    ["rolling", "D牌节奏"],
-    ["items", "装备"],
     ["augments", "海克斯"],
+    ["carousel", "选秀"],
+    ["middle", "中期"],
+    ["rolling", "D牌节奏"],
+    ["stabilize", "稳血或升9"],
+    ["endgame", "收尾"],
+    ["items", "装备"],
     ["positioning", "站位"],
     ["matchups", "克制/强度"],
-    ["tips", "机制提示"],
   ];
+  // Which units are to be unlocked is the season's to say, not the guide's (issue 28).
+  const locked = new Set(config?.unlocks.units.map((u) => u.unit) ?? []);
   const lineupLines = new Map<string, string[]>();
   for (const l of lineups) {
     const board = l.units
@@ -165,7 +168,8 @@ export function buildKnowledge(
     if (recommended.length || alternatives.length) {
       lines.push(`- 推荐海克斯：${recommended.map(augmentName).join("、")}；可替换：${alternatives.map(augmentName).join("、")}`);
     }
-    if (l.unlockUnitIds.length) lines.push(`- 需解锁弈子：${l.unlockUnitIds.map(unitName).join("、")}`);
+    const unlocks = [...new Set(l.units.map((u) => u.unitId))].filter((id) => locked.has(id));
+    if (unlocks.length) lines.push(`- 需解锁弈子：${unlocks.map(unitName).join("、")}`);
     for (const [key, label] of NOTES) {
       const text = stripHtml(l.notes[key]);
       if (text) lines.push(`- ${label}：${cut(text, 400)}`);

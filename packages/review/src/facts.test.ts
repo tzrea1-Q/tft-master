@@ -97,7 +97,7 @@ function record(rounds: Round[]): { frames: Frame[]; game: GameRow } {
       coach: (r.coach ?? []).map((directive, id) => ({ id, question: "", status: "done", directive, reasons: [], expand: null, problems: [], rewritten: false, error: null })),
     };
   });
-  const game: GameRow = { id: 1, source: "replay", startedAt: 0, endedAt: 1, placement: 5, lastLabel: LABELS[rounds.length - 1]!, dataVersion: null, selfPuuid: "me" };
+  const game: GameRow = { id: 1, source: "replay", startedAt: 0, endedAt: 1, placement: 5, lastLabel: LABELS[rounds.length - 1]!, dataVersion: null, selfPuuid: "me", library: null };
   return { frames, game };
 }
 

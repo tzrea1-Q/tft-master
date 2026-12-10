@@ -1,3 +1,4 @@
+import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -81,6 +82,42 @@ describe("GameRecordStore", () => {
     ]);
     store.deleteGame(id);
     expect(store.questions(id)).toEqual([]);
+  });
+
+  it("keeps the lineups a game was advised by, each version once, the last of each", () => {
+    const store = new GameRecordStore(":memory:");
+    const a = store.startGame({ source: "live", startedAt: 1 });
+    const b = store.startGame({ source: "live", startedAt: 2 });
+    const v1 = { id: "7", name: "阿狸" };
+    store.saveLineups(a, "mine", [v1, { id: "8", name: "盖伦" }]);
+    store.saveLineups(b, "mine", [v1]);
+    expect(store.game(a)?.library).toBe("mine");
+    expect(store.gameLineups(a)).toEqual([{ id: "7", name: "阿狸" }, { id: "8", name: "盖伦" }]);
+    // Read again mid-game: the guide changed.
+    store.saveLineups(a, "mine", [{ id: "7", name: "新阿狸" }]);
+    expect(store.gameLineups(a)).toEqual([{ id: "8", name: "盖伦" }, { id: "7", name: "新阿狸" }]);
+    expect(store.gameLineups(b)).toEqual([v1]);
+    expect(store.gameLineups(store.startGame({ source: "live", startedAt: 3 }))).toEqual([]);
+    store.deleteGame(a);
+    expect(store.gameLineups(a)).toEqual([]);
+  });
+
+  it("adds the library column to a record made before it", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tftm-record-"));
+    try {
+      const path = join(dir, "records.sqlite");
+      const old = new DatabaseSync(path);
+      old.exec("CREATE TABLE games (id INTEGER PRIMARY KEY, source TEXT NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER, placement INTEGER, last_label TEXT, data_version TEXT, self_puuid TEXT)");
+      old.exec("INSERT INTO games (source, started_at) VALUES ('live', 1)");
+      old.close();
+      const store = new GameRecordStore(path);
+      expect(store.games()).toEqual([expect.objectContaining({ id: 1, library: null })]);
+      store.saveLineups(1, "builtin", [{ id: "1" }]);
+      expect(store.game(1)?.library).toBe("builtin");
+      store.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("persists to a file with WAL", () => {
