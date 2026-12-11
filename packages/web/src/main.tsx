@@ -11,6 +11,7 @@ function useServer() {
   const [settings, setSettings] = useState<LlmSettingsView | null>(null);
   const [screen, setScreen] = useState<ScreenStatusView | null>(null);
   const [secondScreen, setSecondScreen] = useState<SecondScreenView | null>(null);
+  const [bilibili, setBilibili] = useState<boolean | null>(null);
   const [reviewList, setReviewList] = useState<ReviewGameView[] | null>(null);
   const [review, setReview] = useState<Extract<ServerMessage, { type: "review" }> | null>(null);
   const [reviewFrame, setReviewFrame] = useState<Extract<ServerMessage, { type: "reviewFrame" }> | null>(null);
@@ -49,6 +50,7 @@ function useServer() {
         if (message?.type === "settings") setSettings(message.llm);
         if (message?.type === "screen") setScreen(message.screen);
         if (message?.type === "secondScreen") setSecondScreen(message.secondScreen);
+        if (message?.type === "bilibili") setBilibili(message.signedIn);
         if (message?.type === "reviewList") setReviewList(message.games);
         if (message?.type === "review") {
           setReview(message);
@@ -83,7 +85,7 @@ function useServer() {
   function send(message: ClientMessage) {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(message));
   }
-  return { hello, state, coach, settings, screen, secondScreen, connected, send, reviewList, review, reviewFrame, reviewDiagnosis, reviewAnswers };
+  return { hello, state, coach, settings, screen, secondScreen, bilibili, connected, send, reviewList, review, reviewFrame, reviewDiagnosis, reviewAnswers };
 }
 
 // Side by side: own units, coach and lineups. Below this width they are pages.

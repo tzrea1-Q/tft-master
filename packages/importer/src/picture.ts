@@ -3,7 +3,8 @@
 
 import { codeUnits, findTeamCodes, type GameDatabase, type TeamCodeTable } from "@tft-master/data";
 import { crop, findIcons, readBox, readText, type Box, type Detector, type IconLibrary, type Pixels, type Reader } from "@tft-master/vision";
-import { otherSpots, type Label } from "./lattice.ts";
+import { cellLooks, type CellLook } from "./cells.ts";
+import { boardsOf, otherSpots, type Label } from "./lattice.ts";
 import { namesOf, type Names } from "./names.ts";
 
 export interface PictureFacts {
@@ -13,6 +14,8 @@ export interface PictureFacts {
   icons: { itemId: string; box: Box }[];
   /** Units of each code; `maybe` when the number could be several. */
   codes: { code: string; units: string[]; maybe: string[][] }[];
+  /** How the places around the boards' names look: they tell where a board begins. */
+  cells?: CellLook[];
 }
 
 export interface PictureTools {
@@ -50,18 +53,23 @@ export async function pictureFacts(p: Pixels, tools: PictureTools, db: GameDatab
     lines: lines.map(({ text, score, box }) => ({ text, score, box })),
     icons,
     codes,
+    cells: boardsOf(unitLabels(lines, names)).flatMap((l) => cellLooks(p, l)),
   };
 }
 
+/** The names written level, as on a board. */
+const unitLabels = (lines: PictureFacts["lines"], names: Names): Label[] =>
+  lines.flatMap((l) => {
+    const unit = l.box.width > l.box.height ? names.resolve("unit", l.text) : null;
+    return unit ? [{ unit, x: l.box.left + l.box.width / 2, y: l.box.top + l.box.height / 2, size: l.box.height }] : [];
+  });
+
 /** Names are small on a board, over the portraits, and easily missed: where there may be more of them, look again. */
 async function namesOnBoard(p: Pixels, lines: PictureFacts["lines"], reader: Reader, names: Names, expected: readonly string[]): Promise<PictureFacts["lines"]> {
-  const read = lines.flatMap((l): (Label & { box: Box })[] => {
-    const unit = l.box.width > l.box.height ? names.resolve("unit", l.text) : null;
-    return unit ? [{ unit, x: l.box.left + l.box.width / 2, y: l.box.top + l.box.height / 2, size: l.box.height, box: l.box }] : [];
-  });
+  const read = unitLabels(lines, names);
   const free = otherSpots(read);
   if (!free.length) return [];
-  const tall = read.map((l) => l.box.height).sort((a, b) => a - b)[Math.floor(read.length / 2)]!;
+  const tall = read.map((l) => l.size!).sort((a, b) => a - b)[Math.floor(read.length / 2)]!;
   const spots = free.map((s) => {
     const width = Math.round(0.72 * s.width);
     return { left: Math.round(s.x - width / 2), top: Math.round(s.y - tall / 2), width, height: Math.round(tall) };

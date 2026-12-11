@@ -11,6 +11,7 @@ import { vocabulary } from "@tft-master/vision/hud";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { OpenArticle } from "./importer/article.ts";
+import type { BilibiliAccount, OpenVideo } from "./importer/video.ts";
 import { GuideImporter, type PictureFile, type Tell } from "./importer/importer.ts";
 import type { ImportProcess } from "./importer/messages.ts";
 import { itemIcons } from "./item-icons.ts";
@@ -58,6 +59,9 @@ export interface ServicesOptions {
   startImporter?: (() => ImportProcess) | null;
   /** Opens articles to import from (S37); absent without windows. */
   openArticle?: OpenArticle | null;
+  /** Opens Bilibili videos to import from, and the account to do so with (S38). */
+  openVideo?: OpenVideo | null;
+  bilibili?: BilibiliAccount | null;
   log?: (line: string) => void;
   /** Shown on the settings page. */
   appVersion?: string;
@@ -125,7 +129,7 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
   // Kept next to the database; nothing to show without one (smoke test).
   const art = opts.cacheDir ? artCache({ dir: join(opts.settingsDir, "art") }) : null;
   const importer = opts.startImporter && art
-    ? new GuideImporter({ start: opts.startImporter, llm: () => coach.llmConfig, icons: (db) => itemIcons(db.items, art), openArticle: opts.openArticle ?? null, dir: librariesDir, log })
+    ? new GuideImporter({ start: opts.startImporter, llm: () => coach.llmConfig, icons: (db) => itemIcons(db.items, art), openArticle: opts.openArticle ?? null, openVideo: opts.openVideo ?? null, dir: librariesDir, log })
     : null;
   const server = await startServer({
     session,
@@ -134,7 +138,7 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
     art,
     ...(importer && { onImport: (body: unknown, tell: Tell, signal: AbortSignal) => {
       const { url } = (body ?? {}) as { url?: unknown };
-      return typeof url === "string" ? importer.article(url.slice(0, 4000), tell, signal) : importer.pictures(pictureFiles(body), tell, signal);
+      return typeof url === "string" ? importer.link(url.slice(0, 4000), tell, signal) : importer.pictures(pictureFiles(body), tell, signal);
     } }),
     onClient: (message, ctx) => {
       if (message.type === "guides") {
@@ -152,6 +156,12 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
         }
       } else if (message.type === "review") {
         reviews.handle(message, ctx);
+      } else if (message.type === "bilibili") {
+        const account = opts.bilibili;
+        if (!ctx.local || !account) return;
+        void (message.action === "signIn" ? account.signIn() : account.signOut())
+          .then(() => account.signedIn()).then((yes) => session.setBilibili(yes))
+          .catch((error: unknown) => log(`Bilibili account: ${String(error)}`));
       } else if (message.type === "secondScreen") {
         if (!ctx.local) return;
         void ("enabled" in message ? secondScreen.setEnabled(message.enabled) : secondScreen.reset());
@@ -159,6 +169,7 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
       else if (ctx.local) screen.setEnabled(message.enabled);
     },
   });
+  void opts.bilibili?.signedIn().then((yes) => session.setBilibili(yes)).catch(() => {});
   const secondScreen = new SecondScreen({ dir: opts.settingsDir, server, session, log });
   await secondScreen.start(opts.lan);
 

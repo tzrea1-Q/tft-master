@@ -20,7 +20,7 @@ interface Cell {
   half: number;
 }
 
-interface Lattice {
+export interface Lattice {
   cells: Cell[];
   /** Where row 0, half-column 0 is, and how far apart they are, in pixels. */
   x: number;
@@ -32,9 +32,17 @@ interface Lattice {
 const MIN_UNITS = 4;
 /** One of the four may be a unit the model left out, worth half. */
 const MIN_SCORE = 3.5;
-/** Rows of hexagons are this many columns apart, more or less, as guides draw them. */
-const ROWS = Array.from({ length: 10 }, (_, i) => 0.72 + i * 0.02);
+/** Rows of hexagons are this many columns apart, more or less, as guides draw them: some leave them room for the items. */
+const ROWS = Array.from({ length: 17 }, (_, i) => 0.72 + i * 0.02);
+/** Few are drawn that far apart: they have to explain one name more. */
+const USUAL = 0.92;
+/** How much larger or smaller than another a name on the same board may be read. */
+const SIZES = 1.35;
+/** A cell is four or five names' height wide; few names may also lie on every other cell of a board twice as large. */
+const WIDEST = 7;
 const TOLERANCE = 0.14;
+/** What a name counts less for lying beside its cell: it may be as much as 0.28 off. */
+const SLOPPY = 5;
 
 /**
  * The lattice that explains the names best. Every unit on it counts for it, by
@@ -50,8 +58,13 @@ function fit(labels: readonly Label[], worth: (unit: string) => number = () => 1
     for (const b of labels) {
       const dx = b.x - a.x;
       if (a.unit === b.unit || dx <= 0) continue;
+      const size = ((a.size ?? 0) + (b.size ?? 0)) / 2;
+      // A list beside the board is written in another size: its names are neither on the board nor between its cells.
+      const like = (l: Label) => !size || !l.size || (l.size < size * SIZES && l.size > size / SIZES / 1.2);
+      if (!like(a) || !like(b)) continue;
       for (let halves = 1; halves <= 13 && dx / halves >= minHalf; halves++) {
         const half = dx / halves;
+        if (size && 2 * half > WIDEST * size) continue;
         for (const ratio of ROWS) {
           const height = 2 * half * ratio;
           const rows = (b.y - a.y) / height;
@@ -60,6 +73,7 @@ function fit(labels: readonly Label[], worth: (unit: string) => number = () => 1
           const on: (Cell & { off: number })[] = [];
           const between: { row: number; half: number }[] = [];
           for (const l of labels) {
+            if (!like(l)) continue;
             const row = (l.y - a.y) / height;
             const at = (l.x - a.x) / half;
             if (Math.abs(row) > 3.5 || Math.abs(at) > 14) continue;
@@ -87,7 +101,9 @@ function fit(labels: readonly Label[], worth: (unit: string) => number = () => 1
               const bottom = Math.max(...cells.map((c) => c.row));
               const right = Math.max(...cells.map((c) => c.half));
               const against = between.filter((n) => n.row > row - 0.5 && n.row < bottom + 0.5 && n.half > left - 1 && n.half < right + 1).length;
-              const score = cells.reduce((sum, c) => sum + worth(c.unit), 0) - against;
+              const explained = cells.reduce((sum, c) => sum + worth(c.unit), 0) - against;
+              if (explained < MIN_SCORE) continue;
+              const score = explained - SLOPPY * cells.reduce((sum, c) => sum + c.off, 0) - (ratio > USUAL ? 1 : 0);
               // A finer lattice takes in anything: of two as good, the coarser one.
               const off = cells.reduce((sum, c) => sum + c.off, 0) / cells.length - half / 1e5;
               if (!best || score > best.score || (score === best.score && off < best.off)) best = { cells, score, off, x: a.x, y: a.y, half, height };
@@ -97,7 +113,7 @@ function fit(labels: readonly Label[], worth: (unit: string) => number = () => 1
       }
     }
   }
-  return best && best.score >= MIN_SCORE ? best : null;
+  return best;
 }
 
 export interface Spot {
@@ -106,29 +122,37 @@ export interface Spot {
 }
 
 const MAX_BOARDS = 3;
+/** How much a place looks like the board's empty cells when it is one, and when it is none. */
+const EMPTY = 0.65;
+const BARE = 0.5;
 
-/** Where on the boards of a picture other names may stand, between and around those read; `width` is a cell's. */
-export function otherSpots(labels: readonly Label[]): (Spot & { width: number })[] {
-  const spots: (Spot & { width: number })[] = [];
+/** The boards the names in a picture make. */
+export function boardsOf(labels: readonly Label[]): Lattice[] {
+  const boards: Lattice[] = [];
   let rest = [...labels];
-  for (let n = 0; n < MAX_BOARDS; n++) {
+  while (boards.length < MAX_BOARDS) {
     const lattice = fit(rest);
     if (!lattice) break;
-    spots.push(...free(lattice));
+    boards.push(lattice);
     const on = new Set(lattice.cells.map((c) => `${c.unit}:${c.row},${c.half}`));
     rest = rest.filter((l) => !on.has(`${l.unit}:${Math.round((l.y - lattice.y) / lattice.height)},${Math.round((l.x - lattice.x) / lattice.half)}`));
   }
-  return spots;
+  return boards;
 }
 
-function free({ cells, x, y, half, height }: Lattice): (Spot & { width: number })[] {
+/** Where on the boards of a picture other names may stand, between and around those read; `width` is a cell's. */
+export const otherSpots = (labels: readonly Label[]): (Spot & { width: number })[] =>
+  boardsOf(labels).flatMap((l) => freeCells(l).map(({ x, y }) => ({ x, y, width: 2 * l.half })));
+
+/** The places without a name that may be on the board: all that are no further from the names than a board is large. */
+export function freeCells({ cells, x, y, half, height }: Lattice): (Spot & { row: number; half: number })[] {
   const rows = cells.map((c) => c.row);
   const halves = cells.map((c) => c.half);
   const taken = new Set(cells.map((c) => `${c.row},${c.half}`));
-  const spots: (Spot & { width: number })[] = [];
+  const spots: (Spot & { row: number; half: number })[] = [];
   for (let row = Math.max(...rows) - 3; row <= Math.min(...rows) + 3; row++) {
     for (let h = Math.max(...halves) - 13; h <= Math.min(...halves) + 13; h++) {
-      if ((row - h) % 2 === 0 && !taken.has(`${row},${h}`)) spots.push({ x: x + h * half, y: y + row * height, width: 2 * half });
+      if ((row - h) % 2 === 0 && !taken.has(`${row},${h}`)) spots.push({ x: x + h * half, y: y + row * height, row, half: h });
     }
   }
   return spots;
@@ -148,17 +172,26 @@ export interface Board {
  * [row, column] of each unit whose name is on the board's lattice, rows from the
  * front, both from 1; null when the names do not make a board, or it cannot be
  * told where the board begins. Of several boards it is the one that has most of
- * `units`, the lineup's own. `others` is where the rest of the text is.
+ * `units`, the lineup's own. `others` is where the rest of the text is, `looks`
+ * how the places look that may be the board's empty cells (cells.ts).
  */
 export function placeUnits(
   labels: readonly Label[], guesses: ReadonlyMap<string, readonly [number, number]>, others: readonly Spot[] = [], units?: ReadonlySet<string>,
+  looks: readonly (Spot & { like: number })[] = [],
 ): Board | null {
   const lattice = fit(labels, (unit) => (!units || units.has(unit) ? 1 : 0.5));
   if (!lattice) return null;
   const { cells } = lattice;
   const minRow = Math.min(...cells.map((c) => c.row));
   const minHalf = Math.min(...cells.map((c) => c.half));
-  const ways: { places: Map<string, [number, number]>; agree: number; over: number }[] = [];
+  // The looks are of this lattice if they lie on it.
+  const seen = looks.flatMap((l) => {
+    const row = (l.y - lattice.y) / lattice.height;
+    const half = (l.x - lattice.x) / lattice.half;
+    if (Math.abs(row - Math.round(row)) > TOLERANCE || Math.abs(half - Math.round(half)) > TOLERANCE || (Math.round(row) - Math.round(half)) % 2 !== 0) return [];
+    return [{ row: Math.round(row), half: Math.round(half), like: l.like }];
+  });
+  const ways: { places: Map<string, [number, number]>; wrong: number; agree: number; over: number }[] = [];
   for (let top = 1; top <= 4; top++) {
     for (let left = 0; left <= 13; left++) {
       const places = new Map<string, [number, number]>();
@@ -176,14 +209,21 @@ export function placeUnits(
       const x0 = lattice.x + (minHalf - left - 1) * lattice.half;
       const y0 = lattice.y + (minRow - top + 0.5) * lattice.height;
       const over = others.filter((o) => o.x > x0 && o.x < x0 + 15 * lattice.half && o.y > y0 && o.y < y0 + 4 * lattice.height).length + (x0 < -lattice.half / 2 ? 100 : 0);
-      ways.push({ places, agree, over });
+      const inside = (c: { row: number; half: number }) => {
+        const row = c.row - minRow + top;
+        const column = (c.half - minHalf + left - ((row - 1) % 2)) / 2 + 1;
+        return row >= 1 && row <= 4 && column >= 1 && column <= 7;
+      };
+      // An empty cell that would not be on the board, or a place on it with none; something may be drawn over a few.
+      const wrong = seen.reduce((sum, c) => sum + (c.like >= EMPTY ? Number(!inside(c)) : c.like < BARE ? Number(inside(c)) / 2 : 0), 0);
+      ways.push({ places, wrong: Math.floor(wrong), agree, over });
     }
   }
-  ways.sort((a, b) => b.agree - a.agree || a.over - b.over);
+  ways.sort((a, b) => a.wrong - b.wrong || b.agree - a.agree || a.over - b.over);
   const [best, next] = ways;
   if (!best) return null;
   // Two ways just as good: it stays open.
-  if (next && next.agree === best.agree && next.over === best.over) return null;
+  if (next && next.wrong === best.wrong && next.agree === best.agree && next.over === best.over) return null;
   const spots = new Map(cells.map((c) => [c.unit, { x: lattice.x + c.half * lattice.half, y: lattice.y + c.row * lattice.height }]));
   return { places: best.places, spots, width: 2 * lattice.half, height: lattice.height };
 }

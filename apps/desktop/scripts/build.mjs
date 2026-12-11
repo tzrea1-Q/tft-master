@@ -32,10 +32,10 @@ await build({
   logLevel: "info",
 });
 
-// The preload script of the window articles are read in: it runs in a page, not in Node.
+// The preload scripts of the windows articles are read and videos taken apart in: they run in a page, not in Node.
 await build({
-  entryPoints: [resolve(root, "src/importer/article-page.js")],
-  outfile: resolve(dist, "article-page.js"),
+  entryPoints: [resolve(root, "src/importer/article-page.js"), resolve(root, "src/importer/media-page.js")],
+  outdir: dist,
   bundle: true,
   platform: "browser",
   format: "cjs",

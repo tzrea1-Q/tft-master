@@ -3,15 +3,17 @@
 // the units of the team codes) and the picture itself, and is asked to tell what
 // is what, not to recognize small icons, which it is bad at (research/29 §2.3).
 
-import { streamChat, type ChatMessage, type ContentPart, type LlmConfig, type Usage } from "@tft-master/coach";
+import { LlmError, streamChat, type ChatMessage, type ContentPart, type LlmConfig, type Usage } from "@tft-master/coach";
 import type { Names } from "./names.ts";
 import { iconGroups, nameBy, nameLeftOf, type PictureFacts } from "./picture.ts";
 
 export interface Material {
   /** Shown as where it came from. */
   title: string;
-  /** Text of the article, or the video's subtitles. */
+  /** Text of the article, or what is said in the video. */
   text?: string;
+  /** The text is what a machine heard, and the pictures are a video's. */
+  spoken?: boolean;
   pictures: { facts: PictureFacts; /** data URL */ image: string }[];
   /** The one lineup wanted, when the source has several (outline.ts). */
   only?: string;
@@ -66,6 +68,8 @@ const RULES = `你把云顶之弈的攻略整理成结构化的 JSON。材料来
 
 只输出一个 JSON 对象：{ "lineups": [ … ] }。`;
 
+const SPOKEN = "视频的口播，[分:秒] 是说到的时间。是语音识别出来的，名字常有同音错字（例如「云安娜」是芸阿娜）：按读音换成名表里的全名，换不准的不要写。打法文字用口播里的话，改掉错字，去掉寒暄和广告：";
+
 /** The part of the prompt that stays the same for the season, so that the provider can cache it. */
 export function systemPrompt(names: Names): string {
   const list = (title: string, kind: Parameters<Names["all"]>[0]) => `${title}：${names.all(kind).join("、")}`;
@@ -93,7 +97,7 @@ export function renderFacts(f: PictureFacts, names: Names): string {
 
 export function buildImportMessages(material: Material, names: Names): ChatMessage[] {
   const parts: ContentPart[] = [{ type: "text", text: `材料：${material.title}` }];
-  if (material.text) parts.push({ type: "text", text: `正文：\n${material.text}` });
+  if (material.text) parts.push({ type: "text", text: `${material.spoken ? SPOKEN : "正文："}\n${material.text}` });
   material.pictures.forEach((p, i) => {
     parts.push({ type: "text", text: `第 ${i + 1} 张图\n${renderFacts(p.facts, names)}` });
     parts.push({ type: "image_url", image_url: { url: p.image } });
@@ -121,8 +125,12 @@ export async function structure(input: {
   return { lineups: value, usages, totalMs };
 }
 
-/** An answer that is not the JSON asked for is asked for once more, and so is one that never came:
- * reading the pictures takes long enough for the connection to have been dropped. */
+/** Now and then an answer has a bracket too many: one lineup in eight, at worst. */
+const ATTEMPTS = 3;
+const BUSY_WAIT_MS = 3000;
+
+/** An answer that is not the JSON asked for is asked for again, and so is one that never came:
+ * reading the pictures takes long enough for the connection to have been dropped, and the service is at times too busy. */
 export async function askForJson<T>(
   input: { config: LlmConfig; fetch?: typeof fetch; signal?: AbortSignal }, messages: ChatMessage[], parse: (text: string) => T | null,
 ): Promise<{ value: T; usages: Usage[]; totalMs: number }> {
@@ -135,13 +143,15 @@ export async function askForJson<T>(
         json: true, ...(input.fetch && { fetch: input.fetch }), ...(input.signal && { signal: input.signal }),
       });
     } catch (error) {
-      if (attempt === 2 || !(error instanceof TypeError) || input.signal?.aborted) throw error;
+      const busy = error instanceof LlmError && (error.status === 429 || error.status === 503);
+      if (attempt === ATTEMPTS || !(busy || error instanceof TypeError) || input.signal?.aborted) throw error;
+      if (busy) await new Promise((resolve) => setTimeout(resolve, BUSY_WAIT_MS));
       continue;
     }
     totalMs += result.totalMs;
     if (result.usage) usages.push(result.usage);
     const value = parse(result.text);
     if (value) return { value, usages, totalMs };
-    if (attempt === 2) throw new Error("模型的回答不是要求的格式");
+    if (attempt === ATTEMPTS) throw new Error("模型的回答不是要求的格式");
   }
 }

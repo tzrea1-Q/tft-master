@@ -73,6 +73,7 @@ export class Session {
   private settings: Omit<LlmSettingsView, "editable"> | null = null;
   private screen: ScreenStatus | null = null;
   private secondScreen: SecondScreenStatus | null = null;
+  private bilibili: boolean | null = null;
   private readonly subscribers = new Set<Subscriber>();
   private readonly eventListeners = new Set<(event: StateEvent) => void>();
   private readonly now: () => number;
@@ -200,6 +201,12 @@ export class Session {
     for (const s of this.subscribers) s.send({ type: "secondScreen", secondScreen: { ...status, editable: s.local } });
   }
 
+  /** The user's Bilibili account (S38): nothing for a phone to know. */
+  setBilibili(signedIn: boolean): void {
+    this.bilibili = signedIn;
+    for (const s of this.subscribers) if (s.local) s.send({ type: "bilibili", signedIn });
+  }
+
   hello(): ServerMessage {
     return { type: "hello", catalog: this.catalog, ...(this.appVersion ? { appVersion: this.appVersion } : {}) };
   }
@@ -219,6 +226,7 @@ export class Session {
     if (this.settings) listener(this.settingsFor(sub));
     if (this.screen) listener({ type: "screen", screen: { ...this.screen, editable: sub.local } });
     if (this.secondScreen) listener({ type: "secondScreen", secondScreen: { ...this.secondScreen, editable: sub.local } });
+    if (this.bilibili !== null && sub.local) listener({ type: "bilibili", signedIn: this.bilibili });
     return () => this.subscribers.delete(sub);
   }
 

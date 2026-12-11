@@ -21,6 +21,30 @@ describe("placeUnits", () => {
     expect(placeUnits(labels.slice(0, 3), new Map([["a", [1, 2]]]))).toBeNull();
   });
 
+  it("takes a board drawn with its rows far apart, and not the list beside it", () => {
+    // As read from a video, names 25 px high; the list's are larger and line up with some of them.
+    const at = (unit: string, x: number, y: number, size = 25): Label => ({ unit, x, y, size });
+    const drawn = [at("a", 248, 255), at("b", 362, 255), at("c", 473, 256, 29), at("d", 588, 256), at("e", 418, 370), at("f", 192, 596), at("g", 532, 595), at("h", 871, 596, 21)];
+    const list = [at("e", 1153, 181, 36), at("f", 1166, 303, 37), at("a", 1166, 424, 36), at("h", 1166, 546, 37)];
+    const beside = [{ x: 1620, y: 180 }, { x: 903, y: 607 }, { x: 160, y: 695 }, { x: 480, y: 696 }];
+    expect(Object.fromEntries(placeUnits([...list, ...drawn], new Map(), beside)!.places))
+      .toEqual({ a: [1, 2], b: [1, 3], c: [1, 4], d: [1, 5], e: [2, 3], f: [4, 1], g: [4, 4], h: [4, 7] });
+  });
+
+  it("takes the lattice the names lie on, not a wider one that they are near", () => {
+    // Only four of nine names read, rows far apart; a cell a third wider takes them in as well, each a bit off.
+    const read: Label[] = [["a", 588, 255, 25], ["b", 248, 255, 26], ["c", 646, 594, 20], ["d", 192, 596, 25]].map(([unit, x, y, size]) => ({ unit, x, y, size }) as Label);
+    const guesses = new Map<string, [number, number]>([["b", [1, 2]], ["d", [4, 1]]]);
+    expect(Object.fromEntries(placeUnits(read, guesses)!.places)).toEqual({ a: [1, 5], b: [1, 2], c: [4, 5], d: [4, 1] });
+  });
+
+  it("does not take every other cell for all of them", () => {
+    const read: Label[] = [["a", 248, 255], ["b", 474, 255], ["c", 701, 255], ["d", 814, 445]].map(([unit, x, y]) => ({ unit, x, y, size: 25 }) as Label);
+    const guesses = new Map<string, [number, number]>([["a", [1, 2]]]);
+    expect(placeUnits(read, guesses)?.places.get("d")).toEqual([3, 7]);
+    expect(placeUnits(read.map(({ unit, x, y }) => ({ unit, x, y })), guesses)?.places.get("d")).toEqual([2, 4]);
+  });
+
   it("sees no board in a row of portraits under the same names", () => {
     // Labels say who the carry and the tank are; three rows' height above the portraits, as it happens.
     const names = ["a", "b", "c", "d", "e", "f", "g", "h"];

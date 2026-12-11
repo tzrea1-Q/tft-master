@@ -46,3 +46,17 @@ test("shows which version of the app is running", () => {
   render(<SettingsPage settings={null} screen={null} connected={true} secondScreen={null} version="16.23" appVersion="0.1.0" library={null} send={() => {}} />);
   expect(screen.getByText("TFT Master 0.1.0 · 数据版本 16.23")).toBeTruthy();
 });
+
+test("signs in to Bilibili and out again, where there is an account to have", () => {
+  const sent: ClientMessage[] = [];
+  const page = (bilibili: boolean | null) => <SettingsPage settings={null} screen={null} connected={true} secondScreen={null} bilibili={bilibili}
+    version={null} library={null} send={(m) => sent.push(m)} />;
+  const { rerender } = render(page(null));
+  expect(screen.queryByText("B 站账号")).toBeNull();
+  rerender(page(false));
+  fireEvent.click(screen.getByText("登录 B 站"));
+  rerender(page(true));
+  expect(screen.getByText("已登录")).toBeTruthy();
+  fireEvent.click(screen.getByText("退出登录"));
+  expect(sent).toEqual([{ type: "bilibili", action: "signIn" }, { type: "bilibili", action: "signOut" }]);
+});

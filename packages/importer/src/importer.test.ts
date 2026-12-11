@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { GameDatabase } from "@tft-master/data";
 import { draftId, toDrafts } from "./clean.ts";
 import { namesOf } from "./names.ts";
@@ -173,7 +173,17 @@ describe("structure", () => {
     expect(parts[1]!.text).toContain("[1, 2, 40, 20] 鬼索的狂暴之刃");
   });
 
-  it("asks once more when the connection was dropped", async () => {
+  it("waits a little and asks again when the service is busy", async () => {
+    vi.useFakeTimers();
+    const answers = [new Response("busy", { status: 503 }), reply("{\"lineups\":[{\"name\":\"x\"}]}")];
+    const said = structure({ config, names, material: material([]), fetch: async () => answers.shift()! });
+    await vi.runAllTimersAsync();
+    expect((await said).lineups).toEqual([{ name: "x" }]);
+    vi.useRealTimers();
+    await expect(structure({ config, names, material: material([]), fetch: async () => new Response("no key", { status: 401 }) })).rejects.toThrow("401");
+  });
+
+  it("asks again when the connection was dropped", async () => {
     let asked = 0;
     const fetch = async () => {
       if (asked++ === 0) throw new TypeError("fetch failed");
@@ -183,7 +193,7 @@ describe("structure", () => {
     await expect(structure({ config, names, material: material([]), fetch: async () => { throw new TypeError("fetch failed"); } })).rejects.toThrow("fetch failed");
   });
 
-  it("asks once more when the answer is not the JSON asked for", async () => {
+  it("asks again when the answer is not the JSON asked for", async () => {
     const answers = ["抱歉", "```json\n{\"lineups\":[{\"name\":\"x\"}]}\n```"];
     const said = await structure({ config, names, material: material([]), fetch: async () => reply(answers.shift()!) });
     expect(said.lineups).toEqual([{ name: "x" }]);

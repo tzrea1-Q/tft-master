@@ -201,7 +201,7 @@ function placeByLabels(units: Json[], guesses: ReadonlyMap<string, [number, numb
       if (unit) labels.push({ unit, ...at, size: l.box.height });
       else others.push(at);
     }
-    const board = placeUnits(labels, guesses, others, mine);
+    const board = placeUnits(labels, guesses, others, mine, p.facts.cells);
     const places = board?.places;
     // Another lineup's board.
     if (!board || !places || [...places.keys()].filter((u) => mine.has(u)).length * 2 < places.size) continue;

@@ -181,6 +181,8 @@ export type ServerMessage =
   | { type: "settings"; llm: LlmSettingsView }
   | { type: "screen"; screen: ScreenStatusView }
   | { type: "secondScreen"; secondScreen: SecondScreenView }
+  /** Whether the user's Bilibili account is signed in, for importing videos (S38). Sent to the desktop window only. */
+  | { type: "bilibili"; signedIn: boolean }
   /** Answers to the review page's requests, sent to that page only. */
   | { type: "reviewList"; games: ReviewGameView[] }
   /**
@@ -274,6 +276,8 @@ export type ClientMessage =
   /** Open the page to phones or close it, or give it a new address. Only from the desktop window. */
   | { type: "secondScreen"; enabled: boolean }
   | { type: "secondScreen"; action: "reset" }
+  /** Sign in to Bilibili in a window of the site's own, or out again. Only from the desktop window. */
+  | { type: "bilibili"; action: "signIn" | "signOut" }
   /** Keep screenshots of key moments, or open the folder they are in. Only from the desktop window. */
   | { type: "snapshots"; enabled: boolean }
   | { type: "snapshots"; action: "open" }
@@ -409,6 +413,8 @@ export function parseClientMessage(text: string): ClientMessage | null {
     }
     case "setScreen":
       return typeof m.enabled === "boolean" ? { type: "setScreen", enabled: m.enabled } : null;
+    case "bilibili":
+      return m.action === "signIn" || m.action === "signOut" ? { type: "bilibili", action: m.action } : null;
     case "secondScreen":
       return typeof m.enabled === "boolean" ? { type: "secondScreen", enabled: m.enabled }
         : m.action === "reset" ? { type: "secondScreen", action: "reset" } : null;

@@ -2,6 +2,8 @@ import type { App, BrowserWindow } from "electron";
 import type { GameDatabase } from "@tft-master/data";
 import type { OpenArticle } from "./importer/article.ts";
 import type { ImportProcess } from "./importer/messages.ts";
+import { samplePicture, sampleSound } from "./importer/sample-video.ts";
+import type { Media } from "./importer/video-window.ts";
 import type { ScreenProcess } from "./screen/watch.ts";
 
 const TIMEOUT_MS = 60_000;
@@ -29,8 +31,8 @@ export function isSmokeTest(argv: readonly string[]): boolean {
 // Used by CI after installing the Windows package: exit 0 once the window is
 // visible, the UI has rendered state from the local server, the processes that
 // read the screen and guides' pictures can do their work on this machine and an
-// article can be read in a window of its own; exit 1 on failure or timeout.
-export function runSmokeTest(app: App, win: BrowserWindow, screen: ScreenProcess, importer: ImportProcess, openArticle: OpenArticle): void {
+// article can be read and a video taken apart in windows of their own; exit 1 on failure or timeout.
+export function runSmokeTest(app: App, win: BrowserWindow, screen: ScreenProcess, importer: ImportProcess, openArticle: OpenArticle, media: Media): void {
   let over = false;
   const fail = (reason: string) => {
     if (over) return;
@@ -70,6 +72,22 @@ export function runSmokeTest(app: App, win: BrowserWindow, screen: ScreenProcess
     console.log(`smoke-test: article read, ${page.markdown.length} characters`);
     articleRead = true;
   };
+  // Whether H.264 and AAC can be decoded is up to the machine (S38).
+  let videoRead = false;
+  const readVideo = async () => {
+    const pieces = await media.sound(sampleSound);
+    const { width } = await media.open(samplePicture);
+    const stills = await media.stills();
+    const frame = await media.frame(stills[0]?.at ?? 0);
+    media.close();
+    const seconds = pieces.reduce((sum, p) => sum + p.seconds, 0);
+    if (Math.abs(seconds - 2) > 0.3 || width !== 320 || stills.length !== 2 || !frame.length) {
+      return fail(`video: ${seconds} s of sound, ${width} pixels wide, ${stills.length} stills`);
+    }
+    console.log(`smoke-test: video taken apart, ${seconds.toFixed(1)} s of sound and ${stills.length} stills`);
+    videoRead = true;
+  };
+  readVideo().catch((error: unknown) => fail(`video: ${String(error)}`));
   win.webContents.once("did-finish-load", () => {
     win.webContents.executeJavaScript(DRAW).then((png: string) => {
       readArticle(png).catch((error: unknown) => fail(`article: ${String(error)}`));
@@ -87,13 +105,14 @@ export function runSmokeTest(app: App, win: BrowserWindow, screen: ScreenProcess
         screenReady &&
         pictureRead &&
         articleRead &&
+        videoRead &&
         win.isVisible() &&
         (await win.webContents.executeJavaScript(`document.getElementById("app")?.dataset.ready === "true"`));
       if (ready) {
         clearTimeout(timer);
         if (over) return;
         over = true;
-        console.log("smoke-test: OK window shown, UI rendered, screen, pictures and articles readable");
+        console.log("smoke-test: OK window shown, UI rendered, screen, pictures, articles and videos readable");
         app.exit(0);
         return;
       }
