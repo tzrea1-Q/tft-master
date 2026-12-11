@@ -2,6 +2,7 @@ import { app, BrowserWindow, nativeImage, safeStorage, shell, utilityProcess } f
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "./replay.ts";
+import { articleOpener } from "./importer/article-window.ts";
 import type { ImportProcess } from "./importer/messages.ts";
 import type { ScreenProcess } from "./screen/watch.ts";
 import { startServices, type Services } from "./services.ts";
@@ -57,6 +58,7 @@ let services: Services | undefined;
 app.whenReady().then(async () => {
   const smoke = isSmokeTest(process.argv);
   const args = parseArgs(process.argv);
+  const openArticle = articleOpener(join(__dirname, "article-page.js"));
   services = await startServices({
     ...args,
     appVersion: app.getVersion(),
@@ -73,6 +75,7 @@ app.whenReady().then(async () => {
     recordPath: smoke ? null : join(app.getPath("userData"), "records.sqlite"),
     startScreen: process.platform === "win32" && !smoke ? startScreen : null,
     startImporter: smoke ? null : startImporter,
+    openArticle,
     openFolder: (dir) => void shell.openPath(dir),
     // Screen pixels are BGRA, which is what Electron takes on Windows.
     encodeJpeg: (p) => nativeImage.createFromBitmap(Buffer.from(p.data.buffer, p.data.byteOffset, p.data.byteLength), { width: p.width, height: p.height }).toJPEG(85),
@@ -85,7 +88,7 @@ app.whenReady().then(async () => {
   });
   const url = services.server.localUrl;
   const win = createWindow(url);
-  if (smoke) runSmokeTest(app, win, startScreen(), startImporter());
+  if (smoke) runSmokeTest(app, win, startScreen(), startImporter(), openArticle);
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow(url);

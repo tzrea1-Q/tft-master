@@ -80,8 +80,10 @@ function fit(labels: readonly Label[], worth: (unit: string) => number = () => 1
               if (cells.length < MIN_UNITS || new Set(cells.map((c) => `${c.row},${c.half}`)).size < cells.length) continue;
               // A row of portraits, even with a name that happens to be in line with it, is no board.
               const inRow = (r: number) => cells.filter((c) => c.row === r).length;
-              const fullest = Math.max(...[0, 1, 2, 3].map((n) => inRow(row + n)));
-              if (cells.length - fullest < (fullest > 4 ? 2 : 1)) continue;
+              const fullest = [0, 1, 2, 3].map((n) => row + n).reduce((a, b) => (inRow(b) > inRow(a) ? b : a));
+              // Nor do names count that the row has as well: they are written above it, as the carry and the tank.
+              const there = new Set(on.filter((c) => c.row === fullest).map((c) => c.unit));
+              if (cells.filter((c) => c.row !== fullest && !there.has(c.unit)).length < (inRow(fullest) > 4 ? 2 : 1)) continue;
               const bottom = Math.max(...cells.map((c) => c.row));
               const right = Math.max(...cells.map((c) => c.half));
               const against = between.filter((n) => n.row > row - 0.5 && n.row < bottom + 0.5 && n.half > left - 1 && n.half < right + 1).length;

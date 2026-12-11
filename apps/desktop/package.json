@@ -24,17 +24,18 @@
     "@tft-master/gamefiles": "workspace:*",
     "@tft-master/importer": "workspace:*",
     "@tft-master/record": "workspace:*",
+    "@tft-master/review": "workspace:*",
     "@tft-master/vision": "workspace:*",
     "@tft-master/web": "workspace:*",
-    "onnxruntime-web": "1.31.1",
     "@types/ws": "^8.18.2",
+    "article2md": "github:tzrea1-Q/article2md#2a0c4fcda580eade7405f38a526d20d01a853cca",
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "jpeg-js": "^0.4.4",
+    "onnxruntime-web": "1.31.1",
     "pinyin-pro": "^3.29.5",
-    "ws": "^8.23.1",
-    "@tft-master/review": "workspace:*"
+    "ws": "^8.23.1"
   },
   "dependencies": {
     "koffi": "3.4.1"

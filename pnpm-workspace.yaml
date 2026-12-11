@@ -16,3 +16,9 @@ overrides:
   # app-builder-lib 26.18 uses ElectronDownloadCacheMode, which @electron/get
   # only exports from 3.1.0, but declares ^3.0.0; the lockfile had picked 3.0.0.
   "@electron/get@^3": "^3.1.0"
+  # Only article2md/page is used, which runs inside a page: what the command
+  # line tool needs (a browser, a DOM, an MCP server) is left out.
+  "article2md>playwright": "-"
+  "article2md>jsdom": "-"
+  "article2md>@modelcontextprotocol/sdk": "-"
+  "article2md>zod": "-"

@@ -32,6 +32,18 @@ await build({
   logLevel: "info",
 });
 
+// The preload script of the window articles are read in: it runs in a page, not in Node.
+await build({
+  entryPoints: [resolve(root, "src/importer/article-page.js")],
+  outfile: resolve(dist, "article-page.js"),
+  bundle: true,
+  platform: "browser",
+  format: "cjs",
+  target: "chrome140",
+  external: ["electron"],
+  logLevel: "info",
+});
+
 if (!existsSync(resolve(webDist, "index.html"))) {
   throw new Error(`Web UI not built: ${webDist} (run "pnpm --filter @tft-master/web build")`);
 }
