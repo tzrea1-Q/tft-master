@@ -18,8 +18,10 @@ export interface Knowledge {
   items: Map<string, string>;
   /** Component summary line. */
   components: string;
-  /** Lineup id -> heading line plus its bullet lines. */
+  /** Lineup id -> heading line plus its bullet lines, the notes left out. */
   lineups: Map<string, string[]>;
+  /** Lineup id -> its notes, one line each, by the part of the guide they are (issue 28). */
+  notes: Map<string, Map<keyof Lineup["notes"], string>>;
   /** Section 5: engine numbers, with the heading. */
   assumptions: string[];
   /** Data version line for the header. */
@@ -138,6 +140,7 @@ export function buildKnowledge(
   // Which units are to be unlocked is the season's to say, not the guide's (issue 28).
   const locked = new Set(config?.unlocks.units.map((u) => u.unit) ?? []);
   const lineupLines = new Map<string, string[]>();
+  const lineupNotes = new Map<string, Map<keyof Lineup["notes"], string>>();
   for (const l of lineups) {
     const board = l.units
       .map((u) => {
@@ -172,11 +175,13 @@ export function buildKnowledge(
     }
     const unlocks = [...new Set(l.units.map((u) => u.unitId))].filter((id) => locked.has(id));
     if (unlocks.length) lines.push(`- 需解锁弈子：${unlocks.map(unitName).join("、")}`);
+    const notes = new Map<keyof Lineup["notes"], string>();
     for (const [key, label] of NOTES) {
       const text = stripHtml(l.notes[key]);
-      if (text) lines.push(`- ${label}：${cut(text, 400)}`);
+      if (text) notes.set(key, `- ${label}：${cut(text, 400)}`);
     }
     lineupLines.set(l.id, lines);
+    lineupNotes.set(l.id, notes);
   }
 
   return {
@@ -185,6 +190,7 @@ export function buildKnowledge(
     items,
     components,
     lineups: lineupLines,
+    notes: lineupNotes,
     assumptions: engineSection(config),
     source: `腾讯官方静态数据（版本 ${db.version.version}，${db.version.season}）`,
   };
@@ -217,7 +223,7 @@ export function renderKnowledge(k: Knowledge): string {
     "",
     "## 4. 官方阵容推荐（攻略库样本）",
     "",
-    ...[...k.lineups.values()].flatMap((lines) => [...lines, ""]),
+    ...[...k.lineups.entries()].flatMap(([id, lines]) => [...lines, ...(k.notes.get(id)?.values() ?? []), ""]),
     ...k.assumptions,
   ].join("\n");
 }

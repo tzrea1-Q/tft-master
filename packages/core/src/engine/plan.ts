@@ -3,7 +3,7 @@
 // heading for (recommend.ts, issue 24).
 
 import type { EngineDb } from "./db.ts";
-import type { EngineLineup } from "./lineups.ts";
+import type { EngineLineup, Exit } from "./lineups.ts";
 import { orderOf, type EngineSeason } from "./season.ts";
 import { lackingCarries, ownedCopies, tempoOf, type Position } from "./shop.ts";
 
@@ -53,6 +53,8 @@ export function nextPlan(
   plan: PlanState, routes: readonly Route[], label: string | null, lockedId: string | null, lineups: readonly EngineLineup[], season: EngineSeason,
   /** What the player picked: the plan until another is clearly better. */
   pickedId: string | null = null,
+  /** The guide's ways out of the plan's lineup that hold now (issue 28): one to another lineup is taken, in any round. */
+  due: readonly Exit[] = [],
 ): PlanState {
   if (lockedId) return { ...plan, status: "locked", lineupId: lockedId, change: null };
   const at = label ? orderOf(label) : 0;
@@ -66,6 +68,8 @@ export function nextPlan(
   if (pickedId && pickedId !== plan.picked) return { ...take(pickedId, null), picked: pickedId };
   // Taking the lock off leaves the route as it is.
   const keep = plan.lineupId ? take(plan.lineupId, plan.change) : plan;
+  const out = due.find((e) => e.to && e.to !== plan.lineupId && lineups.some((l) => l.id === e.to));
+  if (plan.lineupId && out && label) return take(out.to!, { from: plan.lineupId, label });
   const best = routes[0];
   if (!best || !label || at < orderOf(LEAN_AT)) return keep;
   if (!plan.lineupId) return best.score >= ENOUGH ? take(best.lineupId, null) : plan;

@@ -38,3 +38,24 @@ export function focusLines(label: string | null, plan: PlanView): string[] {
     : "这回合不换路线，只在计划里给建议。";
   return ["## 这回合的任务", "", ...(task ? [`- 重点：${task}。`] : []), `- 路线：${route}`, `- ${BRIEF}`, ""];
 }
+
+type NoteKey = "core" | "opening" | "early" | "augments" | "carousel" | "middle" | "rolling" | "stabilize" | "endgame" | "items" | "positioning" | "matchups";
+
+/**
+ * The parts of a guide's notes the round's task needs (issue 28): what the
+ * lineup wins by, and the moment's own. All of them when the round is unknown.
+ */
+export function notesFor(label: string | null): NoteKey[] | null {
+  if (!label) return null;
+  const at = orderOf(label);
+  const keys: NoteKey[] = ["core"];
+  if (AUGMENT_ROUNDS.includes(label)) keys.push("augments");
+  if (label.endsWith("-3")) keys.push("carousel", "items");
+  if (at < 201) keys.push("opening");
+  else if (at < 301) keys.push("early");
+  else if (at < 401) keys.push("middle", "matchups");
+  else if (at < 405) keys.push("rolling", "matchups");
+  else if (at < 505) keys.push("stabilize", "positioning");
+  else keys.push("endgame", "positioning");
+  return keys;
+}

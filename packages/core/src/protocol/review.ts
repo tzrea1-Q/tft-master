@@ -91,6 +91,17 @@ export interface LineupReview {
   later: Contest | null;
   /** Everyone's end, the player as n = 0. */
   lobby: { n: number; standing: number; lineupId: string | null; ratio: number }[];
+  /** When a way out the guide of the plan's lineup gives first held (issue 28), and whether the plan left then. Absent before S35. */
+  exits?: ExitFact[];
+}
+
+export interface ExitFact {
+  at: At;
+  lineupId: string;
+  /** What the guide says, in words. */
+  text: string;
+  /** The plan left the lineup in that round or the next. */
+  taken: boolean;
 }
 
 export type KeyReason = "loss" | "change" | "window" | "streak";

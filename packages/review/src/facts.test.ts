@@ -3,7 +3,7 @@ import type { Frame, GameRow, RecordedEvent } from "@tft-master/record";
 import { describe, expect, it } from "vitest";
 import { reviewFacts } from "./facts.ts";
 import { frameView, gameView, reviewable } from "./views.ts";
-import { renderFrame } from "./render.ts";
+import { renderFacts, renderFrame } from "./render.ts";
 
 const db: EngineDb = {
   units: [
@@ -156,6 +156,24 @@ describe("reviewFacts", () => {
     const facts = review([{}, {}, {}, { board: mine, plan: "LA" }, { ...late, label: "5-1" }, { ...late, label: "5-2" }]);
     expect(facts.lineup.signal).toBeNull();
     expect(facts.lineup.later?.at.label).toBe("5-2");
+  });
+
+  it("tells when the guide's ways out first held, contested ones too, and whether the plan left (issue 28)", () => {
+    const mine = [p("A"), p("B"), p("D")];
+    const rival = [p("A"), p("B"), p("D")];
+    const withExits = lineups.map((l) => (l.id !== "LA" ? l : {
+      ...l, exits: [{ when: { kind: "contested" as const, rivals: 1 }, to: "LC" }, { when: { kind: "health" as const, below: 50 }, stabilize: true }],
+    }));
+    const facts = reviewFacts({ ...record([
+      {}, {}, {},
+      { board: mine, plan: "LA" },
+      { board: mine, plan: "LA", others: { o1: rival, o2: [] } },
+      { board: mine, plan: "LC", health: 40, others: { o1: rival, o2: [] } },
+    ]), events: [], lineups: withExits, season, db });
+    expect(facts.lineup.exits).toEqual([
+      { at: { roundIndex: 5, label: "2-2" }, lineupId: "LA", text: "攻略的退路：有 1 家在玩，转西体系", taken: true },
+    ]);
+    expect(renderFacts(facts, db, withExits)).toContain("[2-2] 「阿体系」的攻略写的退路：有 1 家在玩，转西体系；当时转了");
   });
 
   it("has no signal when nobody else goes for it", () => {

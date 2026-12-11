@@ -1,7 +1,7 @@
 import {
-  augmentMoment, carouselMoment, countTraits, economyAdvice, formationOf, lineupNeeds, matchLineups, nextPlan, nextStep, NO_PLAN, recommend,
+  augmentMoment, carouselMoment, countTraits, economyAdvice, exitsDue, exitText, formationOf, lineupNeeds, matchLineups, nextPlan, nextStep, NO_PLAN, recommend,
   rollMoment, shopAdvice, sinceSeen, stageOf, tempoOf, unlockedNow, unlockGoals,
-  type EngineDb, type EngineLineup, type EngineSeason, type Moment, type PlanState, type Position, type Recommendation, type Recommendations,
+  type EngineDb, type EngineLineup, type EngineSeason, type ExitPlace, type Moment, type PlanState, type Position, type Recommendation, type Recommendations,
 } from "../engine/index.ts";
 import type { BenchUnit, StateView } from "../state/index.ts";
 import type { Advice, PlanView, RecommendView, Todo } from "./messages.ts";
@@ -36,6 +36,12 @@ const handOf = (view: StateView) => ({ ...placeOf(view), held: view.items ?? [],
 
 const placeOf = (view: StateView) => ({ label: view.round?.label ?? null, board: view.board?.units ?? [], bench: view.bench });
 
+/** What a guide's ways out are told by (issue 28): the player's own, nothing of the others. */
+const exitPlaceOf = (view: StateView): ExitPlace => ({
+  ...placeOf(view), health: view.health, augments: view.augments,
+  items: [...(view.items ?? []), ...(view.board?.units ?? []).flatMap((u) => u.items)],
+});
+
 /** The plan, given what is known now. `combatGold` is the gold a combat just ended with, if one did. */
 export function updatePlan(
   plan: PlanState, view: StateView, db: EngineDb, library: readonly EngineLineup[], season: EngineSeason | null, combatGold: number | null = null,
@@ -47,8 +53,10 @@ export function updatePlan(
   const shop = view.shop?.flatMap((s) => (s.kind === "unit" ? [s.unitId] : [])) ?? [];
   const unlocked = unlockedNow({ ...place, gold: combatGold, level: view.level?.value ?? null }, shop, db, season);
   const routes = recommend(handOf(view), lineups, season, db).routes.filter(opened).map((r) => ({ lineupId: r.lineupId, score: r.score / 100 }));
+  const current = lineups.find((l) => l.id === plan.lineupId);
+  const due = current ? exitsDue(current, exitPlaceOf(view)) : [];
   return {
-    ...nextPlan(plan, routes, place.label, locked, lineups, season, view.pickedLineup),
+    ...nextPlan(plan, routes, place.label, locked, lineups, season, view.pickedLineup, due),
     unlocked: [...new Set([...plan.unlocked, ...unlocked])],
   };
 }
@@ -93,7 +101,10 @@ export function advise(
     .filter((g) => g.gap <= UNLOCK_GAP && (position.level === null || position.level >= (g.level ?? 0) - 1))
     .sort((a, b) => a.gap - b.gap)[0];
   const urgent = economy?.action === "survive" || economy?.action === "unlock";
+  // The guide's ways out that hold now and were not taken by the plan: what to do instead.
+  const exits = target ? exitsDue(target, exitPlaceOf(view)).filter((e) => !e.to || plan.status === "locked") : [];
   const todo: Todo[] = [
+    ...exits.map((e) => ({ kind: "exit" as const, text: exitText(e, library, db, season) })),
     ...(economy && urgent ? [{ kind: economy.action, text: economy.text }] : []),
     ...(unlock && economy?.action !== "survive" ? [{ kind: "unlock" as const, text: unlock.text }] : []),
     // In the first stage there is no interest to speak of.

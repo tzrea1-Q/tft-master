@@ -107,9 +107,19 @@ describe("buildKnowledge", () => {
       "- 选秀散件优先级：手套 > 长剑",
       "- 蜜蜂的装备，按优先级：利刃/纹章；利刃；转职 纹章",
       "- 推荐海克斯：金币雨；可替换：",
-      "- 前期：前期连胜",
-      "- 克制/强度：怕控制",
     ]);
+    expect([...k.notes.get("7")!.entries()]).toEqual([["early", "- 前期：前期连胜"], ["matchups", "- 克制/强度：怕控制"]]);
+  });
+
+  it("gives the coach the notes of the round's task only (issue 28)", async () => {
+    const { slice } = await import("./slice.ts");
+    const at = (label: string) => slice(`# 局面\n- 回合：${label}（备战）\n[攻略#7]`, k);
+    expect(at("2-2")).toContain("- 前期：前期连胜");
+    expect(at("2-2")).not.toContain("克制/强度");
+    expect(at("3-5")).toContain("- 克制/强度：怕控制");
+    expect(at("3-5")).not.toContain("前期连胜");
+    // A question without a round gets all of them.
+    expect(slice("[攻略#7]", k)).toContain("前期连胜");
   });
 
   it("names the units to unlock as the season has them", () => {
