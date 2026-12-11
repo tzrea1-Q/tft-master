@@ -27,6 +27,17 @@ const RULES = `你在整理一篇云顶之弈的攻略文章。下面是标题�
 
 只输出一个 JSON 对象：{ "lineups": [{ "name": "…", "pictures": [1, 2] }] }，图的编号从 1 开始。没有阵容就返回空列表。`;
 
+const VIDEO_RULES = `你在整理一个讲云顶之弈阵容的视频。下面是标题、口播（[分:秒] 是说到的时间，语音识别的，名字有同音错字）和画面的截图（标了出现的时间）。先不用细看内容，只要分清：视频讲了哪几套阵容（成型阵容），每一套该看哪几张截图。
+
+- 每套选 1–2 张画着**这一套**完整棋盘或阵容清单、字看得清的图，画面上的标题和口播的时间都能用来对应。成型的在前。
+- 过渡、变阵的图只在没有别的图或它还写了装备、运营时选。几乎一样的图只选一张。
+- 游戏实况、战斗、人物、广告、片头片尾不选。整个视频都是实况、没有阵容图时，选一张成型阵容站在棋盘上的实况，没有就写空列表。
+- 口播讲清楚了弈子的阵容，没有合适的图也算一套，pictures 写空列表。只提了一句名字的不算。
+- 同一套的过渡和变体不单独算。
+- 按视频里的顺序。name 用视频里的叫法（画面上写了的以画面为准），各套要能区分开。
+
+只输出一个 JSON 对象：{ "lineups": [{ "name": "…", "pictures": [1, 2] }] }，图的编号从 1 开始。没有阵容就返回空列表。`;
+
 export function parseOutline(text: string, pictures: number): OutlineEntry[] | null {
   let value: { lineups?: unknown };
   try {
@@ -46,15 +57,16 @@ export function parseOutline(text: string, pictures: number): OutlineEntry[] | n
 }
 
 export async function outline(input: {
-  config: LlmConfig; title: string; text: string; /** data URLs */ pictures: string[]; fetch?: typeof fetch; signal?: AbortSignal;
+  config: LlmConfig; kind: "article" | "video"; title: string; text: string;
+  pictures: { /** data URL */ url: string; label?: string }[]; fetch?: typeof fetch; signal?: AbortSignal;
 }): Promise<{ lineups: OutlineEntry[]; usages: Usage[] }> {
-  const parts: ContentPart[] = [{ type: "text", text: `标题：${input.title}\n正文：\n${input.text || "（没有文字）"}` }];
-  input.pictures.forEach((url, i) => {
-    parts.push({ type: "text", text: `第 ${i + 1} 张图` });
+  const parts: ContentPart[] = [{ type: "text", text: `标题：${input.title}\n${input.kind === "video" ? "口播" : "正文"}：\n${input.text || "（没有文字）"}` }];
+  input.pictures.forEach(({ url, label }, i) => {
+    parts.push({ type: "text", text: `第 ${i + 1} 张图${label ? `（${label}）` : ""}` });
     parts.push({ type: "image_url", image_url: { url } });
   });
   const { value, usages } = await askForJson(
-    input, [{ role: "system", content: RULES }, { role: "user", content: parts }], (text) => parseOutline(text, input.pictures.length),
+    input, [{ role: "system", content: input.kind === "video" ? VIDEO_RULES : RULES }, { role: "user", content: parts }], (text) => parseOutline(text, input.pictures.length),
   );
   return { lineups: value, usages };
 }

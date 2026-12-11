@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "./replay.ts";
 import { articleOpener } from "./importer/article-window.ts";
+import { bilibiliAccount, openMedia, videoOpener } from "./importer/video-window.ts";
 import type { ImportProcess } from "./importer/messages.ts";
 import type { ScreenProcess } from "./screen/watch.ts";
 import { startServices, type Services } from "./services.ts";
@@ -76,6 +77,8 @@ app.whenReady().then(async () => {
     startScreen: process.platform === "win32" && !smoke ? startScreen : null,
     startImporter: smoke ? null : startImporter,
     openArticle,
+    openVideo: videoOpener(join(__dirname, "media-page.js")),
+    bilibili: smoke ? null : bilibiliAccount(),
     openFolder: (dir) => void shell.openPath(dir),
     // Screen pixels are BGRA, which is what Electron takes on Windows.
     encodeJpeg: (p) => nativeImage.createFromBitmap(Buffer.from(p.data.buffer, p.data.byteOffset, p.data.byteLength), { width: p.width, height: p.height }).toJPEG(85),
@@ -88,7 +91,7 @@ app.whenReady().then(async () => {
   });
   const url = services.server.localUrl;
   const win = createWindow(url);
-  if (smoke) runSmokeTest(app, win, startScreen(), startImporter(), openArticle);
+  if (smoke) runSmokeTest(app, win, startScreen(), startImporter(), openArticle, openMedia(join(__dirname, "media-page.js")));
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow(url);

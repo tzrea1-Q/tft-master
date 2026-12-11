@@ -5,7 +5,6 @@ it("finds the link in what was pasted", () => {
   expect(articleUrl("http://mp.weixin.qq.com/s/AbC-1_2")).toBe("https://mp.weixin.qq.com/s/AbC-1_2");
   expect(articleUrl("这篇写得好：https://mp.weixin.qq.com/s?__biz=A==&mid=1&idx=2&sn=f，快看")).toBe("https://mp.weixin.qq.com/s?__biz=A==&mid=1&idx=2&sn=f");
   expect(() => articleUrl("file:///etc/passwd")).toThrow("没有看到链接");
-  expect(() => articleUrl("https://www.bilibili.com/video/BV1")).toThrow("B 站");
 });
 
 it("knows the same article however it was shared", () => {

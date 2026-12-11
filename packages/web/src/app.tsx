@@ -24,6 +24,8 @@ interface AppProps {
   screen: ScreenStatusView | null;
   /** The page open to phones; null until the server says. */
   secondScreen?: SecondScreenView | null;
+  /** Whether the Bilibili account is signed in; null where that is not to be had. */
+  bilibili?: boolean | null;
   send: (message: ClientMessage) => void;
   /** Answers to the review page; absent before it has asked. */
   reviewList?: ReviewGameView[] | null;
@@ -58,7 +60,7 @@ function StatusBar({ view, connected }: { view: StateView | undefined; connected
   </header>;
 }
 
-export function App({ hello, state, coach, settings, screen, secondScreen = null, connected, send, reviewList = null, review = null, reviewFrame = null, reviewDiagnosis = null, reviewAnswers = [], wide = false }: AppProps) {
+export function App({ hello, state, coach, settings, screen, secondScreen = null, bilibili = null, connected, send, reviewList = null, review = null, reviewFrame = null, reviewDiagnosis = null, reviewAnswers = [], wide = false }: AppProps) {
   const [page, setPage] = useState<Page>("match");
   const root = useRef<HTMLElement>(null);
   const view = state?.view;
@@ -112,7 +114,7 @@ export function App({ hello, state, coach, settings, screen, secondScreen = null
   const pieces = <div class="scroll"><PiecesPage view={view} catalog={catalog} byId={byId}
     targets={new Set(advice?.targetUnitIds)} disabled={!connected || !state} act={act} /></div>;
   const config = <div class="scroll"><SettingsPage settings={settings} screen={screen} connected={connected} send={send}
-    secondScreen={secondScreen} version={catalog?.version ?? null} appVersion={hello?.appVersion ?? null} library={catalog?.library ?? null} libraries={catalog?.libraries ?? []} /></div>;
+    secondScreen={secondScreen} bilibili={bilibili} version={catalog?.version ?? null} appVersion={hello?.appVersion ?? null} library={catalog?.library ?? null} libraries={catalog?.libraries ?? []} /></div>;
 
   const reviews = <div class="scroll"><ReviewPage games={reviewList} review={review} frame={reviewFrame} diagnosis={reviewDiagnosis} answers={reviewAnswers} catalog={catalog} connected={connected} send={send} /></div>;
 

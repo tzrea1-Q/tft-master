@@ -37,7 +37,6 @@ export function articleUrl(pasted: string): string {
   }
   // WeChat still hands out http links; every site worth reading answers on https.
   url.protocol = "https:";
-  if (/(^|\.)(bilibili\.com|b23\.tv)$/.test(url.hostname)) throw new Error("还不能导入 B 站视频");
   return url.href;
 }
 

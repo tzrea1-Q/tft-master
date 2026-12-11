@@ -51,11 +51,13 @@ function SecondScreenBlock({ status, connected, send }: {
   </section>;
 }
 
-export function SettingsPage({ settings, screen, connected, secondScreen, version, appVersion = null, library, libraries = [], send }: {
+export function SettingsPage({ settings, screen, connected, secondScreen, bilibili = null, version, appVersion = null, library, libraries = [], send }: {
   settings: LlmSettingsView | null;
   screen: ScreenStatusView | null;
   connected: boolean;
   secondScreen: SecondScreenView | null;
+  /** Whether the Bilibili account is signed in; null where that is not to be had. */
+  bilibili?: boolean | null;
   version: string | null;
   appVersion?: string | null;
   library: LibraryView | null;
@@ -101,6 +103,13 @@ export function SettingsPage({ settings, screen, connected, secondScreen, versio
       <div class="actions"><button disabled={!connected} onClick={() => send({ type: "snapshots", action: "open" })}>打开截图文件夹</button></div>
     </section>}
     <SecondScreenBlock status={secondScreen} connected={connected} send={send} />
+    {bilibili !== null && <section class="block settings">
+      <header><h2>B 站账号</h2><span class="muted" role="status">{bilibili ? "已登录" : "没有登录"}</span></header>
+      <p class="muted">从 B 站视频导入阵容时用。不登录也能导入，但画面只有 480P，也读不了字幕，要靠听。登录在 B 站自己的页面上进行，登录状态只存在本机，只用来打开你要导入的视频。</p>
+      <div class="actions">{bilibili
+        ? <button disabled={!connected} onClick={() => send({ type: "bilibili", action: "signOut" })}>退出登录</button>
+        : <button disabled={!connected} onClick={() => send({ type: "bilibili", action: "signIn" })}>登录 B 站</button>}</div>
+    </section>}
     <section class="block">
       <p class="muted">{appVersion ? `TFT Master ${appVersion} · ` : ""}{version ? `数据版本 ${version}` : "游戏数据还没加载"}</p>
       {library && <p class="muted">正在用「{library.name}」，{library.lineups} 套阵容{library.own ? "" : "（攻略库文件夹里没有能用的库）"}</p>}

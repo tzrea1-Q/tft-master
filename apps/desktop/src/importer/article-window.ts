@@ -6,6 +6,7 @@
 import { BrowserWindow, session } from "electron";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { ArticlePicture, OpenArticle } from "./article.ts";
+import { pageCalls } from "./page-calls.ts";
 
 /** What article2md says of the page. */
 interface Extracted {
@@ -56,29 +57,13 @@ export function articleOpener(preload: string): OpenArticle {
       if (!/^https?:/.test(event.url)) event.preventDefault();
     });
 
-    let nextId = 1;
-    const waiting = new Map<number, (answer: { value?: unknown; error?: string }) => void>();
-    const gone = () => new Error(signal?.aborted ? "已取消" : "文章的窗口关掉了，没有读完");
-    win.on("closed", () => {
-      for (const answer of waiting.values()) answer({ error: "closed" });
-    });
-    webContents.ipc.on("article", (_event, id: number, answer: { value?: unknown; error?: string }) => waiting.get(id)?.(answer));
-    /** Null when the page does not answer: it is still loading, or went on to another. */
-    const ask = async <T>(name: string, ...args: unknown[]): Promise<T | null> => {
-      if (win.isDestroyed()) throw gone();
-      const id = nextId++;
-      const answer = await new Promise<{ value?: unknown }>((resolve) => {
-        const timer = setTimeout(() => resolve({}), name === "extract" ? POLL_MS * 3 : CALL_MS);
-        waiting.set(id, (a) => {
-          clearTimeout(timer);
-          resolve(a);
-        });
-        webContents.send("article", id, name, ...args);
+    const call = pageCalls(win, "article", () => new Error(signal?.aborted ? "已取消" : "文章的窗口关掉了，没有读完"));
+    /** Null also when it goes wrong in the page: it is still loading, or went on to another. */
+    const ask = <T>(name: string, ...args: unknown[]): Promise<T | null> =>
+      call<T>(name, args, name === "extract" ? POLL_MS * 3 : CALL_MS).catch((error: unknown) => {
+        if (win.isDestroyed()) throw error;
+        return null;
       });
-      waiting.delete(id);
-      if (win.isDestroyed()) throw gone();
-      return (answer.value as T | undefined) ?? null;
-    };
 
     const close = () => void (win.isDestroyed() || win.destroy());
     signal?.addEventListener("abort", close, { once: true });

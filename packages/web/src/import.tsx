@@ -1,5 +1,5 @@
 // Importing a guide: pictures picked or pasted (S36) or the link to an article
-// (S37) go to the desktop app, which reads them and has the model put them on
+// (S37) or a video (S38) go to the desktop app, which reads them and has the model put them on
 // the guide skeleton. What comes back is shown next to the pictures, with what
 // to doubt, and goes into a library only when the user saves it.
 
@@ -113,7 +113,7 @@ async function importPictures(files: readonly File[]): Promise<void> {
     async () => ({ pictures: await Promise.all(images.map(async (f) => ({ name: f.name, png: await toPng(f) }))) }));
 }
 
-async function importArticle(url: string): Promise<void> {
+async function importLink(url: string): Promise<void> {
   if (!url.trim() || job?.state === "reading") return;
   await start([], async () => ({ url }));
 }
@@ -141,7 +141,7 @@ export function ImportPanel({ catalog, own, into, disabled, send }: {
     return () => window.removeEventListener("paste", paste);
   }, []);
 
-  if (!library) return <p class="muted">在「设置」里新建一个自己的库，就能从一图流和公众号文章导入攻略。</p>;
+  if (!library) return <p class="muted">在「设置」里新建一个自己的库，就能从一图流、公众号文章和 B 站视频导入攻略。</p>;
   // More may have come in since this was drawn.
   const change = (index: number, draft: ImportDraft | null) => {
     if (!job) return;
@@ -162,12 +162,12 @@ export function ImportPanel({ catalog, own, into, disabled, send }: {
     </div>
     <form class="actions" onSubmit={(e) => {
       e.preventDefault();
-      void importArticle(link);
+      void importLink(link);
       setLink("");
     }}>
-      <input type="text" aria-label="文章链接" placeholder="公众号文章的链接" value={link} maxLength={4000} disabled={disabled || now?.state === "reading"}
+      <input type="text" aria-label="文章或视频链接" placeholder="公众号文章或 B 站视频的链接" value={link} maxLength={4000} disabled={disabled || now?.state === "reading"}
         onInput={(e) => setLink(e.currentTarget.value)} />
-      <button disabled={disabled || now?.state === "reading" || !link.trim()}>导入文章</button>
+      <button disabled={disabled || now?.state === "reading" || !link.trim()}>导入</button>
     </form>
     {now && <section aria-label="导入" aria-busy={now.state === "reading"}>
       <Pictures urls={now.pictures} />
@@ -265,7 +265,7 @@ function Draft({ draft, catalog, disabled, exists, library, onChange, onSave, on
   const [source] = (guide.sources ?? []) as { kind: string; title?: string; author?: string; publishedAt?: string; url?: string }[];
 
   return <article class="draft" aria-label={guide.name}>
-    {source?.kind === "article" && <p class="muted">来自《{source.title}》{[source.author, source.publishedAt].filter(Boolean).map((t) => ` · ${t}`).join("")}</p>}
+    {(source?.kind === "article" || source?.kind === "video") && <p class="muted">来自《{source.title}》{[source.author, source.publishedAt].filter(Boolean).map((t) => ` · ${t}`).join("")}</p>}
     <Pictures urls={draft.pictures ?? []} />
     <label>名字<input value={guide.name} maxLength={60} onInput={(e) => set("name", e.currentTarget.value)} /></label>
     <div class="fields">

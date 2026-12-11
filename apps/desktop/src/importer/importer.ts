@@ -7,13 +7,15 @@ import type { LlmConfig, Usage } from "@tft-master/coach";
 import { costOf, DEEPSEEK_FLASH_PEAK } from "@tft-master/coach";
 import type { ImportDraft, ImportEvent, ImportResult } from "@tft-master/core";
 import type { GameDatabase, GuideSource, TeamCodeTable } from "@tft-master/data";
-import { MAX_LINEUPS, namesOf, outline, structure, toDrafts, type Material } from "@tft-master/importer";
+import { MAX_LINEUPS, namesOf, outline, SPEECH_YUAN_PER_HOUR, structure, toDrafts, transcribe, type Material } from "@tft-master/importer";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { videoUrl } from "./bilibili.ts";
 import { articleKey, articleText, articleUrl, type ArticlePage, type OpenArticle } from "./article.ts";
 import type { FromImporter, ImportProcess } from "./messages.ts";
 import type { ReadPicture } from "./picture.ts";
+import { clock, transcript, type OpenVideo } from "./video.ts";
 
 export interface ImporterOptions {
   start: () => ImportProcess;
@@ -23,6 +25,7 @@ export interface ImporterOptions {
   icons: (db: GameDatabase) => Promise<[string, Uint8Array][]>;
   /** Opens an article to read; absent where there is no window to open it in. */
   openArticle?: OpenArticle | null;
+  openVideo?: OpenVideo | null;
   /** The libraries' folder: sources are kept in `sources/` in it. */
   dir: string;
   fetch?: typeof fetch;
@@ -38,10 +41,30 @@ export interface PictureFile {
 export type Tell = (event: Extract<ImportEvent, { say: string } | { drafts: ImportDraft[] }>) => void;
 
 interface FoundPicture {
-  url: string;
-  hash: string;
-  png: Uint8Array;
+  /** The same picture has the same one when the source is imported again. */
+  id: string;
+  /** A small JPEG, to tell what it is about. */
   small: Uint8Array;
+  /** Said of it when the pictures are sorted. */
+  label?: string;
+  png: () => Promise<Uint8Array>;
+}
+
+/** An article or a video: text and pictures that may be about several lineups. */
+interface Source {
+  kind: "article" | "video";
+  title: string;
+  origin: GuideSource;
+  pictures: FoundPicture[];
+  /** What it says, with the places of these of its pictures. */
+  text: (shown: readonly number[]) => string;
+  /** The whole of what it says, as kept next to the libraries. */
+  file: string;
+  /** What a lineup is known by when the source is imported again. */
+  key: (lineup: { name: string | null; first: FoundPicture | undefined }) => string;
+  problems: string[];
+  /** Yuan spent so far other than on the model. */
+  spent: number;
 }
 
 const IDLE_MS = 3 * 60_000;
@@ -65,9 +88,9 @@ async function answered<T>(ask: (signal: AbortSignal) => Promise<T>, signal?: Ab
 }
 
 /** An article's pictures that may be guides, in its order and each once. */
-async function picturesOf(page: ArticlePage, say: (text: string) => void, signal?: AbortSignal): Promise<FoundPicture[]> {
+async function picturesOf(page: ArticlePage, say: (text: string) => void, signal?: AbortSignal): Promise<(FoundPicture & { url: string })[]> {
   const urls = page.images.slice(0, MAX_PICTURES);
-  const found: (FoundPicture | null)[] = urls.map(() => null);
+  const found: (FoundPicture & { url: string } | null)[] = urls.map(() => null);
   let next = 0;
   let got = 0;
   await Promise.all(Array.from({ length: Math.min(FETCH_AT_ONCE, urls.length) }, async () => {
@@ -76,11 +99,11 @@ async function picturesOf(page: ArticlePage, say: (text: string) => void, signal
       const i = next++;
       const picture = await page.picture(urls[i]!);
       say(`正在取文章里的图，${++got} / ${urls.length}…`);
-      if (picture) found[i] = { url: urls[i]!, hash: sha256(picture.png), ...picture };
+      if (picture) found[i] = { url: urls[i]!, id: sha256(picture.png), small: picture.small, png: async () => picture.png };
     }
   }));
   const seen = new Set<string>();
-  return found.filter((f): f is FoundPicture => f !== null && !seen.has(f.hash) && Boolean(seen.add(f.hash)));
+  return found.filter((f) => f !== null).filter((f) => !seen.has(f.id) && Boolean(seen.add(f.id)));
 }
 
 export class GuideImporter {
@@ -120,46 +143,119 @@ export class GuideImporter {
     return this.result(drafts.length, problems, usages, started);
   }
 
+  /** The lineups in what a link leads to: a video on Bilibili, or an article. */
+  async link(pasted: string, tell: Tell, signal?: AbortSignal): Promise<ImportResult> {
+    const video = videoUrl(pasted);
+    return video ? this.video(video, tell, signal) : this.article(pasted, tell, signal);
+  }
+
   /** The lineups in an article, each told as soon as it is ready (S37). */
-  async article(pasted: string, tell: Tell, signal?: AbortSignal): Promise<ImportResult> {
+  private async article(pasted: string, tell: Tell, signal?: AbortSignal): Promise<ImportResult> {
     const started = performance.now();
     const url = articleUrl(pasted);
     const llm = this.config();
-    const { db } = this.ready();
     if (!this.opts.openArticle) throw new Error("从链接导入要在桌面程序里做");
     const say = (text: string) => tell({ say: text });
     const page = await this.opts.openArticle(url, { ...(signal && { signal }), say });
-    let found: FoundPicture[];
+    let found: (FoundPicture & { url: string })[];
     try {
       found = await picturesOf(page, say, signal);
     } finally {
       page.close();
     }
-    const text = articleText(page.markdown, found.map((f) => f.url));
+    const text = (shown: readonly number[]) => articleText(page.markdown, shown.map((i) => found[i]!.url));
     const title = page.title || "文章";
-    if (!found.length && namesOf(db).within("unit", text).length < 4) throw new Error("这个页面上没有看到阵容攻略");
+    if (!found.length && !this.mentionsLineup(text([]))) throw new Error("这个页面上没有看到阵容攻略");
+    return this.lineups({
+      kind: "article", title, pictures: found, text, problems: [], spent: 0,
+      file: await this.keepText(title, url, [page.author, page.published], page.markdown),
+      origin: { kind: "article", title, url, ...(page.author && { author: page.author }), ...(page.published && { publishedAt: page.published }) },
+      // Wherever in the article the picture then is.
+      key: ({ first }) => `${articleKey(url)} ${first?.id ?? ""}`,
+    }, llm, tell, started, signal);
+  }
 
-    const problems: string[] = [];
+  /** The lineups in a video: what is said in it, and the pictures it shows (S38). */
+  private async video(url: string, tell: Tell, signal?: AbortSignal): Promise<ImportResult> {
+    const started = performance.now();
+    const llm = this.config();
+    if (!this.opts.openVideo) throw new Error("从链接导入要在桌面程序里做");
+    const say = (text: string) => tell({ say: text });
+    const video = await this.opts.openVideo(url, { ...(signal && { signal }), say });
+    try {
+      const problems: string[] = [];
+      let spent = 0;
+      let lines = video.subtitles;
+      if (!lines) {
+        say("没有字幕，正在取视频的声音…");
+        const pieces = await video.sound();
+        spent = (pieces.reduce((sum, p) => sum + p.seconds, 0) / 3600) * SPEECH_YUAN_PER_HOUR;
+        say("正在听视频里说了什么…");
+        try {
+          lines = await transcribe({
+            config: llm, pieces, ...(signal && { signal }), ...(this.opts.fetch && { fetch: this.opts.fetch }),
+            on: (done) => say(`正在听视频里说了什么，${done} / ${pieces.length}…`),
+          });
+        } catch (error) {
+          signal?.throwIfAborted();
+          lines = [];
+          spent = 0;
+          problems.push(`没有听出视频里说了什么，只看了画面：${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+      const said = video.subtitles ? transcript(lines) : lines.map((l) => `[${clock(l.from)}] ${l.text}`).join("\n");
+      say("正在找画面里的阵容图…");
+      const stills = await video.stills();
+      if (!stills.length && !this.mentionsLineup(said)) throw new Error("这个视频里没有听到或看到阵容");
+      if (!video.signedIn && video.height < 720) problems.push("没有登录 B 站，只能看清晰度低的画面，也读不了字幕。在「设置」里登录后再导入会更准");
+      const about = video.description ? `简介：${video.description}\n\n${said}` : said;
+      const link = video.page > 1 ? `${video.url}?p=${video.page}` : video.url;
+      return await this.lineups({
+        kind: "video", title: video.title, problems, spent, text: () => about,
+        pictures: stills.map((still) => ({
+          id: clock(still.at), small: still.small, label: `${clock(still.from)} 到 ${clock(still.to)}`, png: () => video.frame(still.at),
+        })),
+        file: await this.keepText(video.title, link, [video.author, video.published], about),
+        origin: {
+          kind: "video", title: video.title, url: link, ...(video.author && { author: video.author }), ...(video.published && { publishedAt: video.published }),
+        },
+        // Which moment is taken depends on how sharp the picture was to be had.
+        key: ({ name }) => `${video.bvid} ${video.page} ${name ?? ""}`,
+      }, llm, tell, started, signal);
+    } finally {
+      video.close();
+    }
+  }
+
+  private mentionsLineup(text: string): boolean {
+    return namesOf(this.ready().db).within("unit", text).length >= 4;
+  }
+
+  private keepText(title: string, url: string, by: string[], body: string): Promise<string> {
+    const heading = [`# ${title}`, url, by.filter(Boolean).join(" ")].filter(Boolean).join("\n\n");
+    return this.keep(new TextEncoder().encode(`${heading}\n\n${body}`), "md");
+  }
+
+  /** Sorts a source's pictures by lineup, then reads and structures one lineup at a time, telling each as soon as it is ready. */
+  private async lineups(source: Source, llm: LlmConfig, tell: Tell, started: number, signal?: AbortSignal): Promise<ImportResult> {
+    const { title, pictures: found, problems } = source;
+    const say = (text: string) => tell({ say: text });
     const usages: Usage[] = [];
     let entries: { name: string | null; pictures: number[] }[] = [{ name: null, pictures: found.map((_, i) => i) }];
-    if (found.length > 1) {
+    if (found.length > 1 || source.kind === "video") {
       say(`正在看 ${found.length} 张图分别讲哪套阵容…`);
       const sorted = await answered((s) => outline({
-        config: llm, title, text, pictures: found.map((f) => `data:image/jpeg;base64,${Buffer.from(f.small).toString("base64")}`),
+        config: llm, kind: source.kind, title, text: source.text(found.map((_, i) => i)),
+        pictures: found.map((f) => ({ url: `data:image/jpeg;base64,${Buffer.from(f.small).toString("base64")}`, ...(f.label && { label: f.label }) })),
         signal: s, ...(this.opts.fetch && { fetch: this.opts.fetch }),
       }), signal);
       usages.push(...sorted.usages);
       entries = sorted.lineups.slice(0, MAX_LINEUPS);
-      if (!entries.length) throw new Error("文章里没有找到阵容");
-      for (const { name } of sorted.lineups.slice(MAX_LINEUPS)) problems.push(`文章里的阵容太多，「${name}」没有导入`);
+      if (!entries.length) throw new Error(source.kind === "video" ? "视频里没有找到阵容" : "文章里没有找到阵容");
+      for (const { name } of sorted.lineups.slice(MAX_LINEUPS)) problems.push(`阵容太多，「${name}」没有导入`);
     }
 
-    const heading = [`# ${title}`, url, [page.author, page.published].filter(Boolean).join(" ")].filter(Boolean).join("\n\n");
-    const article = await this.keep(new TextEncoder().encode(`${heading}\n\n${page.markdown}`), "md");
-    const origin: GuideSource = {
-      kind: "article", title, url, ...(page.author && { author: page.author }), ...(page.published && { publishedAt: page.published }),
-    };
-    const read = new Map<number, ReadPicture>();
+    const read = new Map<number, { picture: ReadPicture; file: string }>();
     const keys = new Set<string>();
     const asked: Promise<void>[] = [];
     let failure: unknown = null;
@@ -177,31 +273,32 @@ export class GuideImporter {
             entries.length > 1 ? `共 ${entries.length} 套阵容，正在读第 ${n + 1} 套${entry.name ? `「${entry.name}」` : ""}` : "正在读图",
             entry.pictures.length > 1 ? `（图 ${k + 1} / ${entry.pictures.length}）` : "", "…",
           ].join(""));
-          read.set(i, await this.read(found[i]!.png, signal));
+          const png = await found[i]!.png();
+          read.set(i, { picture: await this.read(png, signal), file: await this.keep(png, "png") });
         }
       } catch (error) {
         left(error);
         continue;
       }
-      const pictures = entry.pictures.map((i) => read.get(i)!);
-      // Known again by its first picture, wherever in the article it then is.
-      const first = entry.pictures[0];
-      let key = `${articleKey(url)} ${first === undefined ? "" : found[first]!.hash}`;
+      const seen = entry.pictures.map((i) => read.get(i)!);
+      const pictures = seen.map((r) => r.picture);
+      let key = source.key({ name: entry.name, first: found[entry.pictures[0] ?? -1] });
       while (keys.has(key)) key += "+";
       keys.add(key);
       const before = asked.at(-1);
       asked.push((async () => {
         try {
-          const kept = await Promise.all(entry.pictures.map((i) => this.keep(found[i]!.png, "png")));
-          // Their places in the text go by the pictures sent along, not by those in the article.
-          const about = articleText(page.markdown, entry.pictures.map((i) => found[i]!.url));
           const got = await this.structure(
-            { title, text: about, pictures, ...(entry.name && entries.length > 1 && { only: entry.name }) },
-            { ...origin, key, files: [...kept, article] }, llm, signal,
+            {
+              // Their places in the text go by the pictures sent along, not by those in the source.
+              title, text: source.text(entry.pictures), pictures, ...(source.kind === "video" && { spoken: true }),
+              ...(entry.name && entries.length > 1 && { only: entry.name }),
+            },
+            { ...source.origin, key, files: [...seen.map((r) => r.file), source.file] }, llm, signal,
           );
           usages.push(...got.usages);
           problems.push(...got.problems);
-          // In the article's order, though a later one may be done first.
+          // In the source's order, though a later one may be done first.
           await before?.catch(() => {});
           count += got.drafts.length;
           tell({ drafts: got.drafts.map((d) => ({ ...d, pictures: pictures.map((p) => p.image) })) });
@@ -215,7 +312,7 @@ export class GuideImporter {
     say(entries.length > 1 ? "图都读完了，正在整理最后几套…" : "正在整理，一般要半分钟…");
     await Promise.all(asked);
     if (!count && failure) throw failure;
-    return this.result(count, problems, usages, started);
+    return this.result(count, problems, usages, started, source.spent);
   }
 
   /** What a source says, put on the skeleton. Shared by every kind of source. */
@@ -231,10 +328,10 @@ export class GuideImporter {
     return { drafts, problems, usages: said.usages };
   }
 
-  private result(lineups: number, problems: string[], usages: Usage[], started: number): ImportResult {
+  private result(lineups: number, problems: string[], usages: Usage[], started: number, spent = 0): ImportResult {
     const seconds = Math.round((performance.now() - started) / 1000);
     this.opts.log?.(`Imported ${lineups} lineups in ${seconds} s`);
-    return { problems, seconds, yuan: usages.length ? usages.reduce((sum, u) => sum + costOf(u, DEEPSEEK_FLASH_PEAK), 0) : null };
+    return { problems, seconds, yuan: usages.length || spent ? usages.reduce((sum, u) => sum + costOf(u, DEEPSEEK_FLASH_PEAK), spent) : null };
   }
 
   /** Without thinking, whatever the coach is set to: as accurate on what is laid out for it here, and far faster and cheaper (S36). */

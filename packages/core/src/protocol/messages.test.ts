@@ -57,6 +57,8 @@ describe("parseClientMessage", () => {
 
   it("accepts opening, closing and readdressing the second screen, and nothing else", () => {
     const parse = (m: unknown) => parseClientMessage(JSON.stringify(m));
+    expect(parse({ type: "bilibili", action: "signIn" })).toEqual({ type: "bilibili", action: "signIn" });
+    expect(parse({ type: "bilibili", action: "cookie" })).toBeNull();
     expect(parse({ type: "secondScreen", enabled: true })).toEqual({ type: "secondScreen", enabled: true });
     expect(parse({ type: "secondScreen", action: "reset" })).toEqual({ type: "secondScreen", action: "reset" });
     expect(parse({ type: "secondScreen", enabled: "yes" })).toBeNull();

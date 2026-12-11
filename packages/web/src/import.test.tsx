@@ -73,8 +73,8 @@ test("shows an article's lineups as they are ready, each next to its pictures", 
   const tell = (e: ImportEvent) => writer.write(new TextEncoder().encode(`${JSON.stringify(e)}\n`));
   answer = () => new Response(body.readable);
   const sent = open();
-  fireEvent.input(screen.getByLabelText("文章链接"), { target: { value: "https://mp.weixin.qq.com/s/abc" } });
-  fireEvent.click(screen.getByText("导入文章"));
+  fireEvent.input(screen.getByLabelText("文章或视频链接"), { target: { value: "https://mp.weixin.qq.com/s/abc" } });
+  fireEvent.click(screen.getByText("导入"));
   void tell({ say: "共 2 套阵容，正在读第 1 套…" });
   expect(await screen.findByText("共 2 套阵容，正在读第 1 套…")).toBeTruthy();
   expect(JSON.parse((vi.mocked(fetch).mock.calls[0]![1] as { body: string }).body)).toEqual({ url: "https://mp.weixin.qq.com/s/abc" });
