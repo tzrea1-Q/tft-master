@@ -10,7 +10,8 @@ import type { Pixels } from "@tft-master/vision";
 import { vocabulary } from "@tft-master/vision/hud";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { GuideImporter, type PictureFile } from "./importer/importer.ts";
+import type { OpenArticle } from "./importer/article.ts";
+import { GuideImporter, type PictureFile, type Tell } from "./importer/importer.ts";
 import type { ImportProcess } from "./importer/messages.ts";
 import { itemIcons } from "./item-icons.ts";
 import { artCache } from "./art.ts";
@@ -55,6 +56,8 @@ export interface ServicesOptions {
   startScreen?: (() => ScreenProcess) | null;
   /** Starts the process that reads guides' pictures (S36); absent: nothing can be imported. */
   startImporter?: (() => ImportProcess) | null;
+  /** Opens articles to import from (S37); absent without windows. */
+  openArticle?: OpenArticle | null;
   log?: (line: string) => void;
   /** Shown on the settings page. */
   appVersion?: string;
@@ -122,14 +125,17 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
   // Kept next to the database; nothing to show without one (smoke test).
   const art = opts.cacheDir ? artCache({ dir: join(opts.settingsDir, "art") }) : null;
   const importer = opts.startImporter && art
-    ? new GuideImporter({ start: opts.startImporter, llm: () => coach.llmConfig, icons: (db) => itemIcons(db.items, art), dir: librariesDir, log })
+    ? new GuideImporter({ start: opts.startImporter, llm: () => coach.llmConfig, icons: (db) => itemIcons(db.items, art), openArticle: opts.openArticle ?? null, dir: librariesDir, log })
     : null;
   const server = await startServer({
     session,
     staticDir: opts.staticDir,
     port: opts.port,
     art,
-    ...(importer && { onImport: (body: unknown, signal: AbortSignal) => importer.pictures(pictureFiles(body), signal) }),
+    ...(importer && { onImport: (body: unknown, tell: Tell, signal: AbortSignal) => {
+      const { url } = (body ?? {}) as { url?: unknown };
+      return typeof url === "string" ? importer.article(url.slice(0, 4000), tell, signal) : importer.pictures(pictureFiles(body), tell, signal);
+    } }),
     onClient: (message, ctx) => {
       if (message.type === "guides") {
         if (!ctx.local) return;

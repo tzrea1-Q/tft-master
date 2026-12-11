@@ -43,11 +43,12 @@ flowchart LR
    - 回答里的动作要过引擎校验，命中硬问题就重写一次。
 5. **对局记录**（`packages/record`，`node:sqlite`）每个备战阶段存一帧：合并后的状态、对局文件的原始快照、教练的回答。每局还按内容存下当时在用的阵容攻略（换库或改攻略时再存一版），复盘按当时的版本算。
 6. **复盘**（`packages/review`）从一局记录算出带回合出处的事实（包括攻略的退路哪回合成立、当时转了没有）。复盘教练只能引用这些事实，`checkReview` 核对它引用的回合、对手、弈子和阵容名，对不上就重写一次。
-7. **导入攻略**（`packages/importer`）和对局无关，用户在「阵容」页选图时才运行：
+7. **导入攻略**（`packages/importer`）和对局无关，用户在「阵容」页选图或粘贴文章链接时才运行：
+   - 文章在一个单独的窗口里打开（`importer/article-window.ts`），预加载脚本 `article-page.js` 用 article2md 取出正文、作者和发布时间；图多时先让模型看缩小的图，分清哪几张讲哪一套（`outline.ts`），再一套一套往下走；
    - 图片进程读出文字（竖排的名字切开、横着拼好再读）、装备图标和阵容码，按棋盘上名字的坐标算出站位；
    - 模型（不思考模式）只负责说清什么是什么，填进攻略骨架；
    - `toDrafts` 按赛季名表核对：名字对不上的不写，只有模型这么说的标「存疑」；站位只用本机算出的；
-   - 页面给用户对照原图确认，确认后才写进自定义库。
+   - 页面给用户对照原图确认，确认后才写进自定义库；`/import` 按行返回进度和已经整理好的阵容（`ImportEvent`）。
 
 ## 进程
 
@@ -56,6 +57,7 @@ flowchart LR
 | Electron 主进程（`apps/desktop/src/main.ts` → `services.ts`） | `Session`（状态 + 建议）、`Coach`、`Recorder`、`Reviews`、本地服务 `server.ts`、美术缓存 `art.ts` |
 | 屏幕识别（utilityProcess，`apps/desktop/src/screen/process.ts`） | 每 1.5 秒截两小块（回合编号、底栏）和装备栏，用 PP-OCRv5（onnxruntime-web）读出数字和名字，再用名表纠错；Win32 调用（`win32.ts`，koffi）只问前台窗口在哪、截屏幕 DC |
 | 攻略图片识别（utilityProcess，`apps/desktop/src/importer/process.ts`） | 导入时才启动，读一张图要 5–35 秒；闲置 3 分钟后退出 |
+| 文章窗口（BrowserWindow，`importer/article-window.ts`） | 导入文章时才打开，平时不显示，网站要验证时才弹出；独立的 Cookie 分区 `persist:articles`，沙箱、不给任何权限，只把预加载脚本取出的文字和图片交给主进程 |
 | 窗口（BrowserWindow） | 加载本地服务上的页面，地址带每次启动都换的 token，只听 127.0.0.1 |
 | 第二屏（可选，`second-screen.ts`） | 另在所有网卡上听一个端口，有自己的 token，端口和 token 跨启动不变 |
 
@@ -76,7 +78,7 @@ flowchart LR
 | `packages/web` | Preact 页面：对局、阵容、棋子、复盘、设置 | core |
 | `apps/desktop` | Electron 主进程，把以上串起来；评测脚本 `eval-games.ts`、`review-games.ts`、`import-images.ts` | 全部（打包时 bundle） |
 
-库包直接以 TS 源码导出，不单独构建；桌面端用 esbuild 打成 `dist/main.cjs`、`dist/screen.cjs` 和 `dist/import.cjs`。唯一的生产依赖是 koffi（原生模块，不能 bundle）。
+库包直接以 TS 源码导出，不单独构建；桌面端用 esbuild 打成 `dist/main.cjs`、`dist/screen.cjs` 和 `dist/import.cjs`，文章窗口的预加载脚本打成 `dist/article-page.js`。唯一的生产依赖是 koffi（原生模块，不能 bundle）。
 
 ## 设计依据
 

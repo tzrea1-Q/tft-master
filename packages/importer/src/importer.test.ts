@@ -34,6 +34,8 @@ describe("names", () => {
     expect(names.resolve("unit", "阿理")).toBeNull();
     expect(names.resolve("unit", "格雷")).toBe("graves");
     expect(names.resolve("unit", "格")).toBeNull();
+    expect(names.resolve("unit", "格雷福斯(KDA)")).toBe("graves");
+    expect(names.resolve("unit", "(KDA)")).toBeNull();
     // What a trait puts on the board is no unit.
     expect(names.resolve("unit", "邦戈鼓")).toBeNull();
     expect(names.closest("董欧", ["ahri", "garen", "leona"])).toBe("leona");

@@ -2,7 +2,7 @@
 // the same page from here and get state over /ws. It listens on 127.0.0.1 unless
 // the second screen is turned on; every socket must present the session token.
 
-import { parseClientMessage, type ClientMessage, type ServerMessage } from "@tft-master/core";
+import { parseClientMessage, type ClientMessage, type ImportEvent, type ImportResult, type ServerMessage } from "@tft-master/core";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -22,8 +22,8 @@ export interface ServerOptions {
   token?: string;
   /** Answers /art/ paths (artCache); absent: those are not found. */
   art?: ((pathname: string) => Promise<Buffer | null>) | null;
-  /** Imports a guide from what a page on this machine sends (S36); throws with what to tell the user. */
-  onImport?: (body: unknown, signal: AbortSignal) => Promise<unknown>;
+  /** Imports a guide from what a page on this machine sends (S36), telling how it gets on; throws with what to tell the user. */
+  onImport?: (body: unknown, tell: (event: ImportEvent) => void, signal: AbortSignal) => Promise<ImportResult>;
   /** Messages other than manual entry (questions, settings). `local`: from this machine; `reply` answers that page only. */
   onClient?: (message: Exclude<ClientMessage, { type: "manual" }>, ctx: ClientContext) => void;
 }
@@ -151,10 +151,15 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   };
   // Only this machine's window imports: a phone on the network has no business writing here.
   const serveImport = async (req: IncomingMessage, res: ServerResponse) => {
-    const answer = (status: number, body: unknown) => {
+    // One JSON object to a line, sent as they come; the status is that of the first.
+    const line = (status: number, event: ImportEvent) => {
       if (res.destroyed) return;
-      res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-      res.end(JSON.stringify(body));
+      if (!res.headersSent) res.writeHead(status, { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" });
+      res.write(`${JSON.stringify(event)}\n`);
+    };
+    const answer = (status: number, event: ImportEvent) => {
+      line(status, event);
+      res.end();
     };
     const given = new URL(req.url ?? "/", "http://x").searchParams.get("t");
     if (req.method !== "POST" || !opts.onImport) return answer(404, { error: "没有这个功能" });
@@ -162,7 +167,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const gone = new AbortController();
     res.on("close", () => gone.abort());
     try {
-      answer(200, await opts.onImport(JSON.parse(await readBody(req, MAX_IMPORT)), gone.signal));
+      const body: unknown = JSON.parse(await readBody(req, MAX_IMPORT));
+      answer(200, { done: await opts.onImport(body, (event) => line(200, event), gone.signal) });
     } catch (error) {
       answer(400, { error: error instanceof Error ? error.message : String(error) });
     }

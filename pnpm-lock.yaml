@@ -6,6 +6,10 @@ settings:
 
 overrides:
   '@electron/get@^3': ^3.1.0
+  article2md>playwright: '-'
+  article2md>jsdom: '-'
+  article2md>@modelcontextprotocol/sdk: '-'
+  article2md>zod: '-'
 
 importers:
 
@@ -69,6 +73,9 @@ importers:
       '@types/ws':
         specifier: ^8.18.2
         version: 8.18.2
+      article2md:
+        specifier: github:tzrea1-Q/article2md#2a0c4fcda580eade7405f38a526d20d01a853cca
+        version: https://codeload.github.com/tzrea1-Q/article2md/tar.gz/2a0c4fcda580eade7405f38a526d20d01a853cca
       electron:
         specifier: ^45.6.1
         version: 45.6.1(supports-color@7.1.0)
@@ -613,6 +620,13 @@ packages:
     resolution: {integrity: sha512-9QOtNffcOF/c1seMCDnjckb3R9WHcG34tky+FHpNKKCW0wc/scYLwMtO+ptyGUfMW0/b/n4qRiALlaFHc9Oj7Q==}
     engines: {node: '>= 10.0.0'}
 
+  '@mixmark-io/domino@2.3.0':
+    resolution: {integrity: sha512-O6F8Yv5+hw4yegCsSNg52Jc7r3JSL1S5ZnO6uY5AHtEMz0ujWQOwpT43l0TAzW/HoK3HokTsZD32fPqnDl0l7w==}
+
+  '@mozilla/readability@0.6.0':
+    resolution: {integrity: sha512-juG5VWh4qAivzTAeMzvY9xs9HY5rAcr2E4I7tiSSCokRFi7XIZCAu92ZkSTsIj1OPceCifL3cpfteP3pDT9/QQ==}
+    engines: {node: '>=14.0.0'}
+
   '@noble/hashes@1.8.0':
     resolution: {integrity: sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==}
     engines: {node: ^14.21.3 || >=16}
@@ -1002,6 +1016,12 @@ packages:
 
   aria-query@5.3.0:
     resolution: {integrity: sha512-b0P0sZPKtyu8HkeRAfCq0IfURZK+SuwMjY1UXGBU27wpAiTwQAIlq56IbIO+ytk/JjS1fMR14ee5WBBfKi5J6A==}
+
+  article2md@https://codeload.github.com/tzrea1-Q/article2md/tar.gz/2a0c4fcda580eade7405f38a526d20d01a853cca:
+    resolution: {gitHosted: true, tarball: https://codeload.github.com/tzrea1-Q/article2md/tar.gz/2a0c4fcda580eade7405f38a526d20d01a853cca}
+    version: 0.4.0
+    engines: {node: '>=20.0.0'}
+    hasBin: true
 
   asn1js@3.1.0:
     resolution: {integrity: sha512-HWYi1THkOqguCiO+vwj09ZkQFD2kKEsejYHAYCtX0D80WVdoDnvRc9IukXX/jeb0T9NRWJnRtqwdbHltnFjwXA==}
@@ -2197,6 +2217,13 @@ packages:
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
 
+  turndown-plugin-gfm@1.0.2:
+    resolution: {integrity: sha512-vwz9tfvF7XN/jE0dGoBei3FXWuvll78ohzCZQuOb+ZjWrs3a0XhQVomJEb2Qh4VHTPNRO4GPZh0V7VRbiWwkRg==}
+
+  turndown@7.2.5:
+    resolution: {integrity: sha512-EKZvCCFHh8sWttpAMs10U6niZFJ2cpz8LkCPlylxoG4JcHF50J7EHnnBW3AY1qXtUMu7kDjCp7dnggB1sIbqEQ==}
+    engines: {node: '>=18', npm: '>=9'}
+
   type-check@0.4.0:
     resolution: {integrity: sha512-XleUoc9uwGXqjWwXaUTZAmzMcFZ5858QA2vvx1Ur5xIcixXIP+8LnFDgRplU30us6teqdlskFfu+ae4K79Ooew==}
     engines: {node: '>= 0.8.0'}
@@ -2775,6 +2802,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@mixmark-io/domino@2.3.0': {}
+
+  '@mozilla/readability@0.6.0': {}
+
   '@noble/hashes@1.8.0': {}
 
   '@noble/hashes@1.8.2': {}
@@ -3189,6 +3220,12 @@ snapshots:
   aria-query@5.3.0:
     dependencies:
       dequal: 2.0.3
+
+  article2md@https://codeload.github.com/tzrea1-Q/article2md/tar.gz/2a0c4fcda580eade7405f38a526d20d01a853cca:
+    dependencies:
+      '@mozilla/readability': 0.6.0
+      turndown: 7.2.5
+      turndown-plugin-gfm: 1.0.2
 
   asn1js@3.1.0:
     dependencies:
@@ -4475,6 +4512,12 @@ snapshots:
       typescript: 6.0.3
 
   tslib@2.9.1: {}
+
+  turndown-plugin-gfm@1.0.2: {}
+
+  turndown@7.2.5:
+    dependencies:
+      '@mixmark-io/domino': 2.3.0
 
   type-check@0.4.0:
     dependencies:

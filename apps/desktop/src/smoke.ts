@@ -1,5 +1,6 @@
 import type { App, BrowserWindow } from "electron";
 import type { GameDatabase } from "@tft-master/data";
+import type { OpenArticle } from "./importer/article.ts";
 import type { ImportProcess } from "./importer/messages.ts";
 import type { ScreenProcess } from "./screen/watch.ts";
 
@@ -16,6 +17,8 @@ const DRAW = `(() => {
   g.fillText("TFT 2026", 60, 96);
   return canvas.toDataURL("image/png").split(",")[1];
 })()`;
+const ARTICLE = `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><title>周报</title><article><h1>周报</h1>${
+  "<p>这套阵容前期连败攒钱，四阶段升到八级，搜出两星主力之后再补齐前排，站位上主力放在后排角落。</p>".repeat(8)}</article>`)}`;
 /** No names and no icons: only the text is read. */
 const NO_SEASON = { version: { season: "" }, units: [], traits: [], items: [], augments: [] } as unknown as GameDatabase;
 
@@ -24,9 +27,10 @@ export function isSmokeTest(argv: readonly string[]): boolean {
 }
 
 // Used by CI after installing the Windows package: exit 0 once the window is
-// visible, the UI has rendered state from the local server and the processes that
-// read the screen and guides' pictures can do their work on this machine; exit 1 on failure or timeout.
-export function runSmokeTest(app: App, win: BrowserWindow, screen: ScreenProcess, importer: ImportProcess): void {
+// visible, the UI has rendered state from the local server, the processes that
+// read the screen and guides' pictures can do their work on this machine and an
+// article can be read in a window of its own; exit 1 on failure or timeout.
+export function runSmokeTest(app: App, win: BrowserWindow, screen: ScreenProcess, importer: ImportProcess, openArticle: OpenArticle): void {
   let over = false;
   const fail = (reason: string) => {
     if (over) return;
@@ -56,8 +60,19 @@ export function runSmokeTest(app: App, win: BrowserWindow, screen: ScreenProcess
     console.log(`smoke-test: import read "${text}"`);
     pictureRead = true;
   });
+  let articleRead = false;
+  const readArticle = async (png: string) => {
+    const page = await openArticle(ARTICLE, { say: () => {} });
+    const picture = await page.picture(`data:image/png;base64,${png}`);
+    page.close();
+    if (!page.markdown.includes("四阶段升到八级")) return fail(`article: read "${page.markdown.slice(0, 80)}"`);
+    if (!picture?.png.length || !picture.small.length) return fail("article: no picture");
+    console.log(`smoke-test: article read, ${page.markdown.length} characters`);
+    articleRead = true;
+  };
   win.webContents.once("did-finish-load", () => {
     win.webContents.executeJavaScript(DRAW).then((png: string) => {
+      readArticle(png).catch((error: unknown) => fail(`article: ${String(error)}`));
       importer.send({ type: "season", db: NO_SEASON, teamCodes: null, icons: [] });
       importer.send({ type: "read", id: 1, png: new Uint8Array(Buffer.from(png, "base64")) });
     }, (error: unknown) => fail(`import: ${String(error)}`));
@@ -71,13 +86,14 @@ export function runSmokeTest(app: App, win: BrowserWindow, screen: ScreenProcess
       const ready =
         screenReady &&
         pictureRead &&
+        articleRead &&
         win.isVisible() &&
         (await win.webContents.executeJavaScript(`document.getElementById("app")?.dataset.ready === "true"`));
       if (ready) {
         clearTimeout(timer);
         if (over) return;
         over = true;
-        console.log("smoke-test: OK window shown, UI rendered, screen and pictures readable");
+        console.log("smoke-test: OK window shown, UI rendered, screen, pictures and articles readable");
         app.exit(0);
         return;
       }

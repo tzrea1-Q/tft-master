@@ -13,6 +13,8 @@ export interface Material {
   /** Text of the article, or the video's subtitles. */
   text?: string;
   pictures: { facts: PictureFacts; /** data URL */ image: string }[];
+  /** The one lineup wanted, when the source has several (outline.ts). */
+  only?: string;
 }
 
 /** What the model says, as it comes: every field may be missing or wrong. */
@@ -96,6 +98,7 @@ export function buildImportMessages(material: Material, names: Names): ChatMessa
     parts.push({ type: "text", text: `第 ${i + 1} 张图\n${renderFacts(p.facts, names)}` });
     parts.push({ type: "image_url", image_url: { url: p.image } });
   });
+  if (material.only) parts.push({ type: "text", text: `材料里有好几套阵容，这次只整理「${material.only}」这一套，lineups 里只写它；别的阵容的弈子、装备和打法不要写进来。` });
   return [{ role: "system", content: systemPrompt(names) }, { role: "user", content: parts }];
 }
 
@@ -114,11 +117,17 @@ export function parseLineupsJson(text: string): RawLineup[] | null {
 export async function structure(input: {
   config: LlmConfig; names: Names; material: Material; fetch?: typeof fetch; signal?: AbortSignal;
 }): Promise<Structured> {
-  const messages = buildImportMessages(input.material, input.names);
+  const { value, usages, totalMs } = await askForJson(input, buildImportMessages(input.material, input.names), parseLineupsJson);
+  return { lineups: value, usages, totalMs };
+}
+
+/** An answer that is not the JSON asked for is asked for once more, and so is one that never came:
+ * reading the pictures takes long enough for the connection to have been dropped. */
+export async function askForJson<T>(
+  input: { config: LlmConfig; fetch?: typeof fetch; signal?: AbortSignal }, messages: ChatMessage[], parse: (text: string) => T | null,
+): Promise<{ value: T; usages: Usage[]; totalMs: number }> {
   const usages: Usage[] = [];
   let totalMs = 0;
-  // An answer that is not JSON is asked for once more, and so is one that never came:
-  // reading the pictures takes long enough for the connection to have been dropped.
   for (let attempt = 1; ; attempt++) {
     let result;
     try {
@@ -131,8 +140,8 @@ export async function structure(input: {
     }
     totalMs += result.totalMs;
     if (result.usage) usages.push(result.usage);
-    const lineups = parseLineupsJson(result.text);
-    if (lineups) return { lineups, usages, totalMs };
+    const value = parse(result.text);
+    if (value) return { value, usages, totalMs };
     if (attempt === 2) throw new Error("模型的回答不是要求的格式");
   }
 }

@@ -3,14 +3,15 @@
 // for the user to check. Nothing goes into a library before the user saves it.
 // The pictures are kept next to the libraries, to check a guide against later.
 
-import type { LlmConfig } from "@tft-master/coach";
+import type { LlmConfig, Usage } from "@tft-master/coach";
 import { costOf, DEEPSEEK_FLASH_PEAK } from "@tft-master/coach";
-import type { ImportResult } from "@tft-master/core";
+import type { ImportDraft, ImportEvent, ImportResult } from "@tft-master/core";
 import type { GameDatabase, GuideSource, TeamCodeTable } from "@tft-master/data";
-import { namesOf, structure, toDrafts, type Material } from "@tft-master/importer";
+import { MAX_LINEUPS, namesOf, outline, structure, toDrafts, type Material } from "@tft-master/importer";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { articleKey, articleText, articleUrl, type ArticlePage, type OpenArticle } from "./article.ts";
 import type { FromImporter, ImportProcess } from "./messages.ts";
 import type { ReadPicture } from "./picture.ts";
 
@@ -20,6 +21,8 @@ export interface ImporterOptions {
   llm: () => LlmConfig | null;
   /** The season's item icons, fetched when first needed. */
   icons: (db: GameDatabase) => Promise<[string, Uint8Array][]>;
+  /** Opens an article to read; absent where there is no window to open it in. */
+  openArticle?: OpenArticle | null;
   /** The libraries' folder: sources are kept in `sources/` in it. */
   dir: string;
   fetch?: typeof fetch;
@@ -31,9 +34,54 @@ export interface PictureFile {
   png: Uint8Array;
 }
 
+/** Called as an import gets on. */
+export type Tell = (event: Extract<ImportEvent, { say: string } | { drafts: ImportDraft[] }>) => void;
+
+interface FoundPicture {
+  url: string;
+  hash: string;
+  png: Uint8Array;
+  small: Uint8Array;
+}
+
 const IDLE_MS = 3 * 60_000;
 const READ_MS = 120_000;
 const MODEL_MS = 180_000;
+/** Of one article. */
+const MAX_PICTURES = 60;
+const FETCH_AT_ONCE = 4;
+
+const sha256 = (file: Uint8Array) => createHash("sha256").update(file).digest("hex");
+
+/** Waits for the model as long as it may take, and says it plainly when it does not work out. */
+async function answered<T>(ask: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T> {
+  const timeout = AbortSignal.timeout(MODEL_MS);
+  try {
+    return await ask(signal ? AbortSignal.any([signal, timeout]) : timeout);
+  } catch (error) {
+    if (timeout.aborted) throw new Error("模型太久没有答完，请再试一次", { cause: error });
+    throw new Error(`模型没有整理成功：${error instanceof Error ? error.message : String(error)}`, { cause: error });
+  }
+}
+
+/** An article's pictures that may be guides, in its order and each once. */
+async function picturesOf(page: ArticlePage, say: (text: string) => void, signal?: AbortSignal): Promise<FoundPicture[]> {
+  const urls = page.images.slice(0, MAX_PICTURES);
+  const found: (FoundPicture | null)[] = urls.map(() => null);
+  let next = 0;
+  let got = 0;
+  await Promise.all(Array.from({ length: Math.min(FETCH_AT_ONCE, urls.length) }, async () => {
+    while (next < urls.length) {
+      signal?.throwIfAborted();
+      const i = next++;
+      const picture = await page.picture(urls[i]!);
+      say(`正在取文章里的图，${++got} / ${urls.length}…`);
+      if (picture) found[i] = { url: urls[i]!, hash: sha256(picture.png), ...picture };
+    }
+  }));
+  const seen = new Set<string>();
+  return found.filter((f): f is FoundPicture => f !== null && !seen.has(f.hash) && Boolean(seen.add(f.hash)));
+}
 
 export class GuideImporter {
   private readonly opts: ImporterOptions;
@@ -53,7 +101,7 @@ export class GuideImporter {
   }
 
   /** The lineups in one or more pictures of the same guide. Throws with what to tell the user. */
-  async pictures(files: readonly PictureFile[], signal?: AbortSignal): Promise<ImportResult> {
+  async pictures(files: readonly PictureFile[], tell: Tell, signal?: AbortSignal): Promise<ImportResult> {
     const started = performance.now();
     const hash = createHash("sha256");
     for (const f of files) hash.update(f.png);
@@ -61,35 +109,132 @@ export class GuideImporter {
     const title = files.map((f) => f.name).join("、");
     const llm = this.config();
     const pictures: ReadPicture[] = [];
-    for (const f of files) pictures.push(await this.read(f.png, signal));
-    const kept = await Promise.all(files.map((f) => this.keep(f.png)));
-    return this.structure({ title, pictures }, { key, kind: "image", title, files: kept }, llm, started, signal);
+    for (const f of files) {
+      tell({ say: files.length > 1 ? `正在识别第 ${pictures.length + 1} / ${files.length} 张图…` : "正在识别…" });
+      pictures.push(await this.read(f.png, signal));
+    }
+    const kept = await Promise.all(files.map((f) => this.keep(f.png, "png")));
+    tell({ say: "正在整理，一般要半分钟…" });
+    const { drafts, problems, usages } = await this.structure({ title, pictures }, { key, kind: "image", title, files: kept }, llm, signal);
+    tell({ drafts });
+    return this.result(drafts.length, problems, usages, started);
+  }
+
+  /** The lineups in an article, each told as soon as it is ready (S37). */
+  async article(pasted: string, tell: Tell, signal?: AbortSignal): Promise<ImportResult> {
+    const started = performance.now();
+    const url = articleUrl(pasted);
+    const llm = this.config();
+    const { db } = this.ready();
+    if (!this.opts.openArticle) throw new Error("从链接导入要在桌面程序里做");
+    const say = (text: string) => tell({ say: text });
+    const page = await this.opts.openArticle(url, { ...(signal && { signal }), say });
+    let found: FoundPicture[];
+    try {
+      found = await picturesOf(page, say, signal);
+    } finally {
+      page.close();
+    }
+    const text = articleText(page.markdown, found.map((f) => f.url));
+    const title = page.title || "文章";
+    if (!found.length && namesOf(db).within("unit", text).length < 4) throw new Error("这个页面上没有看到阵容攻略");
+
+    const problems: string[] = [];
+    const usages: Usage[] = [];
+    let entries: { name: string | null; pictures: number[] }[] = [{ name: null, pictures: found.map((_, i) => i) }];
+    if (found.length > 1) {
+      say(`正在看 ${found.length} 张图分别讲哪套阵容…`);
+      const sorted = await answered((s) => outline({
+        config: llm, title, text, pictures: found.map((f) => `data:image/jpeg;base64,${Buffer.from(f.small).toString("base64")}`),
+        signal: s, ...(this.opts.fetch && { fetch: this.opts.fetch }),
+      }), signal);
+      usages.push(...sorted.usages);
+      entries = sorted.lineups.slice(0, MAX_LINEUPS);
+      if (!entries.length) throw new Error("文章里没有找到阵容");
+      for (const { name } of sorted.lineups.slice(MAX_LINEUPS)) problems.push(`文章里的阵容太多，「${name}」没有导入`);
+    }
+
+    const heading = [`# ${title}`, url, [page.author, page.published].filter(Boolean).join(" ")].filter(Boolean).join("\n\n");
+    const article = await this.keep(new TextEncoder().encode(`${heading}\n\n${page.markdown}`), "md");
+    const origin: GuideSource = {
+      kind: "article", title, url, ...(page.author && { author: page.author }), ...(page.published && { publishedAt: page.published }),
+    };
+    const read = new Map<number, ReadPicture>();
+    const keys = new Set<string>();
+    const asked: Promise<void>[] = [];
+    let failure: unknown = null;
+    let count = 0;
+    for (const [n, entry] of entries.entries()) {
+      const left = (error: unknown) => {
+        if (signal?.aborted) throw error;
+        failure = error;
+        problems.push(`「${entry.name ?? title}」没有导入：${error instanceof Error ? error.message : String(error)}`);
+      };
+      try {
+        for (const [k, i] of entry.pictures.entries()) {
+          if (read.has(i)) continue;
+          say([
+            entries.length > 1 ? `共 ${entries.length} 套阵容，正在读第 ${n + 1} 套${entry.name ? `「${entry.name}」` : ""}` : "正在读图",
+            entry.pictures.length > 1 ? `（图 ${k + 1} / ${entry.pictures.length}）` : "", "…",
+          ].join(""));
+          read.set(i, await this.read(found[i]!.png, signal));
+        }
+      } catch (error) {
+        left(error);
+        continue;
+      }
+      const pictures = entry.pictures.map((i) => read.get(i)!);
+      // Known again by its first picture, wherever in the article it then is.
+      const first = entry.pictures[0];
+      let key = `${articleKey(url)} ${first === undefined ? "" : found[first]!.hash}`;
+      while (keys.has(key)) key += "+";
+      keys.add(key);
+      const before = asked.at(-1);
+      asked.push((async () => {
+        try {
+          const kept = await Promise.all(entry.pictures.map((i) => this.keep(found[i]!.png, "png")));
+          // Their places in the text go by the pictures sent along, not by those in the article.
+          const about = articleText(page.markdown, entry.pictures.map((i) => found[i]!.url));
+          const got = await this.structure(
+            { title, text: about, pictures, ...(entry.name && entries.length > 1 && { only: entry.name }) },
+            { ...origin, key, files: [...kept, article] }, llm, signal,
+          );
+          usages.push(...got.usages);
+          problems.push(...got.problems);
+          // In the article's order, though a later one may be done first.
+          await before?.catch(() => {});
+          count += got.drafts.length;
+          tell({ drafts: got.drafts.map((d) => ({ ...d, pictures: pictures.map((p) => p.image) })) });
+        } catch (error) {
+          left(error);
+        }
+      })());
+      // Kept from being reported as unhandled while the next one is read; looked at below.
+      asked.at(-1)!.catch(() => {});
+    }
+    say(entries.length > 1 ? "图都读完了，正在整理最后几套…" : "正在整理，一般要半分钟…");
+    await Promise.all(asked);
+    if (!count && failure) throw failure;
+    return this.result(count, problems, usages, started);
   }
 
   /** What a source says, put on the skeleton. Shared by every kind of source. */
   async structure(
-    material: Material, source: GuideSource & { key: string }, llm: LlmConfig, started: number, signal?: AbortSignal,
-  ): Promise<ImportResult> {
+    material: Material, source: GuideSource & { key: string }, llm: LlmConfig, signal?: AbortSignal,
+  ): Promise<{ drafts: ImportDraft[]; problems: string[]; usages: Usage[] }> {
     const { db } = this.ready();
     const names = namesOf(db);
-    const timeout = AbortSignal.timeout(MODEL_MS);
-    let said;
-    try {
-      said = await structure({
-        config: llm, names, material, signal: signal ? AbortSignal.any([signal, timeout]) : timeout, ...(this.opts.fetch && { fetch: this.opts.fetch }),
-      });
-    } catch (error) {
-      if (timeout.aborted) throw new Error("模型太久没有答完，请再试一次", { cause: error });
-      throw new Error(`模型没有整理成功：${error instanceof Error ? error.message : String(error)}`, { cause: error });
-    }
-    const { drafts, problems } = toDrafts(said.lineups, material, names, db, { ...source, fetchedAt: new Date().toISOString() });
-    if (!said.lineups.length) problems.push("没有找到阵容");
+    const said = await answered((s) => structure({ config: llm, names, material, signal: s, ...(this.opts.fetch && { fetch: this.opts.fetch }) }), signal);
+    const lineups = material.only ? said.lineups.slice(0, 1) : said.lineups;
+    const { drafts, problems } = toDrafts(lineups, material, names, db, { ...source, fetchedAt: new Date().toISOString() });
+    if (!lineups.length) problems.push(material.only ? `「${material.only}」没有整理出来` : "没有找到阵容");
+    return { drafts, problems, usages: said.usages };
+  }
+
+  private result(lineups: number, problems: string[], usages: Usage[], started: number): ImportResult {
     const seconds = Math.round((performance.now() - started) / 1000);
-    this.opts.log?.(`Imported ${source.kind}: ${drafts.length} lineups in ${seconds} s`);
-    return {
-      drafts, problems, seconds,
-      yuan: said.usages.length ? said.usages.reduce((sum, u) => sum + costOf(u, DEEPSEEK_FLASH_PEAK), 0) : null,
-    };
+    this.opts.log?.(`Imported ${lineups} lineups in ${seconds} s`);
+    return { problems, seconds, yuan: usages.length ? usages.reduce((sum, u) => sum + costOf(u, DEEPSEEK_FLASH_PEAK), 0) : null };
   }
 
   /** Without thinking, whatever the coach is set to: as accurate on what is laid out for it here, and far faster and cheaper (S36). */
@@ -121,11 +266,11 @@ export class GuideImporter {
     });
   }
 
-  /** Keeps a picture next to the libraries; returns its path in their folder. */
-  async keep(png: Uint8Array): Promise<string> {
-    const path = `sources/${createHash("sha256").update(png).digest("hex").slice(0, 16)}.png`;
+  /** Keeps a picture or an article's text next to the libraries; returns its path in their folder. */
+  async keep(file: Uint8Array, kind: "png" | "md"): Promise<string> {
+    const path = `sources/${sha256(file).slice(0, 16)}.${kind}`;
     await mkdir(join(this.opts.dir, "sources"), { recursive: true });
-    await writeFile(join(this.opts.dir, path), png);
+    await writeFile(join(this.opts.dir, path), file);
     return path;
   }
 

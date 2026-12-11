@@ -60,7 +60,8 @@ export function namesOf(db: GameDatabase): Names {
   return {
     resolve(kind, name) {
       const map = ids.get(kind)!;
-      const key = plain(name);
+      // Guides tell a unit's versions apart in brackets; both go by the one name.
+      const key = plain(kind === "unit" ? name.replace(/(?<=.)[(（][^()（）]*[)）]?$/, "") : name);
       if (!key) return null;
       const nick = kind === "unit" || kind === "item" ? Object.entries(NICKNAMES[kind]).find(([k]) => plain(k) === key)?.[1] : undefined;
       const found = map.get(key) ?? (nick ? map.get(plain(nick)) : undefined);

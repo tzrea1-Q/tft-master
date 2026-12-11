@@ -21,6 +21,14 @@ describe("placeUnits", () => {
     expect(placeUnits(labels.slice(0, 3), new Map([["a", [1, 2]]]))).toBeNull();
   });
 
+  it("sees no board in a row of portraits under the same names", () => {
+    // Labels say who the carry and the tank are; three rows' height above the portraits, as it happens.
+    const names = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    const row = names.map((unit, i) => ({ unit, x: 162 + i * 161, y: 1908, size: 43 }));
+    const above = [{ unit: "b", x: 242, y: 1534, size: 43 }, { unit: "a", x: 702, y: 1530, size: 46 }, { unit: "c", x: 465, y: 1530, size: 47 }];
+    expect(placeUnits([...row, ...above], new Map())).toBeNull();
+  });
+
   it("tells where the board begins by what is written beside it, or leaves it open", () => {
     // Column 7 is empty, and so is row 2: nothing in the names themselves says which columns these are.
     const some = labels.filter((l) => ["a", "b", "g", "h"].includes(l.unit));

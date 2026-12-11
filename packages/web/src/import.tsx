@@ -1,15 +1,17 @@
-// Importing a guide (S36): pictures picked or pasted go to the desktop app,
-// which reads them and has the model put them on the guide skeleton. What comes
-// back is shown next to the pictures, with what to doubt, and goes into a
-// library only when the user saves it.
+// Importing a guide: pictures picked or pasted (S36) or the link to an article
+// (S37) go to the desktop app, which reads them and has the model put them on
+// the guide skeleton. What comes back is shown next to the pictures, with what
+// to doubt, and goes into a library only when the user saves it.
 
 import { useEffect, useState } from "preact/hooks";
-import type { Catalog, ClientMessage, ImportDraft, ImportResult, LibraryListing } from "@tft-master/core";
+import type { Catalog, ClientMessage, ImportDraft, ImportEvent, ImportResult, LibraryListing } from "@tft-master/core";
 
 interface Job {
-  /** Object URLs of the pictures, to check by. */
+  /** Object URLs of the pictures the user gave, to check by. */
   pictures: string[];
   state: "reading" | "done" | "failed";
+  /** What the app is doing. */
+  say: string;
   error?: string;
   result?: ImportResult;
   /** Drafts as the user has changed them; null once saved or put aside. */
@@ -22,7 +24,7 @@ interface Job {
 let job: Job | null = null;
 const watchers = new Set<() => void>();
 const setJob = (next: Job | null) => {
-  if (job && job.pictures !== next?.pictures) job.pictures.forEach((url) => URL.revokeObjectURL(url));
+  if (job && job.abort !== next?.abort) [...job.pictures, ...job.drafts.flatMap((d) => d?.pictures ?? [])].forEach((url) => URL.revokeObjectURL(url));
   job = next;
   watchers.forEach((w) => w());
 };
@@ -54,31 +56,66 @@ async function toPng(file: Blob): Promise<string> {
   return canvas.toDataURL("image/png").split(",")[1]!;
 }
 
-/** Posts to this machine's app; the token is the page's own. */
-async function post(body: unknown, signal: AbortSignal): Promise<ImportResult> {
+/** A data URL as an object URL, which can also be opened by itself. */
+function objectUrl(data: string): string {
+  const [head, body] = data.split(",");
+  const bytes = Uint8Array.from(atob(body ?? ""), (c) => c.charCodeAt(0));
+  return URL.createObjectURL(new Blob([bytes], { type: /^data:([^;]+)/.exec(head ?? "")?.[1] ?? "image/jpeg" }));
+}
+
+/** Posts to this machine's app and passes on what it answers, line by line; the token is the page's own. */
+async function post(body: unknown, signal: AbortSignal, on: (event: ImportEvent) => void): Promise<void> {
   const token = new URL(location.href).searchParams.get("t") ?? "";
   const response = await fetch(`/import?t=${encodeURIComponent(token)}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal,
   });
-  const answer = (await response.json()) as ImportResult & { error?: string };
-  if (!response.ok) throw new Error(answer.error ?? "导入失败");
-  return answer;
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = "";
+  for (let part = await reader.read(); !part.done; part = await reader.read()) {
+    const lines = (rest + part.value).split("\n");
+    rest = lines.pop()!;
+    for (const line of lines) if (line) on(JSON.parse(line) as ImportEvent);
+  }
+}
+
+async function start(pictures: string[], body: () => Promise<unknown>): Promise<void> {
+  const { abort } = setStarted(pictures);
+  // Cancelled, or another started meanwhile: nobody waits for this one.
+  const change = (with_: (now: Job) => Partial<Job>) => void (job?.abort === abort && setJob({ ...job, ...with_(job) }));
+  let ended = false;
+  try {
+    await post(await body(), abort.signal, (event) => {
+      if ("say" in event) change(() => ({ say: event.say }));
+      else if ("drafts" in event) {
+        const drafts = event.drafts.map((d) => ({ ...d, ...(d.pictures && { pictures: d.pictures.map(objectUrl) }) }));
+        change((now) => ({ drafts: [...now.drafts, ...drafts] }));
+      } else {
+        ended = true;
+        change(() => ("done" in event ? { state: "done", result: event.done } : { state: "failed", error: event.error }));
+      }
+    });
+    if (!ended) throw new Error("导入中断了，请再试一次");
+  } catch (error) {
+    if (!abort.signal.aborted) change(() => ({ state: "failed", error: error instanceof Error ? error.message : String(error) }));
+  }
+}
+
+function setStarted(pictures: string[]): Job {
+  const started: Job = { pictures, state: "reading", say: "正在准备…", drafts: [], saved: [], abort: new AbortController() };
+  setJob(started);
+  return started;
 }
 
 async function importPictures(files: readonly File[]): Promise<void> {
   const images = files.filter((f) => f.type.startsWith("image/")).slice(0, MAX_PICTURES);
   if (!images.length || job?.state === "reading") return;
-  const started: Job = { pictures: images.map((f) => URL.createObjectURL(f)), state: "reading", drafts: [], saved: [], abort: new AbortController() };
-  setJob(started);
-  // Cancelled, or another started meanwhile: nobody waits for this one.
-  const finish = (with_: Partial<Job>) => void (job?.abort === started.abort && setJob({ ...job, ...with_ }));
-  try {
-    const pictures = await Promise.all(images.map(async (f) => ({ name: f.name, png: await toPng(f) })));
-    const result = await post({ pictures }, started.abort.signal);
-    finish({ state: "done", result, drafts: result.drafts });
-  } catch (error) {
-    finish({ state: "failed", error: error instanceof Error ? error.message : String(error) });
-  }
+  await start(images.map((f) => URL.createObjectURL(f)),
+    async () => ({ pictures: await Promise.all(images.map(async (f) => ({ name: f.name, png: await toPng(f) }))) }));
+}
+
+async function importArticle(url: string): Promise<void> {
+  if (!url.trim() || job?.state === "reading") return;
+  await start([], async () => ({ url }));
 }
 
 export function ImportPanel({ catalog, own, into, disabled, send }: {
@@ -90,6 +127,7 @@ export function ImportPanel({ catalog, own, into, disabled, send }: {
 }) {
   const now = useJob();
   const [target, setTarget] = useState<string | null>(null);
+  const [link, setLink] = useState("");
   const library = own.find((l) => l.id === target) ?? into;
 
   useEffect(() => {
@@ -103,8 +141,13 @@ export function ImportPanel({ catalog, own, into, disabled, send }: {
     return () => window.removeEventListener("paste", paste);
   }, []);
 
-  if (!library) return <p class="muted">在「设置」里新建一个自己的库，就能从一图流导入攻略。</p>;
-  const change = (index: number, draft: ImportDraft | null) => now && setJob({ ...now, drafts: now.drafts.map((d, i) => (i === index ? draft : d)) });
+  if (!library) return <p class="muted">在「设置」里新建一个自己的库，就能从一图流和公众号文章导入攻略。</p>;
+  // More may have come in since this was drawn.
+  const change = (index: number, draft: ImportDraft | null) => {
+    if (!job) return;
+    if (!draft) job.drafts[index]?.pictures?.forEach((url) => URL.revokeObjectURL(url));
+    setJob({ ...job, drafts: job.drafts.map((d, i) => (i === index ? draft : d)) });
+  };
   const left = now?.drafts.filter((d) => d).length ?? 0;
 
   return <div class="import">
@@ -117,15 +160,28 @@ export function ImportPanel({ catalog, own, into, disabled, send }: {
         }} /></label>
       <span class="muted">也可以复制图片后在这里粘贴。同一套阵容有几张图就一起选。</span>
     </div>
+    <form class="actions" onSubmit={(e) => {
+      e.preventDefault();
+      void importArticle(link);
+      setLink("");
+    }}>
+      <input type="text" aria-label="文章链接" placeholder="公众号文章的链接" value={link} maxLength={4000} disabled={disabled || now?.state === "reading"}
+        onInput={(e) => setLink(e.currentTarget.value)} />
+      <button disabled={disabled || now?.state === "reading" || !link.trim()}>导入文章</button>
+    </form>
     {now && <section aria-label="导入" aria-busy={now.state === "reading"}>
-      <ul class="sources">{now.pictures.map((url, i) => <li key={url}><a href={url} target="_blank" rel="noreferrer"><img src={url} alt={`第 ${i + 1} 张图`} /></a></li>)}</ul>
+      <Pictures urls={now.pictures} />
       {now.state === "reading" && <div class="actions">
-        <span role="status">正在识别和整理，一般要半分钟…</span>
-        <button onClick={() => { now.abort.abort(); setJob(null); }}>取消</button>
+        <span role="status">{now.say}</span>
+        <button onClick={() => {
+          now.abort.abort();
+          setJob(now.drafts.length ? { ...now, state: "done" } : null);
+        }}>{now.drafts.length ? "不等后面的了" : "取消"}</button>
       </div>}
-      {now.state === "failed" && <div class="actions"><span class="error" role="alert">{now.error}</span><button onClick={() => setJob(null)}>知道了</button></div>}
-      {now.result && <>
-        {now.result.problems.map((p) => <p key={p} class="doubt">{p}</p>)}
+      {now.state === "failed" && <div class="actions"><span class="error" role="alert">{now.error}</span>
+        {!now.drafts.length && <button onClick={() => setJob(null)}>知道了</button>}</div>}
+      {(now.result || now.drafts.length > 0) && <>
+        {now.result?.problems.map((p) => <p key={p} class="doubt">{p}</p>)}
         {left > 0 && <div class="actions">
           <span class="muted">对照原图看一遍，改好再存。机器读的，标黄的尤其要看。</span>
           {own.length > 1 && <label class="muted">存到
@@ -139,13 +195,19 @@ export function ImportPanel({ catalog, own, into, disabled, send }: {
           onDrop={() => change(i, null)}
           onSave={() => {
             send({ type: "library", action: "put", id: library.id, guide: draft.guide });
-            setJob({ ...now, drafts: now.drafts.map((d, n) => (n === i ? null : d)), saved: [...now.saved, `「${draft.guide.name}」已存入「${library.name}」`] });
+            change(i, null);
+            setJob({ ...job!, saved: [...now.saved, `「${draft.guide.name}」已存入「${library.name}」`] });
           }} />)}
         {now.saved.map((s) => <p key={s} role="status">{s}</p>)}
-        {left === 0 && <button onClick={() => setJob(null)}>关闭</button>}
+        {left === 0 && now.state !== "reading" && <button onClick={() => setJob(null)}>关闭</button>}
       </>}
     </section>}
   </div>;
+}
+
+function Pictures({ urls }: { urls: readonly string[] }) {
+  if (!urls.length) return null;
+  return <ul class="sources">{urls.map((url, i) => <li key={url}><a href={url} target="_blank" rel="noreferrer"><img src={url} alt={`第 ${i + 1} 张图`} /></a></li>)}</ul>;
 }
 
 interface Unit {
@@ -200,7 +262,11 @@ function Draft({ draft, catalog, disabled, exists, library, onChange, onSave, on
     ["其他装备", (guide.gear as { unit: string; sets: string[][] }[] | undefined)?.map((g) => `${g.unit}：${g.sets.map((s) => s.join("、")).join(" / ")}`)],
   ] as const;
 
+  const [source] = (guide.sources ?? []) as { kind: string; title?: string; author?: string; publishedAt?: string; url?: string }[];
+
   return <article class="draft" aria-label={guide.name}>
+    {source?.kind === "article" && <p class="muted">来自《{source.title}》{[source.author, source.publishedAt].filter(Boolean).map((t) => ` · ${t}`).join("")}</p>}
+    <Pictures urls={draft.pictures ?? []} />
     <label>名字<input value={guide.name} maxLength={60} onInput={(e) => set("name", e.currentTarget.value)} /></label>
     <div class="fields">
       <label>节奏<select value={(guide.tempo as string | undefined) ?? ""} onChange={(e) => set("tempo", e.currentTarget.value || undefined)}>
@@ -242,7 +308,7 @@ function Draft({ draft, catalog, disabled, exists, library, onChange, onSave, on
       ? <div key={title}><dt>{title}</dt><dd>{values.join("、")}</dd></div> : null))}</dl>
     {Object.entries(notes).map(([key, text]) => <label key={key}>{NOTES[key] ?? key}
       <textarea rows={Math.min(6, Math.ceil(text.length / 24) + 1)} value={text} onInput={(e) => set("notes", { ...notes, [key]: e.currentTarget.value })} /></label>)}
-    {exists && <p class="doubt">「{library}」里已经有从这些图导入的这套阵容，存入会换掉它。</p>}
+    {exists && <p class="doubt">「{library}」里已经有从这里导入的这套阵容，存入会换掉它。</p>}
     <div class="actions">
       <button class="primary" disabled={disabled || !units.length || !guide.name.trim()} onClick={onSave}>存入「{library}」</button>
       <button onClick={onDrop}>不要这套</button>
