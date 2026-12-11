@@ -80,6 +80,8 @@ function parseSources(value: unknown): GuideSource[] {
     for (const key of ["title", "author", "url", "publishedAt", "fetchedAt"] as const) {
       if (typeof src[key] === "string" && (src[key] as string).trim()) out[key] = (src[key] as string).trim();
     }
+    const files = (Array.isArray(src.files) ? src.files as unknown[] : []).filter((f): f is string => typeof f === "string" && /^sources\/[\w.-]+$/.test(f));
+    if (files.length) out.files = files;
     return out;
   });
 }

@@ -60,3 +60,22 @@ it("forgets a library put aside", async () => {
   expect(last().all.map((l) => l.id)).toEqual(["builtin"]);
   expect(JSON.parse(await readFile(join(dir, "library.json"), "utf8"))).toEqual({ active: null });
 });
+
+it("puts in an imported guide the user has checked, and the next import of it in its place (S36)", async () => {
+  await manager.handle({ type: "library", action: "create", name: "冲分" });
+  const id = last().all[1]!.id;
+  const guide = {
+    id: "7000000001", name: "导入的", units: [{ unit: "弈子1", carry: true }],
+    sources: [{ kind: "image", title: "图.png", files: ["sources/ab12.png", "../../etc/passwd"] }],
+  };
+  await manager.handle({ type: "library", action: "put", id, guide });
+  await manager.handle({ type: "library", action: "put", id, guide: { ...guide, name: "改过的" } });
+  const [put] = last().active.lineups;
+  expect(last().active.lineups).toHaveLength(1);
+  expect(put).toMatchObject({
+    name: "改过的", sources: [{ kind: "image", title: "图.png", files: ["sources/ab12.png"] }],
+    provenance: { board: { confidence: "confirmed", source: 0 }, tempo: { confidence: "inferred" } },
+  });
+  await manager.handle({ type: "library", action: "put", id, guide: { id: "x" } });
+  expect(last().active.problems[0]).toBe("id 要是数字");
+});

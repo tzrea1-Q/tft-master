@@ -295,6 +295,8 @@ export type ClientMessage =
   | { type: "library"; action: "add"; id: string; lineupId: string; mode: "ref" | "copy" }
   /** Take a lineup out; make a reference a copy; bring a copy up to date with its original. */
   | { type: "library"; action: "drop" | "copy" | "update"; id: string; lineupId: string }
+  /** An imported guide the user has checked (S36), in place of the one of the same id or as a new one. */
+  | { type: "library"; action: "put"; id: string; guide: Record<string, unknown> }
   | {
       type: "setLlm";
       baseUrl: string;
@@ -373,6 +375,9 @@ function parseLibraryMessage(m: Record<string, unknown>): ClientMessage | null {
     case "add":
       return isLineupId(m.lineupId) && (m.mode === "ref" || m.mode === "copy")
         ? { type: "library", action: "add", id: m.id, lineupId: m.lineupId, mode: m.mode } : null;
+    case "put":
+      return typeof m.guide === "object" && m.guide !== null && !Array.isArray(m.guide)
+        ? { type: "library", action: "put", id: m.id, guide: m.guide as Record<string, unknown> } : null;
     case "drop": case "copy": case "update":
       return isLineupId(m.lineupId) ? { type: "library", action: m.action, id: m.id, lineupId: m.lineupId } : null;
     default: return null;

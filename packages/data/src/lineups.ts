@@ -70,6 +70,8 @@ export interface GuideSource {
   url?: string;
   publishedAt?: string;
   fetchedAt?: string;
+  /** What was kept of it on this machine, as paths in the libraries' folder (S36). */
+  files?: string[];
 }
 
 /** Numbers from games played, for the built-in library (S34). */

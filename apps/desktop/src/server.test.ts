@@ -164,3 +164,27 @@ describe("the page open to phones (S28)", () => {
     expect(got.port).not.toBe(port);
   });
 });
+
+describe("importing a guide (S36)", () => {
+  it("takes a page's pictures with the window's token only, and says what went wrong", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tftm-web-"));
+    const server = await startServer({
+      session: new Session(), staticDir: dir,
+      onImport: async (body) => {
+        if (!(body as { pictures?: unknown }).pictures) throw new Error("没有收到图片");
+        return { drafts: [], problems: [], seconds: 1, yuan: null };
+      },
+    });
+    cleanup.push(() => rmSync(dir, { recursive: true, force: true }), () => server.close());
+    const page = new URL(server.localUrl);
+    const post = async (token: string, body: unknown, method = "POST") => {
+      const r = await fetch(`http://${page.host}/import?t=${token}`, { method, ...(method === "POST" && { body: JSON.stringify(body) }) });
+      return [r.status, await r.json()];
+    };
+    const token = page.searchParams.get("t")!;
+    expect(await post(token, { pictures: [] })).toEqual([200, { drafts: [], problems: [], seconds: 1, yuan: null }]);
+    expect(await post(token, {})).toEqual([400, { error: "没有收到图片" }]);
+    expect(await post("wrong", { pictures: [] })).toEqual([403, { error: "只能在电脑上导入" }]);
+    expect(await post(token, null, "GET")).toEqual([404, { error: "没有这个功能" }]);
+  });
+});

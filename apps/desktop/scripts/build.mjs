@@ -1,4 +1,4 @@
-// Bundles the main process and the screen process with esbuild, and puts the built
+// Bundles the main process, the screen process and the import process with esbuild, and puts the built
 // web UI and what text recognition needs next to them.
 import { build } from "esbuild";
 import { createRequire } from "node:module";
@@ -17,7 +17,7 @@ rmSync(dist, { recursive: true, force: true });
 const ort = createRequire(import.meta.url).resolve("onnxruntime-web");
 
 await build({
-  entryPoints: { main: resolve(root, "src/main.ts"), screen: resolve(root, "src/screen/process.ts") },
+  entryPoints: { main: resolve(root, "src/main.ts"), screen: resolve(root, "src/screen/process.ts"), import: resolve(root, "src/importer/process.ts") },
   outdir: dist,
   outExtension: { ".js": ".cjs" },
   bundle: true,
@@ -39,6 +39,7 @@ cpSync(webDist, resolve(dist, "renderer"), { recursive: true });
 
 const ocr = resolve(dist, "ocr");
 mkdirSync(ocr);
-copyFileSync(await ocrModel(), resolve(ocr, "rec.onnx"));
+copyFileSync(await ocrModel("recognize"), resolve(ocr, "rec.onnx"));
+copyFileSync(await ocrModel("detect"), resolve(ocr, "det.onnx"));
 for (const file of ["ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]) copyFileSync(resolve(dirname(ort), file), resolve(ocr, file));
 cpSync(resolve(root, "licenses"), resolve(dist, "licenses"), { recursive: true });

@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { forkImporter } from "./importer/fork.ts";
 import { parseArgs } from "./replay.ts";
 import { startServices } from "./services.ts";
 
@@ -19,6 +20,7 @@ const services = await startServices({
   settingsDir: join(homedir(), ".cache", "tft-master"),
   cipher: null,
   envFile: join(homedir(), ".config", "tft-master", "llm.env"),
+  startImporter: forkImporter,
   recordPath: join(homedir(), ".cache", "tft-master", "records.sqlite"),
 });
 console.info(`Open ${services.server.localUrl}`);

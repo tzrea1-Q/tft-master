@@ -6,6 +6,7 @@ import { useState } from "preact/hooks";
 import { GRADES, type Catalog, type CatalogUnit, type ClientMessage, type GuideView, type LibraryListing, type ManualAction } from "@tft-master/core";
 import { lineupName } from "./format.ts";
 import { Fold, Grade, Guide } from "./guide.tsx";
+import { ImportPanel } from "./import.tsx";
 
 const ORIGIN = (o: NonNullable<GuideView["origin"]>) =>
   o.mode === "ref" ? "引用自带库" : o.outdated ? "复制自带库 · 自带库有更新" : "复制自带库";
@@ -89,6 +90,7 @@ export function LibraryBrowser({ catalog, byId, locked, disabled, editable, act,
       <span class="muted">没在用这个库</span>
       {editable && <button disabled={disabled || !shown.guides.length} onClick={() => change({ type: "library", action: "activate", id: shown.id })}>用这个库</button>}
     </div>}
+    {editable && shown && <ImportPanel catalog={catalog} own={own} into={shown.kind === "custom" ? shown : into} disabled={disabled} send={send} />}
     {editable && shown?.kind === "builtin" && own.length > 1 && <label class="muted">加到
       <select aria-label="加到哪个库" value={into?.id} onChange={(e) => setTarget(e.currentTarget.value)}>
         {own.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}

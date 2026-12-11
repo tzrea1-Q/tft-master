@@ -15,7 +15,19 @@
 
 - 引用写成 `{ "ref": "<自带库里的阵容编号>" }`，跟着自带库更新；自带库里没有了就用不了，设置页会说。
 - 复制是一套完整的攻略，多一个 `copiedFrom`（`library`、`id`、`version`），是你自己的。自带库那套更新了，「阵容」页会标「自带库有更新」，可以对照着看，或换成新版本。
-- 改动一套引用的阵容（比如以后导入时覆盖），它会自动变成复制。
+- 改动一套引用的阵容（比如导入时覆盖），它会自动变成复制。
+
+## 从一图流导入
+
+在「阵容」页点「导入一图流」选图，或者复制图片后直接粘贴。同一套阵容有几张图就一起选（最多 6 张）。要先在「设置」里填好教练的 API Key。
+
+1. 本机先读图：文字、装备图标、阵容码，以及棋盘上每个名字在第几排第几格。
+2. 再把读到的内容和图片发给你配置的模型，整理成下面的字段。一张图不到 1 分钱。
+3. 整理的结果和原图并排显示，**存疑的地方会标黄**：只有模型这么说、本机没读到的弈子和装备，没写主 C，和阵容码对不上，等等。对照原图改好再存进库；存之前不会写进任何库。
+
+读漏的比读错的多：装备图标太小、被头像遮住时可能少一件。图上没画棋盘就没有站位。同一张图再导入一次会覆盖上次存的那套。原图存在攻略库文件夹的 `sources/` 里，只在本机。
+
+## 文件格式
 
 ```json
 {
@@ -65,7 +77,7 @@
 | `exits` | 转型与退路，按顺序：`when` 是什么情况（`short`：到 `by` 回合 `units`（不写就是主 C）还差 `copies` 张或不到 `star` 星；`contested`：有 `rivals` 家在玩；`noAugment`：没拿到必须的海克斯；`health`：血量低于 `below`；`got`：拿到了 `items` 或 `augments` 里的一个），`to` 是转去这个库里哪套（写 `id`），`tempo` 是改成什么节奏，`stabilize: true` 是停手稳血，`text` 用一句话说 |
 | `statistics` | 对局统计：`avgPlace`（平均名次）、`top4`、`win`、`pickRate`（0–1）、`games`（样本量）、`date`、`tier` |
 | `season`、`patch` | 适用的赛季和版本，如 `2026.S19`、`19.1b` |
-| `sources` | 出处列表：`kind`（`official`、`stats`、`image`、`article`、`video`、`manual`）、`title`、`author`、`url`、`publishedAt`、`fetchedAt` |
+| `sources` | 出处列表：`kind`（`official`、`stats`、`image`、`article`、`video`、`manual`）、`title`、`author`、`url`、`publishedAt`、`fetchedAt`；`files` 是存在 `sources/` 里的原图 |
 | `provenance` | 每一部分的可信度：键是部分（`identity`、`board`、`tempo`、`path`、`opening`、`gear`、`augments`、`strength`、`exits`、`notes`、`attachments`），值是 `{ "confidence": …, "source": 出处的序号 }`，`confidence` 是 `official`（官方或统计接口的字段）、`confirmed`（人写的或确认过的）、`extracted`（机器读出、没确认）、`inferred`（我们推断的）之一。不写时，手写的部分算 `confirmed`，没写节奏时推断出的节奏算 `inferred` |
 | `quality` | 评级。写 S、A、B、C、D 时，选路线会优先评级高的 |
 | `author`、`updatedAt`、`difficulty`、`stats` | 可选，只用来显示或给教练看 |

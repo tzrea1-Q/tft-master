@@ -26,3 +26,4 @@ export {
   type Todo,
 } from "./messages.ts";
 export type * from "./review.ts";
+export type { ImportDoubt, ImportDraft, ImportResult } from "./import.ts";
