@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GameDatabase } from "@tft-master/data";
 import { draftId, toDrafts } from "./clean.ts";
 import { namesOf } from "./names.ts";
-import { decodeCodes, iconGroups, nameBy, withoutRecipes } from "./picture.ts";
+import { decodeCodes, iconGroups, nameBy, nameLeftOf, withoutRecipes } from "./picture.ts";
 import { buildImportMessages, parseLineupsJson, structure, type Material } from "./structure.ts";
 
 const unit = (id: string, name: string, cost: number, chessId: number) =>
@@ -62,6 +62,14 @@ describe("pictures", () => {
     expect(nameBy(box(100, 300, 81, 27), 27, lines, names)).toBeNull();
   });
 
+  it("knows a list of items by the portrait left of it", () => {
+    const line = (text: string, b: ReturnType<typeof box>) => ({ text, score: 1, box: b });
+    const lines = [line("阿狸主C", box(20, 100, 60, 20)), line("盖伦", box(20, 220, 60, 20)), line("蕾欧娜给他", box(90, 180, 60, 20))];
+    expect(nameLeftOf(box(160, 60, 100, 40), 40, lines, names)).toBe("阿狸");
+    expect(nameLeftOf(box(160, 170, 100, 40), 40, lines, names)).toBe("盖伦");
+    expect(nameLeftOf(box(160, 400, 100, 40), 40, lines, names)).toBeNull();
+  });
+
   it("decodes this season's codes only", () => {
     const table = { anchors: { 1: "ahri", 2: "garen" }, placeholders: [9] };
     expect(decodeCodes("02001002009000000000000000000000TFTSet19 02001000000000000000000000000000TFTSet18", db, table))
@@ -103,13 +111,45 @@ describe("toDrafts", () => {
 
   it("places units by the names on the board, and adds one the model left out", () => {
     const on = (text: string, row: number, column: number) => ({ text, score: 1, box: box((column - 1) * 100 + (row % 2 ? 0 : 50), (row - 1) * 80, 40, 20) });
-    const read = material([], { lines: [on("阿狸", 4, 1), on("盖伦", 1, 1), on("蕾欧娜", 1, 7), on("格雷福斯", 3, 2)] });
-    const units = [{ unit: "阿狸", carry: true, at: [3, 1] }, { unit: "盖伦" }, { unit: "蕾欧娜" }];
-    const [draft] = toDrafts([{ name: "x", units }], read, names, db, source).drafts;
+    const more = { ...db, units: [...db.units, unit("zac", "扎克", 4, 6)] } as GameDatabase;
+    const read = material([], { lines: [on("阿狸", 4, 1), on("盖伦", 1, 1), on("蕾欧娜", 1, 7), on("扎克", 2, 3), on("格雷福斯", 3, 2)] });
+    const units = [{ unit: "阿狸", carry: true, at: [3, 1] }, { unit: "盖伦" }, { unit: "蕾欧娜" }, { unit: "扎克" }];
+    const [draft] = toDrafts([{ name: "x", units }], read, namesOf(more), more, source).drafts;
     expect(draft!.guide.units).toEqual([
-      { unit: "阿狸", carry: true, at: [4, 1] }, { unit: "盖伦", at: [1, 1] }, { unit: "蕾欧娜", at: [1, 7] }, { unit: "格雷福斯", at: [3, 2] },
+      { unit: "阿狸", carry: true, at: [4, 1] }, { unit: "盖伦", at: [1, 1] }, { unit: "蕾欧娜", at: [1, 7] }, { unit: "扎克", at: [2, 3] }, { unit: "格雷福斯", at: [3, 2] },
     ]);
     expect(draft!.doubts).toEqual([{ unit: "格雷福斯", text: "模型没有写，是按棋盘上的名字加的" }]);
+  });
+
+  it("settles by the board whose items they are", () => {
+    const more = { ...db, units: [...db.units, unit("zac", "扎克", 4, 6)] } as GameDatabase;
+    const spots: [string, number, number][] = [["阿狸", 4, 1], ["盖伦", 1, 1], ["蕾欧娜", 1, 7], ["扎克", 2, 3], ["格雷福斯", 3, 2]];
+    const xy = (row: number, column: number) => [(column - 1) * 100 + (row % 2 ? 0 : 50), (row - 1) * 80] as const;
+    const read = material([], {
+      lines: spots.map(([text, r, c]) => ({ text, score: 1, box: box(...xy(r, c), 40, 20) })),
+      icons: [{ itemId: "gb", box: box(xy(4, 1)[0], xy(4, 1)[1] + 22, 20, 20) }, { itemId: "ie", box: box(xy(4, 1)[0] + 20, xy(4, 1)[1] + 22, 20, 20) }, { itemId: "lw", box: box(xy(1, 1)[0] + 10, 22, 20, 20) }],
+    });
+    const units = [{ unit: "阿狸", carry: true }, { unit: "盖伦" }, { unit: "蕾欧娜", items: ["鬼索的狂暴之刃", "无尽之刃"] }, { unit: "扎克", items: ["最后的轻语", "无尽之刃"] }, { unit: "格雷福斯" }];
+    const guide = toDrafts([{ name: "x", units }], read, namesOf(more), more, source).drafts[0]!.guide;
+    expect((guide.units as { unit: string; items?: string[] }[]).map((u) => u.items ?? null))
+      .toEqual([["鬼索的狂暴之刃", "无尽之刃"], ["最后的轻语"], null, ["最后的轻语", "无尽之刃"], null]);
+  });
+
+  it("gives items to the unit that has them on the board, not to the one that carries them early", () => {
+    const more = { ...db, units: [...db.units, unit("zac", "扎克", 4, 6)] } as GameDatabase;
+    const xy = (row: number, column: number) => [(column - 1) * 100 + (row % 2 ? 0 : 50), (row - 1) * 80] as const;
+    const spots: [string, number, number][] = [["阿狸", 4, 1], ["盖伦", 1, 1], ["蕾欧娜", 1, 7], ["扎克", 2, 3], ["格雷福斯", 3, 2]];
+    const set = (left: number, top: number) => ["gb", "ie", "lw"].map((itemId, i) => ({ itemId, box: box(left + i * 20, top, 20, 20) }));
+    const read = material([], {
+      lines: [...spots.map(([text, r, c]) => ({ text, score: 1, box: box(...xy(r, c), 40, 20) })),
+        { text: "盖伦", score: 1, box: box(100, 600) }, { text: "阿狸", score: 1, box: box(300, 600) }],
+      // On the board only two of the three were made out.
+      icons: [...set(xy(4, 1)[0], xy(4, 1)[1] + 22).slice(0, 2), ...set(95, 622), ...set(295, 622)],
+    });
+    const items = ["鬼索的狂暴之刃", "无尽之刃", "最后的轻语"];
+    const units = [{ unit: "阿狸", items, carry: true }, { unit: "盖伦", items }, { unit: "蕾欧娜" }, { unit: "扎克" }, { unit: "格雷福斯" }];
+    const guide = toDrafts([{ name: "x", units }], read, namesOf(more), more, source).drafts[0]!.guide;
+    expect((guide.units as { items?: string[] }[]).map((u) => u.items ?? null)).toEqual([items, null, null, null, null]);
   });
 
   it("gives the same id to the same place in the same source", () => {
@@ -129,6 +169,16 @@ describe("structure", () => {
     const parts = user!.content as { type: string; text?: string }[];
     expect(parts.map((p) => p.type)).toEqual(["text", "text", "image_url"]);
     expect(parts[1]!.text).toContain("[1, 2, 40, 20] 鬼索的狂暴之刃");
+  });
+
+  it("asks once more when the connection was dropped", async () => {
+    let asked = 0;
+    const fetch = async () => {
+      if (asked++ === 0) throw new TypeError("fetch failed");
+      return reply("{\"lineups\":[{\"name\":\"x\"}]}");
+    };
+    expect((await structure({ config, names, material: material([]), fetch })).lineups).toEqual([{ name: "x" }]);
+    await expect(structure({ config, names, material: material([]), fetch: async () => { throw new TypeError("fetch failed"); } })).rejects.toThrow("fetch failed");
   });
 
   it("asks once more when the answer is not the JSON asked for", async () => {

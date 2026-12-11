@@ -6,8 +6,9 @@
 import { createHash } from "node:crypto";
 import { parseGuide, type GameDatabase, type GuideSource } from "@tft-master/data";
 import type { ImportDoubt, ImportDraft } from "@tft-master/core";
-import { placeUnits, type Label, type Spot } from "./lattice.ts";
+import { placeUnits, type Board, type Label, type Spot } from "./lattice.ts";
 import type { NameKind, Names } from "./names.ts";
+import { iconGroups, nameBy, type PictureFacts } from "./picture.ts";
 import type { Material, RawLineup } from "./structure.ts";
 
 const NOTE_KEYS = ["core", "opening", "early", "augments", "carousel", "middle", "rolling", "stabilize", "endgame", "items", "positioning", "matchups"];
@@ -94,7 +95,7 @@ export function toDrafts(
       problems.push(`「${name}」没有读出成型弈子，没有导入`);
       return;
     }
-    placeByLabels(units, guesses, material, names, doubts);
+    settleItems(units, placeByLabels(units, guesses, material, names, doubts), material, names);
     if (!units.some((u) => u.carry)) {
       const most = units.reduce((a, b) => (list(b.items).length > list(a.items).length ? b : a));
       if (list(most.items).length) {
@@ -187,7 +188,7 @@ export function toDrafts(
  * Puts the units where their names are drawn on the board. A place only the
  * model gives is not kept: it counts the cells wrong for the most part.
  */
-function placeByLabels(units: Json[], guesses: ReadonlyMap<string, [number, number]>, material: Material, names: Names, doubts: ImportDoubt[]): void {
+function placeByLabels(units: Json[], guesses: ReadonlyMap<string, [number, number]>, material: Material, names: Names, doubts: ImportDoubt[]): Map<string, string[]> {
   const mine = new Set(units.map((u) => u.unit as string));
   for (const p of material.pictures) {
     const labels: Label[] = [];
@@ -197,12 +198,13 @@ function placeByLabels(units: Json[], guesses: ReadonlyMap<string, [number, numb
       // On a board names are written level.
       const id = l.box.width > l.box.height ? names.resolve("unit", l.text) : null;
       const unit = id ? names.nameOf(id) : null;
-      if (unit) labels.push({ unit, ...at });
+      if (unit) labels.push({ unit, ...at, size: l.box.height });
       else others.push(at);
     }
-    const places = placeUnits(labels, guesses, others);
+    const board = placeUnits(labels, guesses, others, mine);
+    const places = board?.places;
     // Another lineup's board.
-    if (!places || [...places.keys()].filter((u) => mine.has(u)).length * 2 < places.size) continue;
+    if (!board || !places || [...places.keys()].filter((u) => mine.has(u)).length * 2 < places.size) continue;
     for (const unit of places.keys()) {
       if (mine.has(unit) || units.length >= MAX_UNITS) continue;
       units.push({ unit });
@@ -212,7 +214,57 @@ function placeByLabels(units: Json[], guesses: ReadonlyMap<string, [number, numb
       const at = places.get(u.unit as string);
       if (at) u.at = at;
     }
-    return;
+    return itemsOnBoard(board, p.facts.icons, names);
+  }
+  return new Map();
+}
+
+/** The items drawn with each unit on the board. */
+function itemsOnBoard(board: Board, icons: PictureFacts["icons"], names: Names): Map<string, string[]> {
+  const drawn = new Map<string, string[]>();
+  for (const g of iconGroups(icons)) {
+    const x = g.box.left + g.box.width / 2;
+    for (const [unit, spot] of board.spots) {
+      if (Math.abs(x - spot.x) < 0.2 * board.width && g.box.top > spot.y && g.box.top < spot.y + 0.5 * board.height && !drawn.has(unit)) drawn.set(unit, g.items.map(names.nameOf));
+    }
+  }
+  return drawn;
+}
+
+/**
+ * The picture settles whose items they are: a unit the model gave none has those
+ * drawn with it on the board, and one the model gave those that are drawn with
+ * another, or more often with another, loses them: early on a unit carries them
+ * for the one they are meant for.
+ */
+function settleItems(units: Json[], drawn: ReadonlyMap<string, string[]>, material: Material, names: Names): void {
+  const key = (items: readonly unknown[]) => [...items].sort().join();
+  // How often each set of items is drawn with each unit, the board included.
+  const owners = new Map<string, Map<string, number>>();
+  const own = (unit: string, items: readonly string[]) => {
+    const of = owners.get(key(items)) ?? new Map<string, number>();
+    owners.set(key(items), of.set(unit, (of.get(unit) ?? 0) + 1));
+  };
+  for (const { facts } of material.pictures) {
+    for (const g of iconGroups(facts.icons)) {
+      const by = nameBy(g.box, g.box.height, facts.lines, names);
+      // A single item says little: several units may well have the same.
+      if (by && g.items.length > 1) own(by, g.items.map(names.nameOf));
+    }
+  }
+  for (const u of units) {
+    const said = list(u.items);
+    const unit = u.unit as string;
+    const mine = drawn.get(unit)?.slice(0, 3);
+    const whose = owners.get(key(said)) ?? new Map<string, number>();
+    const anothers = said.length > 1 && key(said) !== key(mine ?? [])
+      && ([...drawn].some(([other, items]) => other !== unit && key(items) === key(said))
+        // Some of them may not have been made out on the board.
+        || (!mine && [...whose.keys()].some((other) => other !== unit && drawn.get(other)?.every((i) => said.includes(i))))
+        || [...whose.values()].some((n) => n > (whose.get(unit) ?? 0)));
+    if (said.length && !anothers) continue;
+    if (mine) u.items = mine;
+    else delete u.items;
   }
 }
 

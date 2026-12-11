@@ -5,7 +5,7 @@
 
 import { streamChat, type ChatMessage, type ContentPart, type LlmConfig, type Usage } from "@tft-master/coach";
 import type { Names } from "./names.ts";
-import { iconGroups, nameBy, type PictureFacts } from "./picture.ts";
+import { iconGroups, nameBy, nameLeftOf, type PictureFacts } from "./picture.ts";
 
 export interface Material {
   /** Shown as where it came from. */
@@ -32,7 +32,7 @@ const RULES = `你把云顶之弈的攻略整理成结构化的 JSON。材料来
 
 给你的「本机识别」是程序从图上读出来的，坐标是像素 [左, 上, 宽, 高]：
 - 「文字」是 OCR 的结果，可能有错字；竖排的名字有时只读出前几个字（例如「阿卡」是阿卡丽）。
-- 「装备图标」是和官方图标逐个比对出来的，名字可信。图上装备是什么，以它为准，不要自己认图标。挨在一起的写成一组，坐标是整组的；一组画在哪个弈子头像的下缘、下面或旁边，就是那个弈子的装备，按坐标和弈子名字对应；写了「在某某旁边」的就是那个弈子的。有的图标没认出来，组里会少一件。「某某纹章」可能只是羁绊图标，要看它的位置。
+- 「装备图标」是和官方图标逐个比对出来的，名字可信。图上装备是什么，以它为准，不要自己认图标。挨在一起的写成一组，坐标是整组的；一组画在哪个弈子头像的下缘、下面或旁边，就是那个弈子的装备，按坐标和弈子名字对应；写了「在某某旁边」的就是那个弈子的；写了「左边是某某」的是那个弈子的推荐装备清单。一个弈子两种都有时，units 的 items 用「在旁边」的那组，清单写进 gear。有的图标没认出来，组里会少一件。「某某纹章」可能只是羁绊图标，要看它的位置。
 - 「阵容码」解码出的弈子可信，通常就是成型阵容。
 
 要做的事：
@@ -42,7 +42,7 @@ const RULES = `你把云顶之弈的攻略整理成结构化的 JSON。材料来
 
 字段：
 - name：阵容名，用材料里的叫法。
-- units：成型阵容的弈子，每个 { "unit", "star", "items", "carry", "at", "flex" }。
+- units：成型阵容的全部弈子，没有装备的也要写，通常 7–10 个，每个 { "unit", "star", "items", "carry", "at", "flex" }。
   - star：材料标了三星（或说要追三星）写 3；没说就不写。头像角上的 1–5 通常是费用，不是星级。
   - items：给它推荐的成装，最多 3 件，主推的在前。
   - carry：主 C 写 true，一般 1–2 个。
@@ -81,7 +81,8 @@ export function renderFacts(f: PictureFacts, names: Names): string {
     icons.length ? "装备图标（挨在一起的写成一组）：" : "装备图标：没有认出来的",
     ...icons.map((g) => {
       const by = nameBy(g.box, g.box.height, f.lines, names);
-      return `${box(g.box)} ${g.items.map(names.nameOf).join("、")}${by ? `（在「${by}」旁边）` : ""}`;
+      const left = by ? null : nameLeftOf(g.box, g.box.height, f.lines, names);
+      return `${box(g.box)} ${g.items.map(names.nameOf).join("、")}${by ? `（在「${by}」旁边）` : left ? `（左边是「${left}」）` : ""}`;
     }),
     ...f.codes.map((c) => `阵容码 ${c.code}：${c.units.map(names.nameOf).join("、")}${
       c.maybe.length ? `；另有 ${c.maybe.length} 个不确定：${c.maybe.map((m) => m.map(names.nameOf).join(" 或 ")).join("，")}` : ""}`),
@@ -116,11 +117,18 @@ export async function structure(input: {
   const messages = buildImportMessages(input.material, input.names);
   const usages: Usage[] = [];
   let totalMs = 0;
-  // An answer that is not JSON is asked for once more.
+  // An answer that is not JSON is asked for once more, and so is one that never came:
+  // reading the pictures takes long enough for the connection to have been dropped.
   for (let attempt = 1; ; attempt++) {
-    const result = await streamChat(input.config, messages, {
-      json: true, ...(input.fetch && { fetch: input.fetch }), ...(input.signal && { signal: input.signal }),
-    });
+    let result;
+    try {
+      result = await streamChat(input.config, messages, {
+        json: true, ...(input.fetch && { fetch: input.fetch }), ...(input.signal && { signal: input.signal }),
+      });
+    } catch (error) {
+      if (attempt === 2 || !(error instanceof TypeError) || input.signal?.aborted) throw error;
+      continue;
+    }
     totalMs += result.totalMs;
     if (result.usage) usages.push(result.usage);
     const lineups = parseLineupsJson(result.text);

@@ -57,13 +57,13 @@ export async function pictureFacts(p: Pixels, tools: PictureTools, db: GameDatab
 async function namesOnBoard(p: Pixels, lines: PictureFacts["lines"], reader: Reader, names: Names, expected: readonly string[]): Promise<PictureFacts["lines"]> {
   const read = lines.flatMap((l): (Label & { box: Box })[] => {
     const unit = l.box.width > l.box.height ? names.resolve("unit", l.text) : null;
-    return unit ? [{ unit, x: l.box.left + l.box.width / 2, y: l.box.top + l.box.height / 2, box: l.box }] : [];
+    return unit ? [{ unit, x: l.box.left + l.box.width / 2, y: l.box.top + l.box.height / 2, size: l.box.height, box: l.box }] : [];
   });
-  const board = otherSpots(read);
-  if (!board) return [];
+  const free = otherSpots(read);
+  if (!free.length) return [];
   const tall = read.map((l) => l.box.height).sort((a, b) => a - b)[Math.floor(read.length / 2)]!;
-  const spots = board.spots.map((s) => {
-    const width = Math.round(0.72 * board.width);
+  const spots = free.map((s) => {
+    const width = Math.round(0.72 * s.width);
     return { left: Math.round(s.x - width / 2), top: Math.round(s.y - tall / 2), width, height: Math.round(tall) };
   }).filter((b) => b.left >= 0 && b.top >= 0 && b.left + b.width <= p.width && b.top + b.height <= p.height);
   const found: PictureFacts["lines"] = [];
@@ -109,6 +109,25 @@ async function namesOverIcons(
 /** The unit's name that a group of icons stands over or under, if one does. */
 export function nameBy(group: Box, size: number, lines: PictureFacts["lines"], names: Names): string | null {
   return lineBy(group, size, lines, names)?.name ?? null;
+}
+
+/**
+ * The unit whose portrait is left of a group of icons, as lists of items are
+ * drawn: its name is on the portrait's lower edge, level with the icons or a
+ * little below them.
+ */
+export function nameLeftOf(group: Box, size: number, lines: PictureFacts["lines"], names: Names): string | null {
+  const near = lines.flatMap(({ text, box: b }) => {
+    const gap = group.left - (b.left + b.width);
+    const below = b.top + b.height / 2 - group.top;
+    if (gap < 0 || gap > 8 * size || below < -0.6 * size || below > 4 * size || text.length > 8) return [];
+    const within = names.within("unit", text);
+    const exact = names.resolve("unit", text);
+    // "永恩主C": less sure, as it may also be a remark.
+    const id = exact ?? (within.length === 1 ? names.resolve("unit", within[0]!) : null);
+    return id ? [{ name: names.nameOf(id), far: gap + Math.abs(below) + (exact ? 0 : 1000) }] : [];
+  }).sort((a, b) => a.far - b.far);
+  return near[0]?.name ?? null;
 }
 
 function lineBy(group: Box, size: number, lines: PictureFacts["lines"], names: Names): { name: string; box: Box } | null {
