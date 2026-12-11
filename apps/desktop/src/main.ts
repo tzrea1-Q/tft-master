@@ -2,6 +2,7 @@ import { app, BrowserWindow, nativeImage, safeStorage, shell, utilityProcess } f
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "./replay.ts";
+import type { ImportProcess } from "./importer/messages.ts";
 import type { ScreenProcess } from "./screen/watch.ts";
 import { startServices, type Services } from "./services.ts";
 import { isSmokeTest, runSmokeTest } from "./smoke.ts";
@@ -41,6 +42,16 @@ function startScreen(): ScreenProcess {
   };
 }
 
+function startImporter(): ImportProcess {
+  const child = utilityProcess.fork(join(__dirname, "import.cjs"), [], { serviceName: "TFT Master import" });
+  return {
+    send: (message) => child.postMessage(message),
+    onMessage: (listener) => void child.on("message", listener),
+    onExit: (listener) => void child.on("exit", () => listener()),
+    kill: () => void child.kill(),
+  };
+}
+
 let services: Services | undefined;
 
 app.whenReady().then(async () => {
@@ -61,6 +72,7 @@ app.whenReady().then(async () => {
     envFile: app.isPackaged ? null : join(homedir(), ".config", "tft-master", "llm.env"),
     recordPath: smoke ? null : join(app.getPath("userData"), "records.sqlite"),
     startScreen: process.platform === "win32" && !smoke ? startScreen : null,
+    startImporter: smoke ? null : startImporter,
     openFolder: (dir) => void shell.openPath(dir),
     // Screen pixels are BGRA, which is what Electron takes on Windows.
     encodeJpeg: (p) => nativeImage.createFromBitmap(Buffer.from(p.data.buffer, p.data.byteOffset, p.data.byteLength), { width: p.width, height: p.height }).toJPEG(85),
@@ -73,7 +85,7 @@ app.whenReady().then(async () => {
   });
   const url = services.server.localUrl;
   const win = createWindow(url);
-  if (smoke) runSmokeTest(app, win, startScreen());
+  if (smoke) runSmokeTest(app, win, startScreen(), startImporter());
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow(url);

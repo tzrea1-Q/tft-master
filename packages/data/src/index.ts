@@ -25,3 +25,4 @@ export {
 export { toGuide } from "./guide-json.ts";
 export { enrichBuiltin, staleness } from "./builtin.ts";
 export { parseBuilds, parseStats, STATS_TIER, syncStats, type Build, type Freshness, type StatsLineup, type StatsTable } from "./stats.ts";
+export { codeUnits, findTeamCodes, type CodeUnit, type TeamCode, type TeamCodeTable } from "./teamcode.ts";

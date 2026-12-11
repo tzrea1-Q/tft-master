@@ -448,6 +448,33 @@
       }
     ]
   },
+  "teamCodes": {
+    "status": "assumed",
+    "sources": [],
+    "note": "The team planner's unit numbers, which are not published for this set: worked out from shared codes whose boards are known (2026-12-10, 74 anchors). They rise in chess.js order, save for units added late (1095, 1103); the rest are inferred between anchors.",
+    "placeholders": [1097],
+    "anchors": {
+      "1001": "DA_Ahri19", "1002": "DA_AkaliKDA19", "1004": "DA_Akali_TrueDamage19", "1006": "DA_Alune19",
+      "1007": "DA_Amumu19", "1008": "DA_Annie19", "1011": "DA_Aurora19", "1012": "DA_Bard19",
+      "1013": "DA_BaronNashor19", "1014": "DA_Braum19", "1015": "DA_Briar19", "1016": "DA_Camille19",
+      "1018": "DA_Draven19", "1019": "DA_DrMundo19", "1020": "DA_Ekko19", "1021": "DA_Elise19",
+      "1022": "DA_Evelynn19", "1024": "DA_Galio19", "1025": "DA_Garen19", "1026": "DA_Gnar19",
+      "1027": "DA_Gragas19", "1029": "DA_Illaoi19", "1030": "DA_Janna19", "1031": "DA_Jax19",
+      "1032": "DA_Jhin19", "1033": "DA_Jinx19", "1035": "DA_Karthus19", "1037": "DA_Kayle19",
+      "1039": "DA_Kennen19", "1040": "DA_Kobuko19", "1041": "DA_KSante19", "1042": "DA_Leona19",
+      "1043": "DA_Lillia19", "1044": "DA_Locke19", "1045": "DA_Lucian19", "1047": "DA_Lux19",
+      "1048": "DA_Malzahar19", "1049": "DA_Mel19", "1050": "DA_MissFortune19", "1052": "DA_Neeko19",
+      "1053": "DA_Nidalee19", "1056": "DA_Pyke19", "1058": "DA_Rell19", "1060": "DA_Renekton19",
+      "1061": "DA_Samira19", "1062": "DA_Senna19", "1063": "DA_Seraphine19_Indie", "1064": "DA_Sett19",
+      "1065": "DA_Shyvana19", "1066": "DA_Smeech19", "1068": "DA_Sona19", "1069": "DA_Swain19",
+      "1070": "DA_Syndra19", "1071": "DA_Taliyah19", "1072": "DA_Taric19", "1074": "DA_Thresh19",
+      "1075": "DA_Tibbers19", "1077": "DA_TwistedFate19", "1078": "DA_Varus19", "1079": "DA_Vayne19",
+      "1080": "DA_Vi19", "1081": "DA_Viego19", "1082": "DA_Vladimir19", "1084": "DA_Xayah19",
+      "1085": "DA_Yasuo19", "1086": "DA_Yone19", "1087": "DA_Yorick19", "1089": "DA_Yuumi19",
+      "1090": "DA_Zac19", "1091": "DA_Zeri19", "1092": "DA_Ziggs19", "1093": "DA_Zoe19",
+      "1095": "DA_Olaf19", "1103": "DA_LeeSin19"
+    }
+  },
   "strategy": {
     "note": "Our own rules of thumb, not official. shop.rules: the first rule that holds decides a slot; facts are defined in packages/core/src/engine/season.ts. levels: the usual round to reach each level by; tempos: the same for a lineup that is settled on (issue 23).",
     "shop": {

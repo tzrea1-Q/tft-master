@@ -1,0 +1,20 @@
+{
+  "name": "@tft-master/importer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Guides from pictures, articles and videos: local recognition, then the model, then the name tables (S36).",
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@tft-master/coach": "workspace:*",
+    "@tft-master/core": "workspace:*",
+    "@tft-master/data": "workspace:*",
+    "@tft-master/vision": "workspace:*"
+  }
+}

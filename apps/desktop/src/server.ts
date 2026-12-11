@@ -22,6 +22,8 @@ export interface ServerOptions {
   token?: string;
   /** Answers /art/ paths (artCache); absent: those are not found. */
   art?: ((pathname: string) => Promise<Buffer | null>) | null;
+  /** Imports a guide from what a page on this machine sends (S36); throws with what to tell the user. */
+  onImport?: (body: unknown, signal: AbortSignal) => Promise<unknown>;
   /** Messages other than manual entry (questions, settings). `local`: from this machine; `reply` answers that page only. */
   onClient?: (message: Exclude<ClientMessage, { type: "manual" }>, ctx: ClientContext) => void;
 }
@@ -71,6 +73,20 @@ export function lanAddresses(interfaces: ReturnType<typeof networkInterfaces> = 
     .filter((a) => a.family === "IPv4" && !a.internal && /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(a.address))
     .sort((a, b) => rank(a.name, a.address) - rank(b.name, b.address))
     .map((a) => a.address);
+}
+
+/** Pictures come as base64 in JSON. */
+const MAX_IMPORT = 96 * 1024 * 1024;
+
+async function readBody(req: IncomingMessage, limit: number): Promise<string> {
+  const parts: Buffer[] = [];
+  let size = 0;
+  for await (const part of req as AsyncIterable<Buffer>) {
+    size += part.length;
+    if (size > limit) throw new Error("图片太大了");
+    parts.push(part);
+  }
+  return Buffer.concat(parts).toString("utf8");
 }
 
 /** The desktop window connects over loopback; a phone on the LAN does not. */
@@ -129,8 +145,27 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const art = opts.art;
   const handle = (req: IncomingMessage, res: ServerResponse) => {
     const { pathname } = new URL(req.url ?? "/", "http://x");
-    if (pathname.startsWith("/art/") && req.method === "GET") void serveArt(art, pathname, res);
+    if (pathname === "/import") void serveImport(req, res);
+    else if (pathname.startsWith("/art/") && req.method === "GET") void serveArt(art, pathname, res);
     else void serveStatic(root, req, res);
+  };
+  // Only this machine's window imports: a phone on the network has no business writing here.
+  const serveImport = async (req: IncomingMessage, res: ServerResponse) => {
+    const answer = (status: number, body: unknown) => {
+      if (res.destroyed) return;
+      res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify(body));
+    };
+    const given = new URL(req.url ?? "/", "http://x").searchParams.get("t");
+    if (req.method !== "POST" || !opts.onImport) return answer(404, { error: "没有这个功能" });
+    if (!isLoopback(req.socket.remoteAddress) || !sameToken(given, token)) return answer(403, { error: "只能在电脑上导入" });
+    const gone = new AbortController();
+    res.on("close", () => gone.abort());
+    try {
+      answer(200, await opts.onImport(JSON.parse(await readBody(req, MAX_IMPORT)), gone.signal));
+    } catch (error) {
+      answer(400, { error: error instanceof Error ? error.message : String(error) });
+    }
   };
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   let lan: { http: Server; token: string; sockets: Set<WebSocket> } | null = null;

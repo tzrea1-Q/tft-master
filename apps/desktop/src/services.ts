@@ -10,7 +10,10 @@ import type { Pixels } from "@tft-master/vision";
 import { vocabulary } from "@tft-master/vision/hud";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { artCache, artUrl } from "./art.ts";
+import { GuideImporter, type PictureFile } from "./importer/importer.ts";
+import type { ImportProcess } from "./importer/messages.ts";
+import { itemIcons } from "./item-icons.ts";
+import { artCache } from "./art.ts";
 import { Coach } from "./coach.ts";
 import { SettingsStore, type KeyCipher } from "./llm-settings.ts";
 import { Recorder } from "./recorder.ts";
@@ -50,6 +53,8 @@ export interface ServicesOptions {
   encodeJpeg?: ((pixels: Pixels) => Uint8Array) | null;
   /** Starts the process that reads the screen; absent where that cannot be done. */
   startScreen?: (() => ScreenProcess) | null;
+  /** Starts the process that reads guides' pictures (S36); absent: nothing can be imported. */
+  startImporter?: (() => ImportProcess) | null;
   log?: (line: string) => void;
   /** Shown on the settings page. */
   appVersion?: string;
@@ -116,11 +121,15 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
   });
   // Kept next to the database; nothing to show without one (smoke test).
   const art = opts.cacheDir ? artCache({ dir: join(opts.settingsDir, "art") }) : null;
+  const importer = opts.startImporter && art
+    ? new GuideImporter({ start: opts.startImporter, llm: () => coach.llmConfig, icons: (db) => itemIcons(db.items, art), dir: librariesDir, log })
+    : null;
   const server = await startServer({
     session,
     staticDir: opts.staticDir,
     port: opts.port,
     art,
+    ...(importer && { onImport: (body: unknown, signal: AbortSignal) => importer.pictures(pictureFiles(body), signal) }),
     onClient: (message, ctx) => {
       if (message.type === "guides") {
         if (!ctx.local) return;
@@ -162,6 +171,7 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
       .then(async ({ db, source, lineupsRaw }) => {
         const season = seasonConfig(db.version.season);
         loaded = { db, season };
+        importer?.setData(db, season?.teamCodes ?? null);
         await libraries.setData(db, lineupsRaw);
         // The official lineups are in use meanwhile; the statistics only add to them.
         void refreshStats(db.version.season).catch((error: unknown) => log(`Statistics unavailable: ${String(error)}`));
@@ -219,6 +229,7 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
       if (statsTimer) clearInterval(statsTimer);
       live?.stop();
       screen.stop();
+      importer?.stop();
       snapshots?.stop();
       coach.stop();
       recorder?.stop();
@@ -228,21 +239,13 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
   };
 }
 
-/** Each item's icon, a few downloads at a time; those that cannot be had are left out. */
-async function itemIcons(
-  items: readonly { id: string; image: string }[], art: (pathname: string) => Promise<Buffer | null>,
-): Promise<[string, Uint8Array][]> {
-  const icons: [string, Uint8Array][] = [];
-  const queue = items.flatMap((i) => {
-    const url = artUrl("equip", i.image);
-    return url ? [[i.id, url] as const] : [];
+/** The pictures a page sent to import. */
+function pictureFiles(body: unknown): PictureFile[] {
+  const pictures = (body as { pictures?: unknown } | null)?.pictures;
+  if (!Array.isArray(pictures) || !pictures.length || pictures.length > 6) throw new Error("一次导入 1 到 6 张图");
+  return pictures.map((p: unknown) => {
+    const { name, png } = (p ?? {}) as { name?: unknown; png?: unknown };
+    if (typeof png !== "string") throw new Error("没有收到图片");
+    return { name: typeof name === "string" && name.trim() ? name.trim().slice(0, 120) : "图片", png: new Uint8Array(Buffer.from(png, "base64")) };
   });
-  const worker = async () => {
-    for (let next = queue.shift(); next; next = queue.shift()) {
-      const png = await art(next[1]).catch(() => null);
-      if (png) icons.push([next[0], new Uint8Array(png)]);
-    }
-  };
-  await Promise.all(Array.from({ length: 6 }, worker));
-  return icons;
 }

@@ -4,7 +4,7 @@
 
 import type { ClientMessage } from "@tft-master/core";
 import {
-  addLineup, BUILTIN_ID, createLibrary, dropLineup, loadLibraries, putLineup, removeLibrary, renameLibrary,
+  addLineup, BUILTIN_ID, createLibrary, dropLineup, loadLibraries, parseGuide, putLineup, removeLibrary, renameLibrary,
   type Freshness, type GameDatabase, type Libraries, type Library,
 } from "@tft-master/data";
 import { readFile, rename, writeFile } from "node:fs/promises";
@@ -78,6 +78,14 @@ export class LibraryManager {
           break;
         case "activate": await this.choose(message.id); break;
         case "add": await addLineup(dir, message.id, builtin(message.lineupId), message.mode); break;
+        case "put": {
+          if (!this.data) throw new Error("游戏数据还没准备好");
+          const lineup = parseGuide(message.guide, this.data.db);
+          // The user has looked it over; it still says where it came from.
+          if (lineup.sources.length) for (const p of Object.values(lineup.provenance)) if (p.confidence === "confirmed") p.source ??= 0;
+          await putLineup(dir, message.id, lineup);
+          break;
+        }
         case "drop": await dropLineup(dir, message.id, message.lineupId); break;
         // A reference made a copy, as the built-in lineup is now.
         case "copy": await putLineup(dir, message.id, own(message.id, message.lineupId), builtin(message.lineupId)); break;

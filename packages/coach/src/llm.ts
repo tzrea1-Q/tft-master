@@ -34,6 +34,8 @@ export interface StreamOptions {
   fetch?: typeof fetch;
   signal?: AbortSignal;
   now?: () => number;
+  /** Ask for a JSON object as the answer. */
+  json?: boolean;
   /** Called for every piece of answer text as it arrives. */
   onText?: (delta: string) => void;
   /** Called for every piece of reasoning as it arrives (thinking mode). */
@@ -71,6 +73,7 @@ export async function streamChat(
     temperature: 0.3,
     stream_options: { include_usage: true },
   };
+  if (opts.json) body.response_format = { type: "json_object" };
   if (!config.thinking) body.thinking = { type: "disabled" };
 
   const t0 = now();

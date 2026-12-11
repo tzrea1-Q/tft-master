@@ -1,16 +1,32 @@
 import type { App, BrowserWindow } from "electron";
+import type { GameDatabase } from "@tft-master/data";
+import type { ImportProcess } from "./importer/messages.ts";
 import type { ScreenProcess } from "./screen/watch.ts";
 
-const TIMEOUT_MS = 30_000;
+const TIMEOUT_MS = 60_000;
+
+/** Drawn by the page, as it turns an imported picture into a PNG. */
+const DRAW = `(() => {
+  const canvas = Object.assign(document.createElement("canvas"), { width: 480, height: 160 });
+  const g = canvas.getContext("2d");
+  g.fillStyle = "#fff";
+  g.fillRect(0, 0, 480, 160);
+  g.fillStyle = "#000";
+  g.font = "48px sans-serif";
+  g.fillText("TFT 2026", 60, 96);
+  return canvas.toDataURL("image/png").split(",")[1];
+})()`;
+/** No names and no icons: only the text is read. */
+const NO_SEASON = { version: { season: "" }, units: [], traits: [], items: [], augments: [] } as unknown as GameDatabase;
 
 export function isSmokeTest(argv: readonly string[]): boolean {
   return argv.includes("--smoke-test");
 }
 
 // Used by CI after installing the Windows package: exit 0 once the window is
-// visible, the UI has rendered state from the local server and the screen process
-// can do its work on this machine; exit 1 on failure or timeout.
-export function runSmokeTest(app: App, win: BrowserWindow, screen: ScreenProcess): void {
+// visible, the UI has rendered state from the local server and the processes that
+// read the screen and guides' pictures can do their work on this machine; exit 1 on failure or timeout.
+export function runSmokeTest(app: App, win: BrowserWindow, screen: ScreenProcess, importer: ImportProcess): void {
   let over = false;
   const fail = (reason: string) => {
     if (over) return;
@@ -31,6 +47,22 @@ export function runSmokeTest(app: App, win: BrowserWindow, screen: ScreenProcess
   });
   screen.send({ type: "selfTest" });
 
+  let pictureRead = false;
+  importer.onExit(() => fail("import process exited"));
+  importer.onMessage((message) => {
+    if (message.type === "error") return fail(`import: ${message.message}`);
+    const text = message.picture.facts.lines.map((l) => l.text).join(" ");
+    if (!text.includes("2026")) return fail(`import: read "${text}"`);
+    console.log(`smoke-test: import read "${text}"`);
+    pictureRead = true;
+  });
+  win.webContents.once("did-finish-load", () => {
+    win.webContents.executeJavaScript(DRAW).then((png: string) => {
+      importer.send({ type: "season", db: NO_SEASON, teamCodes: null, icons: [] });
+      importer.send({ type: "read", id: 1, png: new Uint8Array(Buffer.from(png, "base64")) });
+    }, (error: unknown) => fail(`import: ${String(error)}`));
+  });
+
   // State reaches the page over the local WebSocket, so poll until the window is
   // visible and the page has rendered. (On macOS the window's "show" event does
   // not always fire for a window shown from "ready-to-show", so don't wait on it.)
@@ -38,13 +70,14 @@ export function runSmokeTest(app: App, win: BrowserWindow, screen: ScreenProcess
     try {
       const ready =
         screenReady &&
+        pictureRead &&
         win.isVisible() &&
         (await win.webContents.executeJavaScript(`document.getElementById("app")?.dataset.ready === "true"`));
       if (ready) {
         clearTimeout(timer);
         if (over) return;
         over = true;
-        console.log("smoke-test: OK window shown, UI rendered, screen readable");
+        console.log("smoke-test: OK window shown, UI rendered, screen and pictures readable");
         app.exit(0);
         return;
       }

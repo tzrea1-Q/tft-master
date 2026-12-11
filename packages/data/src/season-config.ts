@@ -4,6 +4,7 @@
 // ("按假设估算") instead of presenting them as fact (issue 18).
 
 import type { Strategy, UnlockCheck } from "@tft-master/core";
+import type { TeamCodeTable } from "./teamcode.ts";
 import s19 from "../config/s19.json" with { type: "json" };
 
 export type ValueStatus = "official" | "third-party" | "assumed";
@@ -50,6 +51,8 @@ export interface SeasonConfig {
   };
   unlockables: { status: ValueStatus; sources: string[]; rules: string[] };
   unlocks: { status: ValueStatus; sources: string[]; units: UnlockCondition[] };
+  /** The team planner's unit numbers (S36), worked out rather than published. */
+  teamCodes?: { status: ValueStatus; sources: string[]; note: string } & TeamCodeTable;
   /** The engine's rules of thumb (issue 18): checked against recorded games, not official. */
   strategy: Strategy & { note: string };
 }

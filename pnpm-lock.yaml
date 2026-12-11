@@ -51,6 +51,9 @@ importers:
       '@tft-master/gamefiles':
         specifier: workspace:*
         version: link:../../packages/gamefiles
+      '@tft-master/importer':
+        specifier: workspace:*
+        version: link:../../packages/importer
       '@tft-master/record':
         specifier: workspace:*
         version: link:../../packages/record
@@ -75,6 +78,9 @@ importers:
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
+      jpeg-js:
+        specifier: ^0.4.4
+        version: 0.4.4
       onnxruntime-web:
         specifier: 1.31.1
         version: 1.31.1
@@ -110,6 +116,21 @@ importers:
         version: link:../core
 
   packages/gamefiles: {}
+
+  packages/importer:
+    dependencies:
+      '@tft-master/coach':
+        specifier: workspace:*
+        version: link:../coach
+      '@tft-master/core':
+        specifier: workspace:*
+        version: link:../core
+      '@tft-master/data':
+        specifier: workspace:*
+        version: link:../data
+      '@tft-master/vision':
+        specifier: workspace:*
+        version: link:../vision
 
   packages/record:
     dependencies:

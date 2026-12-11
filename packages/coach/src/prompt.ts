@@ -19,7 +19,9 @@ export const SYSTEM_PROMPT = `你是「TFT Master」——云顶之弈（PC 国�
 【理由】最多 3 条，每条一句，句末带出处标注
 【展开】（可选，玩家点开才看）补充的数字、估算和细节，≤150 字`;
 
-export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
+/** A picture goes in as a data URL, for a model that takes images (S36). */
+export type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+export type ChatMessage = { role: "system" | "user" | "assistant"; content: string | ContentPart[] };
 
 /** The request for one situation: the static system prompt, then the retrieved slice and the situation. */
 export function buildMessages(sliceText: string, situation: string): ChatMessage[] {
