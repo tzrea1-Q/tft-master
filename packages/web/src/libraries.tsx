@@ -1,66 +1,30 @@
 // The strategy libraries (issue 28, S33): browsing any of them on the lineup
-// page, taking built-in lineups into one's own, and managing them in settings.
-// Changes go to the desktop app, which writes the files and sends the catalog again.
+// page, and the list of libraries the library page (S41) manages them with.
 
 import { useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
 import { GRADES, type Catalog, type CatalogUnit, type ClientMessage, type GuideView, type LibraryListing, type ManualAction } from "@tft-master/core";
 import { lineupName } from "./format.ts";
 import { Fold, Grade, Guide } from "./guide.tsx";
-import { ImportPanel } from "./import.tsx";
 
-const ORIGIN = (o: NonNullable<GuideView["origin"]>) =>
+export const ORIGIN = (o: NonNullable<GuideView["origin"]>) =>
   o.mode === "ref" ? "引用自带库" : o.outdated ? "复制自带库 · 自带库有更新" : "复制自带库";
 
-/** Every lineup of a library, best first; the one in use unless another is picked. */
-export function LibraryBrowser({ catalog, byId, locked, disabled, editable, act, send }: {
+/** Every lineup of a library, best first, to read and to lock; the one in use unless another is picked. Changed on the library page. */
+export function LibraryBrowser({ catalog, byId, locked, disabled, act }: {
   catalog: Catalog;
   byId: ReadonlyMap<string, CatalogUnit>;
   locked: string | null;
   disabled: boolean;
-  /** The desktop window: the libraries can be changed. */
-  editable: boolean;
   act: (action: ManualAction) => void;
-  send: (message: ClientMessage) => void;
 }) {
   const active = catalog.libraries.find((l) => l.active) ?? null;
   const [picked, pick] = useState<string | null>(null);
   const shown: LibraryListing | null = catalog.libraries.find((l) => l.id === picked) ?? active;
-  const own = catalog.libraries.filter((l) => l.kind === "custom");
-  const [target, setTarget] = useState<string | null>(null);
-  const into = own.find((l) => l.id === target) ?? (active?.kind === "custom" ? active : own[0]) ?? null;
-  const builtin = catalog.libraries.find((l) => l.kind === "builtin");
   // Without the listing (an older app), the guides in use are all there is.
   const guides = shown?.guides ?? catalog.guides;
   if (!guides.length && !catalog.libraries.length) return null;
   const groups = [...GRADES, null].map((grade) => guides.filter((g) => g.grade === grade)).filter((g) => g.length);
-  const change = (message: ClientMessage) => send(message);
-
-  const tools = (guide: GuideView) => {
-    if (!editable || !shown) return null;
-    if (shown.kind === "builtin") {
-      if (!into) return <p class="muted">在「设置」里新建一个自己的库，就能把这套加进去。</p>;
-      const there = into.guides.some((g) => g.id === guide.id);
-      return <div class="actions">
-        {there ? <span class="muted">已在「{into.name}」里</span> : <>
-          <button disabled={disabled} onClick={() => change({ type: "library", action: "add", id: into.id, lineupId: guide.id, mode: "ref" })}>引用到「{into.name}」</button>
-          <button disabled={disabled} onClick={() => change({ type: "library", action: "add", id: into.id, lineupId: guide.id, mode: "copy" })}>复制到「{into.name}」</button>
-        </>}
-      </div>;
-    }
-    const original = guide.origin && builtin?.guides.find((g) => g.id === guide.id);
-    return <>
-      <div class="actions">
-        {guide.origin?.mode === "ref" && <button disabled={disabled}
-          onClick={() => change({ type: "library", action: "copy", id: shown.id, lineupId: guide.id })}>转成复制（自己改）</button>}
-        {guide.origin?.outdated && <button disabled={disabled}
-          onClick={() => change({ type: "library", action: "update", id: shown.id, lineupId: guide.id })}>换成自带库的新版本</button>}
-        <button disabled={disabled} onClick={() => change({ type: "library", action: "drop", id: shown.id, lineupId: guide.id })}>移出这个库</button>
-      </div>
-      {guide.origin?.outdated && original && <Fold summary="对照自带库的新版本">
-        {() => <Guide guide={original} fielded={null} catalog={catalog} byId={byId} />}
-      </Fold>}
-    </>;
-  };
 
   const entry = (guide: GuideView) => {
     const { short, detail } = lineupName(guide.name);
@@ -71,7 +35,6 @@ export function LibraryBrowser({ catalog, byId, locked, disabled, editable, act,
         {detail && <p class="muted">{detail}</p>}
         {usable && <button class="lock" aria-pressed={locked === guide.id} aria-label={`锁定${short}`} disabled={disabled}
           onClick={() => act({ kind: "lockLineup", lineupId: locked === guide.id ? null : guide.id })}>{locked === guide.id ? "已锁定" : "锁定这套"}</button>}
-        {tools(guide)}
         <Guide guide={guide} fielded={null} catalog={catalog} byId={byId} />
       </>}
     </Fold></li>;
@@ -86,25 +49,19 @@ export function LibraryBrowser({ catalog, byId, locked, disabled, editable, act,
         : "全部阵容"}</h2>
       <span class="muted">{guides.length} 套</span>
     </header>
-    {shown && !shown.active && <div class="actions">
-      <span class="muted">没在用这个库</span>
-      {editable && <button disabled={disabled || !shown.guides.length} onClick={() => change({ type: "library", action: "activate", id: shown.id })}>用这个库</button>}
-    </div>}
-    {editable && shown && <ImportPanel catalog={catalog} own={own} into={shown.kind === "custom" ? shown : into} disabled={disabled} send={send} />}
-    {editable && shown?.kind === "builtin" && own.length > 1 && <label class="muted">加到
-      <select aria-label="加到哪个库" value={into?.id} onChange={(e) => setTarget(e.currentTarget.value)}>
-        {own.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-      </select></label>}
-    {!guides.length && <p class="muted">这个库还是空的。在「自带攻略库」里把阵容引用或复制进来。</p>}
+    {shown && !shown.active && <p class="muted">没在用这个库，在「攻略库」页可以换。</p>}
+    {!guides.length && <p class="muted">这个库还是空的，在「攻略库」页添阵容。</p>}
     <ul class="library">{groups.flatMap((g) => g.map(entry))}</ul>
   </section>;
 }
 
-/** Settings: the libraries, which one is in use, a new one, renaming and putting one aside. */
-export function LibraryManager({ libraries, connected, send }: {
+/** The libraries, which one is in use, a new one, renaming and putting one aside; `extra` for each, `footer` below. */
+export function LibraryManager({ libraries, connected, send, extra, footer }: {
   libraries: readonly LibraryListing[];
   connected: boolean;
   send: (message: ClientMessage) => void;
+  extra?: (library: LibraryListing) => ComponentChildren;
+  footer?: ComponentChildren;
 }) {
   const [name, setName] = useState("");
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
@@ -136,11 +93,13 @@ export function LibraryManager({ libraries, connected, send }: {
               if (window.confirm(`把「${l.name}」移到攻略库文件夹的 .trash 里？`)) send({ type: "library", action: "remove", id: l.id });
             }}>删除</button>
           </>}
+          {extra?.(l)}
         </div>}
     </li>)}</ul>
     <form class="actions" onSubmit={(e) => { e.preventDefault(); create(); }}>
       <input aria-label="新库的名字" placeholder="新库的名字" value={name} maxLength={40} onInput={(e) => setName(e.currentTarget.value)} />
       <button type="submit" disabled={!connected || !name.trim()}>新建</button>
     </form>
+    {footer}
   </section>;
 }

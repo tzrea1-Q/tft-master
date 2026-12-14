@@ -1,4 +1,5 @@
-import { app, BrowserWindow, nativeImage, safeStorage, shell, utilityProcess } from "electron";
+import { app, BrowserWindow, dialog, nativeImage, safeStorage, shell, utilityProcess } from "electron";
+import { readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "./replay.ts";
@@ -80,6 +81,16 @@ app.whenReady().then(async () => {
     openVideo: videoOpener(join(__dirname, "media-page.js")),
     bilibili: smoke ? null : bilibiliAccount(),
     openFolder: (dir) => void shell.openPath(dir),
+    saveFile: async (name, text) => {
+      const { canceled, filePath } = await dialog.showSaveDialog({ defaultPath: join(app.getPath("documents"), name), filters: [{ name: "攻略库", extensions: ["json"] }] });
+      if (canceled || !filePath) return false;
+      await writeFile(filePath, text);
+      return true;
+    },
+    openFile: async () => {
+      const { canceled, filePaths } = await dialog.showOpenDialog({ properties: ["openFile"], filters: [{ name: "攻略库", extensions: ["json"] }] });
+      return canceled || !filePaths[0] ? null : readFile(filePaths[0], "utf8");
+    },
     // Screen pixels are BGRA, which is what Electron takes on Windows.
     encodeJpeg: (p) => nativeImage.createFromBitmap(Buffer.from(p.data.buffer, p.data.byteOffset, p.data.byteLength), { width: p.width, height: p.height }).toJPEG(85),
     // The client writes its game files under %LOCALAPPDATA%\TFT\Saved\Logs (issue 15).

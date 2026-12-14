@@ -736,9 +736,11 @@ test("puts the coach first, then the engine's word, and keeps the reasons for co
   expect(panel().getByText("3-2 的建议：上阿狸")).toBeTruthy();
 });
 
-test("opens and reads the guides folder again from the desktop window", () => {
-  const { send } = setup();
+test("opens and reads the guides folder again from the desktop window, on the library page", () => {
+  const { send } = setup({ hello: { ...hello, catalog: { ...hello.catalog, libraries: [{ id: "builtin", name: "自带攻略库", kind: "builtin", active: true, guides: [] }] } } });
   click("设置");
+  click("管理攻略库");
+  expect(screen.getByRole("button", { name: "攻略库", current: "page" })).toBeTruthy();
   click("打开攻略库文件夹");
   click("重新读取");
   expect(send.mock.calls.slice(-2)).toEqual([[{ type: "guides", action: "open" }], [{ type: "guides", action: "reload" }]]);

@@ -1,6 +1,6 @@
 // How close the board is to the lineups the engine matched.
 
-import type { Advice, Catalog, CatalogUnit, ClientMessage, ManualAction, StateView } from "@tft-master/core";
+import type { Advice, Catalog, CatalogUnit, ManualAction, StateView } from "@tft-master/core";
 import { lineupName, oddsText } from "./format.ts";
 import { Fold, Grade, Guide } from "./guide.tsx";
 import { LibraryBrowser } from "./libraries.tsx";
@@ -72,22 +72,18 @@ export function WithAugment({ advice, augments, disabled, act }: {
   </details>;
 }
 
-export function LineupPage({ view, advice, byId, catalog, disabled, act, editable = false, send = () => {} }: {
+export function LineupPage({ view, advice, byId, catalog, disabled, act }: {
   view: StateView | undefined;
   advice: Advice | undefined;
   catalog: Catalog | undefined;
   byId: ReadonlyMap<string, CatalogUnit>;
   disabled: boolean;
   act: (action: ManualAction) => void;
-  /** The desktop window: the libraries can be changed (S33). */
-  editable?: boolean;
-  send?: (message: ClientMessage) => void;
 }) {
   const exclusive = view && advice && <WithAugment advice={advice} augments={catalog?.augments ?? {}} disabled={disabled} act={act} />;
   const guideOf = (id: string) => catalog?.guides.find((g) => g.id === id);
   const fielded = view?.board ? new Set(view.board.units.map((u) => u.unitId)) : null;
-  const all = catalog && <LibraryBrowser catalog={catalog} byId={byId} locked={view?.lockedLineup ?? null} disabled={disabled}
-    editable={editable} act={act} send={send} />;
+  const all = catalog && <LibraryBrowser catalog={catalog} byId={byId} locked={view?.lockedLineup ?? null} disabled={disabled} act={act} />;
   if (!view || !advice?.matches.length) return <><section class="block"><p class="muted">上场弈子后，这里会列出最接近的阵容。</p></section>{exclusive}{all}</>;
   const traits = advice.traits.filter((trait) => trait.active > 0);
   return <>

@@ -77,7 +77,7 @@ flowchart LR
 | `packages/record` | 对局记录的存储与匿名化导出 | core、gamefiles |
 | `packages/review` | 复盘事实、复盘页的视图 | core、gamefiles、record |
 | `packages/importer` | 攻略导入：本机从图上读到的事实、模型整理的提示词、核对和存疑 | core、data、vision、coach |
-| `packages/web` | Preact 页面：对局、阵容、棋子、复盘、设置 | core |
+| `packages/web` | Preact 页面：对局、阵容、棋子、复盘、攻略库（管理库和阵容、导入、编辑器）、设置 | core |
 | `apps/desktop` | Electron 主进程，把以上串起来；评测脚本 `eval-games.ts`、`review-games.ts`、`import-images.ts` | 全部（打包时 bundle） |
 
 库包直接以 TS 源码导出，不单独构建；桌面端用 esbuild 打成 `dist/main.cjs`、`dist/screen.cjs` 和 `dist/import.cjs`，文章窗口和解码窗口的预加载脚本打成 `dist/article-page.js`、`dist/media-page.js`。唯一的生产依赖是 koffi（原生模块，不能 bundle）。

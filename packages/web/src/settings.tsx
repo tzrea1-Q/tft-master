@@ -1,7 +1,6 @@
 import { useState } from "preact/hooks";
 import qrcode from "qrcode-generator";
-import type { ClientMessage, LibraryListing, LibraryView, LlmSettingsView, ScreenStatusView, SecondScreenView } from "@tft-master/core";
-import { LibraryManager } from "./libraries.tsx";
+import type { ClientMessage, LibraryView, LlmSettingsView, ScreenStatusView, SecondScreenView } from "@tft-master/core";
 
 const SCREEN: Record<ScreenStatusView["state"], string> = {
   off: "已关闭",
@@ -51,7 +50,7 @@ function SecondScreenBlock({ status, connected, send }: {
   </section>;
 }
 
-export function SettingsPage({ settings, screen, connected, secondScreen, bilibili = null, version, appVersion = null, library, libraries = [], send }: {
+export function SettingsPage({ settings, screen, connected, secondScreen, bilibili = null, version, appVersion = null, library, onLibrary, send }: {
   settings: LlmSettingsView | null;
   screen: ScreenStatusView | null;
   connected: boolean;
@@ -61,7 +60,8 @@ export function SettingsPage({ settings, screen, connected, secondScreen, bilibi
   version: string | null;
   appVersion?: string | null;
   library: LibraryView | null;
-  libraries?: readonly LibraryListing[];
+  /** Goes to the library page, where the libraries are managed (S41). */
+  onLibrary?: () => void;
   send: (message: ClientMessage) => void;
 }) {
   const [saved, setSaved] = useState(false);
@@ -114,11 +114,7 @@ export function SettingsPage({ settings, screen, connected, secondScreen, bilibi
       <p class="muted">{appVersion ? `TFT Master ${appVersion} · ` : ""}{version ? `数据版本 ${version}` : "游戏数据还没加载"}</p>
       {library && <p class="muted">正在用「{library.name}」，{library.lineups} 套阵容{library.own ? "" : "（攻略库文件夹里没有能用的库）"}</p>}
       {library?.problems.map((problem) => <p key={problem} class="error">{problem}</p>)}
-      {settings?.editable && <div class="actions">
-        <button disabled={!connected} onClick={() => send({ type: "guides", action: "open" })}>打开攻略库文件夹</button>
-        <button disabled={!connected} onClick={() => send({ type: "guides", action: "reload" })}>重新读取</button>
-      </div>}
+      {onLibrary && <div class="actions"><button onClick={onLibrary}>管理攻略库</button></div>}
     </section>
-    {settings?.editable && libraries.length > 0 && <LibraryManager libraries={libraries} connected={connected} send={send} />}
   </>;
 }

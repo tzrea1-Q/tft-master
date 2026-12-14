@@ -51,6 +51,9 @@ export interface ServicesOptions {
   recordPath: string | null;
   /** Shows a folder to the user (Electron's shell); absent where nothing can. */
   openFolder?: ((dir: string) => void) | null;
+  /** Asks where to save a file and saves it, or for a file to read (Electron's dialogs, S41); absent where nothing can. */
+  saveFile?: ((name: string, text: string) => Promise<boolean>) | null;
+  openFile?: (() => Promise<string | null>) | null;
   /** JPEG for the screenshots kept of key moments (Electron's encoder); without it none are kept. */
   encodeJpeg?: ((pixels: Pixels) => Uint8Array) | null;
   /** Starts the process that reads the screen; absent where that cannot be done. */
@@ -119,6 +122,7 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
   let loaded: { db: GameDatabase; season: SeasonConfig | null } | null = null;
   const libraries = new LibraryManager({
     dir: librariesDir, guidesDir, statePath: join(opts.settingsDir, "library.json"), log,
+    ...(opts.saveFile && { saveFile: opts.saveFile }), ...(opts.openFile && { openFile: opts.openFile }),
     onLoad: (library, all) => {
       if (!loaded) return;
       session.setData(loaded.db, library, loaded.season, all);
@@ -146,7 +150,15 @@ export async function startServices(opts: ServicesOptions): Promise<Services> {
         if (message.action === "open") opts.openFolder?.(librariesDir);
         else void libraries.reload();
       } else if (message.type === "library") {
-        if (ctx.local) void libraries.handle(message);
+        if (!ctx.local) return;
+        if (message.action === "get") {
+          const guide = libraries.guideOf(message.id, message.lineupId);
+          if (guide) ctx.reply({ type: "libraryGuide", id: message.id, lineupId: message.lineupId, guide });
+          else ctx.reply({ type: "libraryDone", action: "get", ok: false, error: "库里没有这套阵容", lineupId: message.lineupId });
+        } else {
+          void libraries.handle(message).then(({ error, lineupId }) =>
+            ctx.reply({ type: "libraryDone", action: message.action, ok: !error, error, lineupId }));
+        }
       } else if (message.type === "snapshots") {
         if (!ctx.local) return;
         if ("enabled" in message) screen.setSnapshots(message.enabled);

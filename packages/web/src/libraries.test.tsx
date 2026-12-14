@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from "@testing-library/preact";
 import { afterEach, expect, test } from "vitest";
-import type { Catalog, ClientMessage, GuideView, LibraryListing } from "@tft-master/core";
+import type { Catalog, ClientMessage, GuideView, LibraryListing, ManualAction } from "@tft-master/core";
 import { LibraryBrowser, LibraryManager } from "./libraries.tsx";
 
 afterEach(cleanup);
@@ -20,56 +20,28 @@ const catalog = (libraries: LibraryListing[]): Catalog => ({
   guides: libraries.find((l) => l.active)?.guides ?? [],
 });
 
-function browse(libraries: LibraryListing[], editable = true) {
-  const sent: ClientMessage[] = [];
-  render(<LibraryBrowser catalog={catalog(libraries)} byId={new Map()} locked={null} disabled={false} editable={editable}
-    act={() => {}} send={(m) => sent.push(m)} />);
-  return sent;
+function browse(libraries: LibraryListing[]) {
+  const acts: ManualAction[] = [];
+  render(<LibraryBrowser catalog={catalog(libraries)} byId={new Map()} locked={null} disabled={false} act={(a) => acts.push(a)} />);
+  return acts;
 }
 
-test("shows the library in use, and another on asking, to be used instead", () => {
-  const sent = browse([builtin, mine]);
+test("shows the library in use, and another on asking, to read and to lock, but not to change", () => {
+  const acts = browse([builtin, mine]);
   expect(screen.getByText("我的薇恩")).toBeTruthy();
   expect(screen.getByText(/复制自带库 · 自带库有更新/)).toBeTruthy();
+  fireEvent.click(screen.getByText("我的薇恩"));
+  fireEvent.click(screen.getByRole("button", { name: "锁定我的薇恩" }));
+  expect(acts).toEqual([{ kind: "lockLineup", lineupId: "9" }]);
   fireEvent.change(screen.getByLabelText("看哪个攻略库"), { target: { value: "builtin" } });
   expect(screen.getByText("官方盖伦")).toBeTruthy();
-  fireEvent.click(screen.getByText("用这个库"));
-  expect(sent).toEqual([{ type: "library", action: "activate", id: "builtin" }]);
-});
-
-test("takes a built-in lineup into one's own library, as a reference or a copy", () => {
-  const sent = browse([builtin, mine]);
-  fireEvent.change(screen.getByLabelText("看哪个攻略库"), { target: { value: "builtin" } });
+  expect(screen.getByText("没在用这个库，在「攻略库」页可以换。")).toBeTruthy();
   fireEvent.click(screen.getByText("官方盖伦"));
-  fireEvent.click(screen.getByText("引用到「冲分」"));
-  fireEvent.click(screen.getByText("复制到「冲分」"));
-  fireEvent.click(screen.getByText("官方阿狸"));
-  expect(screen.getByText("已在「冲分」里")).toBeTruthy();
-  expect(sent).toEqual([
-    { type: "library", action: "add", id: "mine", lineupId: "2", mode: "ref" },
-    { type: "library", action: "add", id: "mine", lineupId: "2", mode: "copy" },
-  ]);
+  expect(screen.queryByText(/引用到/)).toBeNull();
+  expect(screen.queryByRole("button", { name: /锁定/ })).toBeNull();
 });
 
-test("brings a copy up to date, or takes it out", () => {
-  const sent = browse([builtin, mine]);
-  fireEvent.click(screen.getByText("官方阿狸"));
-  expect(screen.getByText("对照自带库的新版本")).toBeTruthy();
-  fireEvent.click(screen.getByText("换成自带库的新版本"));
-  fireEvent.click(screen.getByText("移出这个库"));
-  expect(sent).toEqual([
-    { type: "library", action: "update", id: "mine", lineupId: "1" },
-    { type: "library", action: "drop", id: "mine", lineupId: "1" },
-  ]);
-});
-
-test("changes nothing from a phone", () => {
-  browse([builtin, mine], false);
-  fireEvent.click(screen.getByText("官方阿狸"));
-  expect(screen.queryByText("移出这个库")).toBeNull();
-});
-
-test("makes, renames, uses and removes a library in settings", () => {
+test("makes, renames, uses and removes a library", () => {
   const sent: ClientMessage[] = [];
   render(<LibraryManager libraries={[builtin, mine]} connected={true} send={(m) => sent.push(m)} />);
   fireEvent.input(screen.getByLabelText("新库的名字"), { target: { value: " 上分 " } });

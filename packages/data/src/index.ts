@@ -19,7 +19,7 @@ export {
   type Provenance, type SourceKind,
 } from "./lineups.ts";
 export {
-  addLineup, BUILTIN_ID, builtinLibrary, createLibrary, dropLineup, LIBRARY_FORMAT, loadLibraries, loadLibrary, migrateGuides,
+  addLineup, BUILTIN_ID, builtinLibrary, createLibrary, dropLineup, freeLineupId, importLibrary, LIBRARY_FORMAT, libraryFile, loadLibraries, loadLibrary, migrateGuides, transferLineup,
   MIGRATED_ID, parseGuide, putLineup, removeLibrary, renameLibrary, versionOf, type Libraries, type Library,
 } from "./library.ts";
 export { toGuide } from "./guide-json.ts";
