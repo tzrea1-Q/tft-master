@@ -1,5 +1,5 @@
 import {
-  augmentMoment, carouselMoment, countTraits, economyAdvice, exitsDue, exitText, formationOf, lineupNeeds, matchLineups, nextPlan, nextStep, NO_PLAN, recommend,
+  augmentMoment, carouselMoment, countTraits, economyAdvice, gearPlan, exitsDue, exitText, formationOf, lineupNeeds, matchLineups, nextPlan, nextStep, NO_PLAN, recommend,
   rollMoment, shopAdvice, sinceSeen, stageOf, tempoOf, unlockedNow, unlockGoals,
   type EngineDb, type EngineLineup, type EngineSeason, type ExitPlace, type Moment, type PlanState, type Position, type Recommendation, type Recommendations,
 } from "../engine/index.ts";
@@ -11,7 +11,7 @@ const NO_PLAN_VIEW: PlanView = { status: "open", lineupId: null, name: null, tem
 const NO_RECOMMEND: RecommendView = { reroll: [], fast: [], direction: { kind: null, ad: 0, ap: 0 } };
 
 export const NO_ADVICE: Advice = {
-  plan: NO_PLAN_VIEW, todo: [], moments: [], formation: null, matches: [], traits: [], targetUnitIds: [], shop: null, economy: null, needs: [], withAugment: [],
+  plan: NO_PLAN_VIEW, todo: [], moments: [], formation: null, gear: null, matches: [], traits: [], targetUnitIds: [], shop: null, economy: null, needs: [], withAugment: [],
   recommend: NO_RECOMMEND,
 };
 
@@ -144,6 +144,7 @@ export function advise(
     todo,
     moments: moments.filter((m) => m !== null),
     formation: target && formationOf(target, stage, matches[0]!.ratio),
+    gear: target && gearPlan(target, place.board, view.items, db),
     matches: shown,
     traits: countTraits(unitIds, db),
     targetUnitIds: target ? [...matches[0]!.have, ...matches[0]!.missing] : [],

@@ -66,8 +66,10 @@ function Roll({ moment, byId }: { moment: MomentOf<"roll"> } & Names) {
   </Card>;
 }
 
-export function Moments({ advice, taken, catalog, byId, disabled, act }: {
+export function Moments({ advice, taken, catalog, byId, disabled, act, augments = true }: {
   advice: Advice;
+  /** False while the target card shows the augments (issue 30). */
+  augments?: boolean;
   /** Augments the player said they took. */
   taken: readonly string[];
   disabled: boolean;
@@ -76,7 +78,7 @@ export function Moments({ advice, taken, catalog, byId, disabled, act }: {
   return <>{advice.moments.map((moment) => {
     switch (moment.kind) {
       case "augment":
-        return <Augment key="augment" moment={moment} planned={advice.plan.lineupId !== null} catalog={catalog} take={{ taken, disabled, act }}>
+        return augments && <Augment key="augment" moment={moment} planned={advice.plan.lineupId !== null} catalog={catalog} take={{ taken, disabled, act }}>
           <WithAugment advice={advice} augments={catalog?.augments ?? {}} disabled={disabled} act={act} />
         </Augment>;
       case "carousel":

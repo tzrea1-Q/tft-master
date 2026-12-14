@@ -61,7 +61,7 @@ function Board({ guide, fielded, catalog, byId }: { guide: GuideView; fielded: R
   </>;
 }
 
-function Items({ gear, catalog, byId }: { gear: Gear } & Names) {
+export function Items({ gear, catalog, byId }: { gear: Gear } & Names) {
   const items = new Map(catalog?.items.map((i) => [i.id, i]));
   const icons = (ids: readonly string[]) => ids.map((id, i) => <ItemIcon key={i} id={id} item={items.get(id)} />);
   const rows = [

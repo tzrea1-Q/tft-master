@@ -561,14 +561,60 @@ test("says what to roll for, when to stop and how likely that is", () => {
   expect(later.getByText("阿狸 2★就停")).toBeTruthy();
 });
 
-test("shows where to stand on the match page when it matters, and always with the lineup", () => {
-  const formation = { units: [{ unitId: ahri.id, carry: true, row: 4, col: 7 }], now: false };
-  const { update } = setup({ hello: withGuides, state: withMoments({ formation }) });
-  expect(screen.queryByRole("region", { name: "站位" })).toBeNull();
-  update({ state: withMoments({ formation: { ...formation, now: true } }) });
-  const map = screen.getByRole("region", { name: "站位" });
-  expect(within(map).getByLabelText("阿狸，第 4 排第 7 格")).toBeTruthy();
-  expect(map.textContent).toContain("左右互换");
+// --- The target card (issue 30) ---
+
+const tabs = (card: HTMLElement) => within(card).getAllByRole("tab").map((t) => `${t.textContent}${t.getAttribute("aria-selected") === "true" ? "*" : ""}`);
+
+test("keeps the lineup's board at hand while there is a plan, the early one first", () => {
+  const { update } = setup({ hello: withGuides, state: state("2-1", [equipped], [benchUnit("b1", "confirmed")]) });
+  const card = screen.getByRole("region", { name: "目标阵容" });
+  expect(tabs(card)).toEqual(["站位*", "装备", "海克斯"]);
+  expect(within(card).getByLabelText("盖伦，第 1 排第 2 格")).toBeTruthy();
+  fireEvent.click(within(card).getByRole("button", { name: "成型" }));
+  expect(within(card).getByLabelText("阿狸，第 4 排第 7 格").querySelector(".portrait.maybe")).toBeTruthy();
+  expect(card.textContent).toContain("左右互换");
+  update({ state: state("4-1") });
+  expect(within(screen.getByRole("region", { name: "目标阵容" })).getByLabelText("阿狸，第 4 排第 7 格")).toBeTruthy();
+  update({ state: { ...state("4-1"), advice: { ...state("4-1").advice, plan: NO_ADVICE.plan } } });
+  expect(screen.queryByRole("region", { name: "目标阵容" })).toBeNull();
+});
+
+test("turns to the augments in their rounds, in place of the augment card", () => {
+  const { send } = setup({ hello: withGuides, state: withMoments({
+    moments: [{ kind: "augment", routes: [{ lineupId: "1", name: "【狐狸阵】4法师", first: ["DA_Rhyme"], others: ["DA_Loan"] }] }],
+  }) });
+  const card = screen.getByRole("region", { name: "目标阵容" });
+  expect(tabs(card)).toEqual(["站位", "装备", "海克斯*"]);
+  expect(screen.queryByRole("region", { name: "选海克斯，有就拿" })).toBeNull();
+  fireEvent.click(within(card).getByRole("button", { name: "狂斧" }));
+  expect(send).toHaveBeenLastCalledWith({ type: "manual", action: { kind: "takeAugment", augmentId: "DA_Rhyme" } });
+  expect(within(card).getByLabelText("搜索海克斯")).toBeTruthy();
+});
+
+test("turns to the items at the carousel, and says what the bench makes", () => {
+  const gear = { seen: true, units: [{ unitId: ahri.id, carry: true, items: [
+    { itemId: sword.id, state: "ready" as const, missing: [] }, { itemId: "DA_Bow", state: "half" as const, missing: [sword.id] },
+  ] }] };
+  const { update } = setup({ hello: withGuides, state: withMoments({ gear, moments: [{ kind: "carousel", components: [{ itemId: sword.id, makes: null }] }] }) });
+  const card = screen.getByRole("region", { name: "目标阵容" });
+  expect(tabs(card)).toEqual(["站位", "装备*", "海克斯"]);
+  expect([...card.querySelectorAll(".planned li")].map((li) => li.textContent)).toEqual(["长剑现在能合", "DA_Bow差一件，缺长剑"]);
+  expect(card.textContent).toContain("其他方案");
+  update({ state: withMoments({ gear: { ...gear, seen: false }, moments: [{ kind: "carousel", components: [] }] }) });
+  expect(screen.getByRole("region", { name: "目标阵容" }).textContent).toContain("还没看到装备栏");
+  expect(screen.getByRole("region", { name: "目标阵容" }).textContent).not.toContain("现在能合");
+});
+
+test("keeps the tab the player picks until the round is over", () => {
+  const { update } = setup({ hello: withGuides, state: state("2-1") });
+  const card = () => screen.getByRole("region", { name: "目标阵容" });
+  fireEvent.click(within(card()).getByRole("tab", { name: "海克斯" }));
+  expect(tabs(card())).toEqual(["站位", "装备", "海克斯*"]);
+  update({ state: { ...state("2-1"), view: { ...state("2-1").view, health: 80 } } });
+  expect(tabs(card())).toEqual(["站位", "装备", "海克斯*"]);
+  update({ state: state("2-2") });
+  expect(tabs(card())).toEqual(["站位*", "装备", "海克斯"]);
+  expect(card().textContent).not.toContain("攻略没写海克斯");
 });
 
 const open = (title: HTMLElement) => {
