@@ -622,6 +622,53 @@ const open = (title: HTMLElement) => {
   return within(title.closest("details")!);
 };
 
+// --- The roadmap and the lineups compared (issue 30, S40) ---
+
+const roadmap: State["advice"]["roadmap"] = {
+  steps: [
+    { key: "opening", from: "1-1", state: "done", units: [{ unitId: garen.id, owned: true }], levels: [], checks: [{ text: "盖伦对子", met: true }] },
+    { key: "early", from: "2-1", state: "now", units: [], levels: [{ round: "2-1", level: 4, reached: true }, { round: "2-5", level: 5, reached: false }], checks: [] },
+    { key: "middle", from: "3-1", state: "later", units: [], levels: [], checks: [] },
+    { key: "roll", from: "4-2", state: "later", units: [{ unitId: ahri.id, owned: false }], levels: [], checks: [{ text: "在 8 级大搜", met: null }] },
+    { key: "formed", from: "5-1", state: "later", units: [], levels: [], checks: [] },
+  ],
+  exits: [{ text: "血量低于 40，停手稳血", holds: true }],
+};
+
+test("lays the guide out through the game, open at where the game is", () => {
+  const now = state("2-3");
+  setup({ hello: withGuides, state: { ...now, advice: { ...now.advice, roadmap } } });
+  const route = within(screen.getByLabelText("路线"));
+  expect(route.getAllByRole("button").map((b) => `${b.textContent}${b.getAttribute("aria-pressed") === "true" ? "*" : ""}`))
+    .toEqual(["开局1-1", "前期2-1*", "中期3-1", "大搜4-2", "成型5-1"]);
+  expect(route.getByText("2-1 升 4 级").closest("li")!.className).toBe("met");
+  expect(route.getByText("前期", { selector: "summary" }).closest("details")).toBeTruthy();
+  expect(route.getByText("现在成立：血量低于 40，停手稳血")).toBeTruthy();
+  fireEvent.click(route.getByRole("button", { name: "中期，3-1 起" }));
+  expect(route.getByText("中期", { selector: "summary" }).closest("details")!.textContent).toContain("大搜");
+  fireEvent.click(route.getByRole("button", { name: "成型，5-1 起" }));
+  expect(route.getByText("攻略没写这一步。")).toBeTruthy();
+  expect(screen.queryByText("攻略怎么说")).toBeNull();
+});
+
+test("puts the lineups worth heading for side by side until one is settled on", () => {
+  const now = state("2-3");
+  const compare: State["advice"]["compare"] = [
+    { lineupId: "1", score: 38, reasons: ["2 件法系装"], checks: [{ text: "盖伦对子", met: false }], have: 1, total: 2, carries: [{ unitId: ahri.id, have: 1, want: 3 }], damage: { kind: "ap", agrees: true } },
+    { lineupId: "2", score: 21, reasons: [], checks: [], have: 0, total: 2, carries: [], damage: null },
+  ];
+  const { send } = setup({ hello: withGuides, state: { ...now, advice: { ...now.advice, plan: NO_ADVICE.plan, recommend, compare } } });
+  const fox = within(screen.getByRole("listitem", { name: "狐狸阵" }));
+  expect(fox.getByText("弈子 1/2 · 阿狸 1/3 张")).toBeTruthy();
+  expect(fox.getByText("法系装，和手上的一致")).toBeTruthy();
+  expect(fox.getByText("盖伦对子").closest("li")!.className).toBe("unmet");
+  fireEvent.click(fox.getByRole("button", { name: "选这套" }));
+  expect(send).toHaveBeenLastCalledWith({ type: "manual", action: { kind: "pickLineup", lineupId: "1" } });
+  fireEvent.click(within(screen.getByRole("listitem", { name: "别的阵容" })).getByRole("button", { name: "锁定" }));
+  expect(send).toHaveBeenLastCalledWith({ type: "manual", action: { kind: "lockLineup", lineupId: "2" } });
+  expect(screen.getByText("推荐度").closest("details")!.open).toBe(false);
+});
+
 test("says what the guide has to say about this stage", () => {
   const { update } = setup({ hello: withGuides, state: state("2-1") });
   const said = () => screen.getByText("攻略怎么说").closest("details")!.textContent;

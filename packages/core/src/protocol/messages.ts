@@ -3,7 +3,7 @@
 // load the same page and speak the same protocol.
 
 import type {
-  Direction, EconomyAdvice, EngineLineupUnit, Formation, Gear, GearPlan, Grade, LineupMatch, Moment, PlanStatus, Recommendation, SlotAdvice, TraitCount, UnitNeed,
+  Direction, EconomyAdvice, Candidate, EngineLineupUnit, Formation, Gear, GearPlan, Roadmap, Grade, LineupMatch, Moment, PlanStatus, Recommendation, SlotAdvice, TraitCount, UnitNeed,
 } from "../engine/index.ts";
 import type { ReviewDiagnosis, ReviewFacts, ReviewFrameView, ReviewGameView, ReviewQA } from "./review.ts";
 import type { ManualAction, Piece, StateView } from "../state/index.ts";
@@ -140,6 +140,10 @@ export interface Advice {
   formation: Formation | null;
   /** How far the plan's units are from the items their guide gives them (issue 30). */
   gear: GearPlan | null;
+  /** The way through the game the plan's guide gives, and where the player is on it (issue 30). */
+  roadmap: Roadmap | null;
+  /** Until a lineup is locked, early on: the few most worth heading for, side by side. */
+  compare: Candidate[];
   /** The plan's lineup, if there is one, then the others in reach, best first. */
   matches: LineupMatch[];
   /** Traits of the distinct units on the board, most units first. */

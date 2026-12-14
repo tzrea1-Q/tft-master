@@ -26,6 +26,7 @@ export {
   type ProblemCode,
   type ValidationResult,
 } from "./validate.ts";
+export { candidates, openingChecks, roadmap, type Candidate, type Check, type Hold, type RoadStep, type Roadmap, type StepKey, type StepState } from "./roadmap.ts";
 export { gearPlan, type GearItem, type GearPlan, type GearState, type UnitGear } from "./gear.ts";
 export { itemPlan, type Holder, type ItemOption } from "./item-plan.ts";
 export { orderOf, stageOf } from "./season.ts";

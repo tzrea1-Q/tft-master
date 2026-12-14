@@ -89,7 +89,7 @@ export function App({ hello, state, coach, settings, screen, secondScreen = null
 
   const match = <>
     <div class="scroll">
-      {view && advice && <PlanPanel view={view} advice={advice} guide={guide} items={catalog?.items ?? []} planning={planning} disabled={!connected} act={act} />}
+      {view && advice && <PlanPanel view={view} advice={advice} guide={guide} guides={catalog?.guides ?? []} byId={byId} items={catalog?.items ?? []} planning={planning} disabled={!connected} act={act} />}
       <CoachPanel coach={coach} settings={settings} units={units} round={view?.round?.label ?? null} todo={todo} planning={planning}
         over={view?.ended ? { standing: view.standing } : null}
         onSettings={() => setPage("settings")}
