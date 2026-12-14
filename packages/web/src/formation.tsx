@@ -13,10 +13,11 @@ export interface Placed {
   items?: readonly string[];
 }
 
-/** Where units stand, the front row at the top. Those that are not `fielded` are faint. */
-export function FormationMap({ units, fielded, byId, catalog }: {
+/** Where units stand, the front row at the top. Those that are not `fielded` are faint, unless they are on the `bench`. */
+export function FormationMap({ units, fielded, bench = null, byId, catalog }: {
   units: readonly Placed[];
   fielded: ReadonlySet<string> | null;
+  bench?: ReadonlySet<string> | null;
   catalog: Catalog | undefined;
   byId: ReadonlyMap<string, CatalogUnit>;
 }) {
@@ -27,7 +28,7 @@ export function FormationMap({ units, fielded, byId, catalog }: {
       if (!unit) return <li key={`${row},${col}`} class="vacant" style={place(row, col)} aria-hidden="true" />;
       const name = unitName(unit.unitId, byId.get(unit.unitId));
       return <li key={`${row},${col}`} style={place(row, col)} aria-label={`${name}，第 ${row} 排第 ${col} 格`}>
-        <Portrait id={unit.unitId} unit={byId.get(unit.unitId)} look={!fielded || fielded.has(unit.unitId) ? undefined : "missing"} />
+        <Portrait id={unit.unitId} unit={byId.get(unit.unitId)} look={!fielded || fielded.has(unit.unitId) ? undefined : bench?.has(unit.unitId) ? "maybe" : "missing"} />
         {unit.items && unit.items.length > 0 && <span class="worn">{unit.items.map((id, i) => <ItemIcon key={i} id={id} item={items.get(id)} />)}</span>}
       </li>;
     }))}

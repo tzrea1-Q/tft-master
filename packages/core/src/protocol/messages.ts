@@ -3,7 +3,7 @@
 // load the same page and speak the same protocol.
 
 import type {
-  Direction, EconomyAdvice, EngineLineupUnit, Formation, Gear, Grade, LineupMatch, Moment, PlanStatus, Recommendation, SlotAdvice, TraitCount, UnitNeed,
+  Direction, EconomyAdvice, EngineLineupUnit, Formation, Gear, GearPlan, Grade, LineupMatch, Moment, PlanStatus, Recommendation, SlotAdvice, TraitCount, UnitNeed,
 } from "../engine/index.ts";
 import type { ReviewDiagnosis, ReviewFacts, ReviewFrameView, ReviewGameView, ReviewQA } from "./review.ts";
 import type { ManualAction, Piece, StateView } from "../state/index.ts";
@@ -81,7 +81,7 @@ export interface GuideView {
   early: EngineLineupUnit[];
   /** What the game's own planner takes for them. */
   codes: { early?: string; late?: string };
-  augments: { recommended: string[]; alternatives: string[] };
+  augments: { recommended: string[]; alternatives: string[]; avoid?: string[] };
   /** Augments it is not worth playing without; one will do. */
   needsAugment: string[];
   gear: Gear[];
@@ -138,6 +138,8 @@ export interface Advice {
   moments: Moment[];
   /** Where the units of the plan's lineup stand, if its guide says. */
   formation: Formation | null;
+  /** How far the plan's units are from the items their guide gives them (issue 30). */
+  gear: GearPlan | null;
   /** The plan's lineup, if there is one, then the others in reach, best first. */
   matches: LineupMatch[];
   /** Traits of the distinct units on the board, most units first. */

@@ -366,3 +366,25 @@ nav button:focus-visible { outline-offset: -3px; }
 .draft dt { color: var(--mute); font-size: 12px; }
 .draft dd { margin: 0; }
 .draft .code { overflow-wrap: anywhere; }
+
+/* The target card (issue 30) */
+.target { display: grid; gap: 8px; border-left: 3px solid var(--accent); }
+.target > header { margin-bottom: 0; }
+.target .formation { margin: 0; gap: 8px 0; }
+.target .note { font-size: 13px; color: var(--soft); }
+.target .note b { margin-right: 4px; color: var(--mute); font-weight: 600; font-size: 12px; }
+.gear-plan { display: grid; gap: 10px; }
+.gear-plan > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; }
+.gear-plan .tag { margin: 0 0 0 6px; }
+.planned { display: grid; gap: 4px; margin-top: 4px; }
+.planned li { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.planned .state { color: var(--mute); font-size: 12px; }
+.planned .on .state { color: var(--accent); }
+.planned .ready .item { box-shadow: 0 0 0 2px var(--accent); }
+.planned .ready .state { color: var(--accent); font-weight: 600; }
+.planned .half .item { box-shadow: 0 0 0 2px var(--warn); }
+.planned .half .state { color: var(--warn); }
+.planned .none .item { opacity: .45; }
+.picks-by .avoid dd { opacity: .7; text-decoration: line-through; }
+.target details.note summary { color: var(--soft); cursor: pointer; }
+.target details.note[open] summary { display: none; }

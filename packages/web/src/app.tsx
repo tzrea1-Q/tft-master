@@ -5,7 +5,6 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { uncertainTarget, type ClientMessage, type CoachView, type LlmSettingsView, type ManualAction,
   type ReviewGameView, type ScreenStatusView, type SecondScreenView, type ServerMessage, type StateView } from "@tft-master/core";
 import { CoachPanel, Composer } from "./coach.tsx";
-import { FORMATION_HINT, FormationMap } from "./formation.tsx";
 import { LineupPage, LineupProgress } from "./lineup.tsx";
 import { Moments } from "./moments.tsx";
 import { PiecesPage } from "./pieces.tsx";
@@ -13,6 +12,7 @@ import { PlanPanel } from "./plan.tsx";
 import { ReviewPage } from "./review.tsx";
 import { SettingsPage } from "./settings.tsx";
 import { ShopPanel } from "./shop.tsx";
+import { TargetCard } from "./target.tsx";
 import { unitName } from "./unit.tsx";
 
 interface AppProps {
@@ -76,6 +76,8 @@ export function App({ hello, state, coach, settings, screen, secondScreen = null
   const guide = catalog?.guides.find((g) => g.id === advice?.plan.lineupId);
   const question = view && advice ? uncertainTarget(view.bench, advice) : null;
   const act = (action: ManualAction) => send({ type: "manual", action });
+  const target = view && advice && guide && advice.plan.lineupId !== null
+    ? <TargetCard view={view} advice={advice} guide={guide} catalog={catalog} byId={byId} disabled={!connected} act={act} /> : null;
 
   const canAsk = connected && settings?.configured === true;
 
@@ -93,18 +95,14 @@ export function App({ hello, state, coach, settings, screen, secondScreen = null
         onSettings={() => setPage("settings")}
         onRetry={canAsk && coach ? () => send({ type: "ask", question: coach.question }) : null}
         onRoute={connected && coach?.route && coach.route.lineupId !== advice?.plan.lineupId ? (lineupId) => act({ kind: "lockLineup", lineupId }) : null} />
-      {view && advice && <Moments advice={advice} taken={view.augments} catalog={catalog} byId={byId} disabled={!connected} act={act} />}
+      {target}
+      {view && advice && <Moments advice={advice} taken={view.augments} catalog={catalog} byId={byId} disabled={!connected} act={act} augments={!target} />}
       {view && advice && <ShopPanel view={view} advice={advice} byId={byId} />}
       {question && <div class="question">
         <span>买过的{unitName(question.unitId, byId.get(question.unitId))}还在吗？</span>
         <button disabled={!connected} onClick={() => act({ kind: "confirm", key: question.key })}>还在</button>
         <button disabled={!connected} onClick={() => act({ kind: "remove", key: question.key })}>卖了</button>
       </div>}
-      {advice?.formation?.now && <section class="block" aria-label="站位">
-        <header><h2>站位</h2></header>
-        <FormationMap units={advice.formation.units} fielded={new Set(best?.have)} byId={byId} catalog={catalog} />
-        <p class="muted">{FORMATION_HINT}{guide?.notes.find((n) => n.title === "站位")?.text}</p>
-      </section>}
       {!wide && view && best && advice.plan.lineupId !== null && <LineupProgress match={best} view={view} byId={byId} />}
     </div>
     <Composer enabled={canAsk} send={send} />
