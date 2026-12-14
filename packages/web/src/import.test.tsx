@@ -5,10 +5,13 @@ import type { Catalog, ClientMessage, ImportDraft, ImportEvent, LibraryListing }
 import { ImportPanel } from "./import.tsx";
 
 const mine: LibraryListing = { id: "mine", name: "冲分", kind: "custom", active: true, guides: [] };
-const catalog = {
-  version: "1", augments: {}, library: null, libraries: [mine], guides: [],
-  units: [{ name: "阿狸" }, { name: "盖伦" }, { name: "蕾欧娜" }], items: [{ name: "无尽之刃" }, { name: "最后的轻语" }],
-} as unknown as Catalog;
+const unit = (id: string, name: string, pinyin: string) => ({ id, name, pinyin, initials: "", en: "", cost: 1, traits: [], image: null });
+const units = [unit("DA_Ahri", "阿狸", "ali"), unit("DA_Garen", "盖伦", "gailun"), unit("DA_Leona", "蕾欧娜", "leiouna")];
+const catalog: Catalog = {
+  version: "1", augments: {}, library: null, libraries: [mine], guides: [], units,
+  items: [{ id: "DA_IE", name: "无尽之刃", image: null }, { id: "DA_LW", name: "最后的轻语", image: null }],
+};
+const byId = new Map(units.map((u) => [u.id, u]));
 const done: ImportEvent = { done: { problems: ["「双C」里这些名字本赛季没有，没有写进去：德莱厄斯"], seconds: 20, yuan: 0.01 } };
 const drafts: ImportDraft[] = [{
     guide: { id: "7000000001", name: "双C", units: [{ unit: "阿狸", items: ["无尽之刃"], carry: true, at: [4, 1] }, { unit: "盖伦" }], notes: { core: "速八" } },
@@ -31,14 +34,14 @@ afterEach(() => {
 
 const open = () => {
   const sent: ClientMessage[] = [];
-  render(<ImportPanel catalog={catalog} own={[mine]} into={mine} disabled={false} send={(m) => sent.push(m)} />);
+  render(<ImportPanel catalog={catalog} byId={byId} own={[mine]} into={mine} disabled={false} send={(m) => sent.push(m)} />);
   return sent;
 };
 const pick = () => fireEvent.change(screen.getByLabelText("导入一图流"), { target: { files: [new File(["x"], "图.png", { type: "image/png" })] } });
 
 test("shows what was read with what to doubt, and saves it as the user changed it", async () => {
   answer = () => lines({ say: "正在识别…" }, { drafts }, done);
-  const sent = open();
+  open();
   pick();
   expect(await screen.findByText("阵容码里还有：蕾欧娜")).toBeTruthy();
   expect(JSON.parse((vi.mocked(fetch).mock.calls[0]![1] as { body: string }).body)).toEqual({ pictures: [{ name: "图.png", png: "AA==" }] });
@@ -46,13 +49,23 @@ test("shows what was read with what to doubt, and saves it as the user changed i
   expect(screen.getByText("本机没有读到这个弈子，只有模型这么看")).toBeTruthy();
   fireEvent.input(screen.getByLabelText("名字"), { target: { value: "阿狸双C" } });
   fireEvent.click(screen.getByLabelText("去掉盖伦"));
-  fireEvent.change(screen.getByLabelText("阿狸的第 2 件装备"), { target: { value: "最后的轻语" } });
-  fireEvent.change(screen.getByLabelText("加一个弈子"), { target: { value: "蕾欧娜" } });
-  fireEvent.change(screen.getByLabelText("节奏"), { target: { value: "fast8" } });
+  fireEvent.input(screen.getByLabelText("加装备（阿狸的装备）"), { target: { value: "轻语" } });
+  fireEvent.click(screen.getByRole("button", { name: "最后的轻语" }));
+  fireEvent.input(screen.getByLabelText("加弈子"), { target: { value: "lei" } });
+  fireEvent.click(screen.getByRole("button", { name: "蕾欧娜" }));
+  fireEvent.change(screen.getAllByLabelText("节奏")[0]!, { target: { value: "fast8" } });
+  // The parts the old preview only showed can be changed too.
+  fireEvent.click(screen.getByText("加一个升级回合"));
+  // What was changed is kept while the user looks at another page.
+  cleanup();
+  const sent = open();
+  expect((screen.getByLabelText("名字") as HTMLInputElement).value).toBe("阿狸双C");
   fireEvent.click(screen.getByText("存入「冲分」"));
+  const confirmed = { confidence: "confirmed" };
   expect(sent).toEqual([{ type: "library", action: "put", id: "mine", guide: {
-    id: "7000000001", name: "阿狸双C", tempo: "fast8", notes: { core: "速八" },
-    units: [{ unit: "阿狸", items: ["无尽之刃", "最后的轻语"], carry: true, at: [4, 1] }, { unit: "蕾欧娜" }],
+    id: "7000000001", name: "阿狸双C", tempo: "fast8", notes: { core: "速八" }, levels: [{ round: "4-1", level: 8 }],
+    units: [{ unit: "阿狸", items: ["无尽之刃", "DA_LW"], carry: true, at: [4, 1] }, { unit: "DA_Leona", star: 2 }],
+    provenance: { identity: confirmed, board: confirmed, tempo: confirmed },
   } }]);
   expect(screen.getByText("「阿狸双C」已存入「冲分」")).toBeTruthy();
   fireEvent.click(screen.getByText("关闭"));
@@ -86,16 +99,16 @@ test("shows an article's lineups as they are ready, each next to its pictures", 
   fireEvent.click(screen.getByText("存入「冲分」"));
   expect(sent).toHaveLength(1);
   void tell({ drafts: [{ ...drafts[0]!, guide: { ...drafts[0]!.guide, id: "7000000002", name: "第二套" } }] });
-  expect(await screen.findByLabelText("第二套")).toBeTruthy();
-  expect(screen.queryByLabelText("双C")).toBeNull();
+  expect(await screen.findByLabelText("编辑第二套")).toBeTruthy();
+  expect(screen.queryByLabelText("编辑双C")).toBeNull();
   fireEvent.click(screen.getByText("不等后面的了"));
   expect(screen.queryByText("不等后面的了")).toBeNull();
-  expect(screen.getByLabelText("第二套")).toBeTruthy();
+  expect(screen.getByLabelText("编辑第二套")).toBeTruthy();
   fireEvent.click(screen.getByText("不要这套"));
   fireEvent.click(screen.getByText("关闭"));
 });
 
 test("has nowhere to import to without a library of one's own", () => {
-  render(<ImportPanel catalog={catalog} own={[]} into={null} disabled={false} send={() => {}} />);
+  render(<ImportPanel catalog={catalog} byId={byId} own={[]} into={null} disabled={false} send={() => {}} />);
   expect(screen.getByText(/新建一个自己的库/)).toBeTruthy();
 });

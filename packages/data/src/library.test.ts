@@ -84,6 +84,29 @@ describe("parseGuide", () => {
     expect(() => parseGuide({ ...guide, enter: { traits: ["没有"] } }, db)).toThrow("没有这个羁绊");
   });
 
+  it("reads every part the editor writes, as checked by a person", () => {
+    // The shape packages/web/src/editor.test.tsx saves.
+    const confirmed = { confidence: "confirmed" };
+    const l = parseGuide({
+      ...guide,
+      boards: { early: [{ unit: "弈子1", at: [1, 4] }], middle: ["DA_U3"] },
+      components: ["DA_Rod"],
+      levels: [{ round: "3-2", level: 7 }], rollAt: 7, stopStar: 3,
+      enter: { units: ["DA_U2"], itemKinds: ["ap"], augmentKinds: ["economy"], text: "开局有大棒" },
+      exits: [{ when: { kind: "short", by: "4-1", copies: 3 }, to: "10" }, { when: { kind: "health", below: 40 }, stabilize: true }],
+      sources: [{ kind: "image" }],
+      provenance: { board: { confidence: "extracted", source: 0 }, path: confirmed, tempo: confirmed, opening: confirmed, exits: confirmed },
+    }, db);
+    expect(l).toMatchObject({
+      boards: { early: ["DA_U1"], middle: ["DA_U3"] }, start: [{ unitId: "DA_U1", star: 2, at: { row: 1, col: 4 } }],
+      components: ["DA_Rod"],
+      pace: { levels: [{ round: "3-2", level: 7 }], rollAt: 7, stopStar: 3 },
+      enter: { units: ["DA_U2"], itemKinds: ["ap"], augmentKinds: ["economy"], text: "开局有大棒" },
+      exits: [{ when: { kind: "short", by: "4-1", units: [], copies: 3 }, to: "10" }, { when: { kind: "health", below: 40 }, stabilize: true }],
+      provenance: { board: { confidence: "extracted", source: 0 }, path: confirmed, tempo: confirmed, opening: confirmed, exits: confirmed },
+    });
+  });
+
   it("takes everything else a guide may say", () => {
     expect(parseGuide({
       ...guide, quality: "A", difficulty: "困难", stats: "前四 60%",

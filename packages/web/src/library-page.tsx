@@ -71,6 +71,7 @@ export function LibraryPage({ catalog, byId, editable, connected, locked, act, s
     const into = libraries.find((l) => l.id === editing.library);
     if (!editing.guide) return <section class="block"><p class="muted">正在读这套阵容…</p></section>;
     return <GuideEditor key={editing.lineupId ?? "new"} guide={editing.guide} library={into?.name ?? ""} catalog={catalog} byId={byId}
+      others={into?.guides.filter((g) => g.id !== editing.lineupId).map((g) => ({ id: g.id, name: g.name })) ?? []}
       busy={waiting === "put"} error={said && !said.ok ? said.text : null}
       onSave={(guide) => change({ type: "library", action: "put", id: editing.library, guide })}
       onCancel={(changed) => {
@@ -89,7 +90,7 @@ export function LibraryPage({ catalog, byId, editable, connected, locked, act, s
     </div>} />}
     {editable && <section class="block" aria-label="导入攻略">
       <header><h2>导入</h2></header>
-      <ImportPanel catalog={catalog} own={own} into={shown?.kind === "custom" ? shown : own.find((l) => l.active) ?? own[0] ?? null} disabled={!connected} send={send} />
+      <ImportPanel catalog={catalog} byId={byId} own={own} into={shown?.kind === "custom" ? shown : own.find((l) => l.active) ?? own[0] ?? null} disabled={!connected} send={send} />
     </section>}
     {shown && <Lineups key={shown.id} library={shown} libraries={libraries} catalog={catalog} byId={byId} editable={editable} connected={connected}
       locked={locked} act={act} pick={pick} edit={edit} change={change} />}
