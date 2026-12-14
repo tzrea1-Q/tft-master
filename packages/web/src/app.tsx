@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { uncertainTarget, type ClientMessage, type CoachView, type LlmSettingsView, type ManualAction,
   type ReviewGameView, type ScreenStatusView, type SecondScreenView, type ServerMessage, type StateView } from "@tft-master/core";
 import { CoachPanel, Composer } from "./coach.tsx";
+import { LibraryPage } from "./library-page.tsx";
 import { LineupPage, LineupProgress } from "./lineup.tsx";
 import { Moments } from "./moments.tsx";
 import { PiecesPage } from "./pieces.tsx";
@@ -35,10 +36,18 @@ interface AppProps {
   reviewAnswers?: Extract<ServerMessage, { type: "reviewAnswer" }>[];
   /** Room for own units, coach and lineups side by side. */
   wide?: boolean;
+  /** The last answer to the library page. */
+  libraryReply?: LibraryReply | null;
+}
+
+/** An answer to the library page, numbered so that the same answer twice is seen twice. */
+export interface LibraryReply {
+  seq: number;
+  message: Extract<ServerMessage, { type: "libraryGuide" | "libraryDone" }>;
 }
 
 const PHASES = { planning: "备战", combat: "战斗", draft: "选秀" };
-const PAGES = { match: "对局", lineup: "阵容", pieces: "棋子", review: "复盘", settings: "设置" };
+const PAGES = { match: "对局", lineup: "阵容", pieces: "棋子", review: "复盘", library: "攻略库", settings: "设置" };
 type Page = keyof typeof PAGES;
 
 function StatusBar({ view, connected }: { view: StateView | undefined; connected: boolean }) {
@@ -60,7 +69,7 @@ function StatusBar({ view, connected }: { view: StateView | undefined; connected
   </header>;
 }
 
-export function App({ hello, state, coach, settings, screen, secondScreen = null, bilibili = null, connected, send, reviewList = null, review = null, reviewFrame = null, reviewDiagnosis = null, reviewAnswers = [], wide = false }: AppProps) {
+export function App({ hello, state, coach, settings, screen, secondScreen = null, bilibili = null, connected, send, reviewList = null, review = null, reviewFrame = null, reviewDiagnosis = null, reviewAnswers = [], wide = false, libraryReply = null }: AppProps) {
   const [page, setPage] = useState<Page>("match");
   const root = useRef<HTMLElement>(null);
   const view = state?.view;
@@ -107,25 +116,27 @@ export function App({ hello, state, coach, settings, screen, secondScreen = null
     </div>
     <Composer enabled={canAsk} send={send} />
   </>;
-  const lineup = <div class="scroll"><LineupPage view={view} advice={advice} byId={byId} catalog={catalog} disabled={!connected} act={act}
-    editable={settings?.editable ?? false} send={send} /></div>;
+  const lineup = <div class="scroll"><LineupPage view={view} advice={advice} byId={byId} catalog={catalog} disabled={!connected} act={act} /></div>;
+  const library = <div class="scroll"><LibraryPage catalog={catalog} byId={byId} editable={settings?.editable ?? false} connected={connected}
+    locked={view?.lockedLineup ?? null} act={act} send={send} reply={libraryReply} /></div>;
   const pieces = <div class="scroll"><PiecesPage view={view} catalog={catalog} byId={byId}
     targets={new Set(advice?.targetUnitIds)} disabled={!connected || !state} act={act} /></div>;
   const config = <div class="scroll"><SettingsPage settings={settings} screen={screen} connected={connected} send={send}
-    secondScreen={secondScreen} bilibili={bilibili} version={catalog?.version ?? null} appVersion={hello?.appVersion ?? null} library={catalog?.library ?? null} libraries={catalog?.libraries ?? []} /></div>;
+    secondScreen={secondScreen} bilibili={bilibili} version={catalog?.version ?? null} appVersion={hello?.appVersion ?? null} library={catalog?.library ?? null}
+    onLibrary={() => setPage("library")} /></div>;
 
   const reviews = <div class="scroll"><ReviewPage games={reviewList} review={review} frame={reviewFrame} diagnosis={reviewDiagnosis} answers={reviewAnswers} catalog={catalog} connected={connected} send={send} /></div>;
 
-  const columns = wide && page !== "settings" && page !== "review";
+  const columns = wide && page !== "settings" && page !== "review" && page !== "library";
   const current: Page = columns ? "match" : page;
-  const pages: Page[] = wide ? ["match", "review", "settings"] : ["match", "lineup", "pieces", "review", "settings"];
+  const pages: Page[] = wide ? ["match", "review", "library", "settings"] : ["match", "lineup", "pieces", "review", "library", "settings"];
   return <main class={`assistant${wide ? " wide" : ""}`} ref={root}>
     <StatusBar view={view} connected={connected} />
     {columns ? <div class="columns">
       <section class="page side" aria-label="棋子">{pieces}</section>
       <section class="page" aria-label="对局">{match}</section>
       <section class="page side" aria-label="阵容">{lineup}</section>
-    </div> : <section class="page" aria-label={PAGES[current]}>{{ match, lineup, pieces, review: reviews, settings: config }[current]}</section>}
+    </div> : <section class="page" aria-label={PAGES[current]}>{{ match, lineup, pieces, review: reviews, library, settings: config }[current]}</section>}
     <nav aria-label="页面">
       {pages.map((name) => <button key={name} aria-current={current === name ? "page" : undefined}
         onClick={() => setPage(name)}>{PAGES[name]}</button>)}

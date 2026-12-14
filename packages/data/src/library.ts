@@ -512,3 +512,46 @@ export async function putLineup(dir: string, id: string, lineup: Lineup, origina
   else guides.push(entry);
   await save(path, { ...root, guides });
 }
+
+/** An id no lineup of these libraries has, for a new lineup or a duplicate (S41). */
+export function freeLineupId(libraries: readonly Library[], now = Date.now()): string {
+  const taken = new Set(libraries.flatMap((l) => l.lineups.map((x) => x.id)));
+  let id = now % 1e12;
+  while (taken.has(String(id))) id = (id + 1) % 1e12;
+  return String(id);
+}
+
+/** Copies or moves a lineup to another of the user's libraries as it is kept: a reference stays one. */
+export async function transferLineup(dir: string, from: string, lineupId: string, to: string, mode: "copy" | "move"): Promise<void> {
+  if (from === to) throw new DataFormatError("已经在这个库里了");
+  const source = await fileOf(dir, from);
+  const entry = (source.root.guides as unknown[]).find((e) => entryId(e) === lineupId);
+  if (entry === undefined) throw new DataFormatError("库里没有这套阵容");
+  const target = await fileOf(dir, to);
+  if ((target.root.guides as unknown[]).some((e) => entryId(e) === lineupId)) throw new DataFormatError(`那个库里已经有编号 ${lineupId} 的阵容`);
+  await save(target.path, { ...target.root, guides: [...target.root.guides as unknown[], entry] });
+  if (mode === "move") await dropLineup(dir, from, lineupId);
+}
+
+/** The library as a file to keep or give to someone: the built-in one written out as copies. */
+export async function libraryFile(dir: string, library: Library): Promise<{ name: string; text: string }> {
+  const root = library.kind === "builtin"
+    ? { id: library.id, name: library.name, guides: library.lineups.map(copyOf) }
+    : (await fileOf(dir, library.id)).root;
+  return { name: String(root.name ?? library.name), text: JSON.stringify({ ...root, format: LIBRARY_FORMAT }, null, 2) + "\n" };
+}
+
+/** A library file from elsewhere, as a new library of the user's; returns its id. Its guides are read as any library's are. */
+export async function importLibrary(dir: string, text: string): Promise<string> {
+  let root: Record<string, unknown>;
+  try {
+    root = JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    throw new DataFormatError("文件不是 JSON");
+  }
+  if (!root || typeof root !== "object" || !Array.isArray(root.guides)) throw new DataFormatError("文件里没有 guides，不是攻略库");
+  const id = await createLibrary(dir, typeof root.name === "string" && root.name.trim() ? root.name : "导入的库");
+  const { path } = await fileOf(dir, id);
+  await save(path, { ...root, id, name: typeof root.name === "string" && root.name.trim() ? root.name.trim().slice(0, 40) : "导入的库" });
+  return id;
+}

@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-  addLineup, createLibrary, dropLineup, loadLibraries, loadLibrary, migrateGuides, parseGuide, putLineup, removeLibrary, renameLibrary,
+  addLineup, createLibrary, dropLineup, freeLineupId, importLibrary, libraryFile, loadLibraries, loadLibrary, migrateGuides, parseGuide, putLineup, removeLibrary, renameLibrary,
+  transferLineup,
   type GameDatabase,
 } from "./index.ts";
 
@@ -262,5 +263,36 @@ describe("libraries (S33)", () => {
       ["1", "我改的", { library: "builtin", id: "1", mode: "copy", outdated: true }],
       ["9001", "我的阵容", undefined],
     ]);
+  });
+
+  it("copies and moves a lineup between libraries as it is kept, and finds a free id", async () => {
+    const a = await createLibrary(libs(), "甲");
+    const b = await createLibrary(libs(), "乙");
+    const [first] = (await loadLibrary({ db, lineupsRaw: raw(), librariesDir: null })).lineups;
+    await addLineup(libs(), a, first!, "ref");
+    await putLineup(libs(), a, parseGuide(guide, db));
+    await transferLineup(libs(), a, "1", b, "copy");
+    await transferLineup(libs(), a, "9001", b, "move");
+    await expect(transferLineup(libs(), a, "1", b, "copy")).rejects.toThrow("已经有编号 1");
+    const all = (await loadLibraries({ db, lineupsRaw: raw(), librariesDir: libs() })).all;
+    expect(all.map((l) => l.lineups.map((x) => [x.id, x.origin?.mode ?? null]))).toEqual([[["1", null], ["3", null]], [["1", "ref"]], [["1", "ref"], ["9001", null]]]);
+    expect(freeLineupId(all, 9001)).toBe("9002");
+  });
+
+  it("writes a library out to a file and reads one in as a new library", async () => {
+    const id = await createLibrary(libs(), "我的");
+    await putLineup(libs(), id, parseGuide(guide, db));
+    const all = (await loadLibraries({ db, lineupsRaw: raw(), librariesDir: libs() })).all;
+    const file = await libraryFile(libs(), all[1]!);
+    expect(file.name).toBe("我的");
+    const builtin = JSON.parse((await libraryFile(libs(), all[0]!)).text) as { guides: { copiedFrom: unknown }[] };
+    expect(builtin.guides).toHaveLength(2);
+    expect(builtin.guides[0]!.copiedFrom).toMatchObject({ library: "builtin", id: "1" });
+    const again = await importLibrary(libs(), file.text);
+    expect(again).not.toBe(id);
+    const read = (await loadLibraries({ db, lineupsRaw: raw(), librariesDir: libs() })).all.find((l) => l.id === again)!;
+    expect(read).toMatchObject({ name: "我的", lineups: [{ id: "9001", name: "我的阵容" }] });
+    await expect(importLibrary(libs(), "{}")).rejects.toThrow("不是攻略库");
+    await expect(importLibrary(libs(), "x")).rejects.toThrow("不是 JSON");
   });
 });

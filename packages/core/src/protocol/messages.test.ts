@@ -92,6 +92,11 @@ describe("parseClientMessage", () => {
     expect(parse({ action: "activate", id: "builtin" })).toEqual({ type: "library", action: "activate", id: "builtin" });
     expect(parse({ action: "add", id: "我的", lineupId: "12", mode: "copy" })).toEqual({ type: "library", action: "add", id: "我的", lineupId: "12", mode: "copy" });
     expect(parse({ action: "update", id: "mine", lineupId: "12" })).toEqual({ type: "library", action: "update", id: "mine", lineupId: "12" });
+    expect(parse({ action: "get", id: "mine", lineupId: "12" })).toEqual({ type: "library", action: "get", id: "mine", lineupId: "12" });
+    expect(parse({ action: "transfer", id: "mine", lineupId: "12", to: "lib-x", mode: "move" })).toEqual({ type: "library", action: "transfer", id: "mine", lineupId: "12", to: "lib-x", mode: "move" });
+    expect(parse({ action: "transfer", id: "mine", lineupId: "12", to: "../x", mode: "move" })).toBeNull();
+    expect(parse({ action: "export", id: "builtin" })).toEqual({ type: "library", action: "export", id: "builtin" });
+    expect(parse({ action: "importFile", path: "/etc/passwd" })).toEqual({ type: "library", action: "importFile" });
     for (const bad of [
       { action: "create", name: " " }, { action: "create", name: "x".repeat(41) }, { action: "remove", id: "../etc" },
       { action: "add", id: "mine", lineupId: "12", mode: "move" }, { action: "drop", id: "mine", lineupId: "a1" }, { action: "wipe", id: "mine" },

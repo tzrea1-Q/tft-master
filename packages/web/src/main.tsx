@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ClientMessage, CoachView, LlmSettingsView, ReviewGameView, ScreenStatusView, SecondScreenView, ServerMessage } from "@tft-master/core";
-import { App } from "./app.tsx";
+import { App, type LibraryReply } from "./app.tsx";
 import "./styles.css";
 
 function useServer() {
@@ -18,6 +18,8 @@ function useServer() {
   const [reviewDiagnosis, setReviewDiagnosis] = useState<Extract<ServerMessage, { type: "reviewDiagnosis" }> | null>(null);
   /** Answers to questions about the open game, by id: the last of each as it is written. */
   const [reviewAnswers, setReviewAnswers] = useState<Extract<ServerMessage, { type: "reviewAnswer" }>[]>([]);
+  /** The last answer to the library page (S41), numbered so that the same answer twice is seen twice. */
+  const [libraryReply, setLibraryReply] = useState<LibraryReply | null>(null);
   const [connected, setConnected] = useState(false);
   const socket = useRef<WebSocket | null>(null);
 
@@ -51,6 +53,10 @@ function useServer() {
         if (message?.type === "screen") setScreen(message.screen);
         if (message?.type === "secondScreen") setSecondScreen(message.secondScreen);
         if (message?.type === "bilibili") setBilibili(message.signedIn);
+        if (message?.type === "libraryGuide" || message?.type === "libraryDone") {
+          const reply = message;
+          setLibraryReply((last) => ({ seq: (last?.seq ?? 0) + 1, message: reply }));
+        }
         if (message?.type === "reviewList") setReviewList(message.games);
         if (message?.type === "review") {
           setReview(message);
@@ -85,7 +91,7 @@ function useServer() {
   function send(message: ClientMessage) {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(message));
   }
-  return { hello, state, coach, settings, screen, secondScreen, bilibili, connected, send, reviewList, review, reviewFrame, reviewDiagnosis, reviewAnswers };
+  return { hello, state, coach, settings, screen, secondScreen, bilibili, connected, send, reviewList, review, reviewFrame, reviewDiagnosis, reviewAnswers, libraryReply };
 }
 
 // Side by side: own units, coach and lineups. Below this width they are pages.

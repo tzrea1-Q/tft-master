@@ -141,7 +141,7 @@ export function ImportPanel({ catalog, own, into, disabled, send }: {
     return () => window.removeEventListener("paste", paste);
   }, []);
 
-  if (!library) return <p class="muted">在「设置」里新建一个自己的库，就能从一图流、公众号文章和 B 站视频导入攻略。</p>;
+  if (!library) return <p class="muted">在上面新建一个自己的库，就能从一图流、公众号文章和 B 站视频导入攻略。</p>;
   // More may have come in since this was drawn.
   const change = (index: number, draft: ImportDraft | null) => {
     if (!job) return;

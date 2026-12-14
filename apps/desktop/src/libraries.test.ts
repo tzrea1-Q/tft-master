@@ -8,7 +8,7 @@ import { LibraryManager } from "./libraries.ts";
 const db = {
   version: { version: "1.0", season: "2099.S99", time: "" },
   units: [{ id: "DA_U1", name: "弈子1", cost: 4, inShop: true }],
-  traits: [], items: [], augments: [],
+  traits: [], items: [], augments: [{ id: "DA_Solo", name: "独奏" }],
 } as unknown as GameDatabase;
 const lineupsRaw = JSON.stringify({ lineup_list: [
   { id: "1", detail: JSON.stringify({ line_name: "官方1", hero_location: [{ chess_type: "hero", hero_id: "DA_U1", is_carry_hero: true }] }) },
@@ -78,4 +78,40 @@ it("puts in an imported guide the user has checked, and the next import of it in
   });
   await manager.handle({ type: "library", action: "put", id, guide: { id: "x" } });
   expect(last().active.problems[0]).toBe("id 要是数字");
+});
+
+it("edits a lineup by its guide JSON, makes new ones and duplicates, and says how each went (S41)", async () => {
+  await manager.handle({ type: "library", action: "create", name: "冲分" });
+  const id = last().all[1]!.id;
+  await manager.handle({ type: "library", action: "add", id, lineupId: "1", mode: "ref" });
+  const guide = manager.guideOf(id, "1")!;
+  expect(guide).toMatchObject({ id: "1", name: "官方1", units: [{ unit: "DA_U1", carry: true }] });
+  // Saved as it was given, a reference becomes a copy.
+  expect(await manager.handle({ type: "library", action: "put", id, guide: { ...guide, name: "我改的" } })).toEqual({ error: null, lineupId: "1" });
+  expect(last().active.lineups[0]).toMatchObject({ name: "我改的", origin: { mode: "copy" } });
+  // What the engine and the match page go by follows: a place, an item, an augment.
+  await manager.handle({ type: "library", action: "put", id, guide: { ...guide, name: "我改的", units: [{ unit: "DA_U1", carry: true, at: [4, 2] }], augments: { avoid: ["独奏"] } } });
+  expect(last().active.lineups[0]).toMatchObject({ units: [{ unitId: "DA_U1", at: { row: 4, col: 2 } }], augments: { avoid: ["DA_Solo"] } });
+  const made = await manager.handle({ type: "library", action: "put", id, guide: { name: "新的", units: [{ unit: "弈子1" }] } });
+  expect(made.error).toBeNull();
+  expect(made.lineupId).not.toBe("1");
+  const twin = await manager.handle({ type: "library", action: "duplicate", id, lineupId: "1" });
+  expect(last().active.lineups.map((l) => [l.id === twin.lineupId, l.name])).toEqual([[false, "我改的"], [false, "新的"], [true, "我改的（副本）"]]);
+  expect(await manager.handle({ type: "library", action: "put", id, guide: { name: "", units: [] } })).toMatchObject({ error: expect.stringMatching(/./) as unknown });
+  expect(manager.guideOf(id, "404")).toBeNull();
+});
+
+it("saves a library to a file and reads one back as a new library", async () => {
+  const saved: string[] = [];
+  const files = new LibraryManager({
+    dir: join(dir, "libraries"), guidesDir: join(dir, "guides"), statePath: join(dir, "library.json"),
+    onLoad: (active, all) => loads.push({ active, all }),
+    saveFile: async (name, text) => { saved.push(name, text); return true; },
+    openFile: async () => saved[1] ?? null,
+  });
+  await files.setData(db, lineupsRaw);
+  await files.handle({ type: "library", action: "export", id: "builtin" });
+  expect(saved[0]).toBe("自带攻略库.json");
+  expect(await files.handle({ type: "library", action: "importFile" })).toEqual({ error: null, lineupId: null });
+  expect(last().active).toMatchObject({ name: "自带攻略库", kind: "custom", lineups: [{ id: "1", origin: { mode: "copy" } }] });
 });

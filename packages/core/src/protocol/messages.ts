@@ -189,6 +189,10 @@ export type ServerMessage =
   | { type: "secondScreen"; secondScreen: SecondScreenView }
   /** Whether the user's Bilibili account is signed in, for importing videos (S38). Sent to the desktop window only. */
   | { type: "bilibili"; signedIn: boolean }
+  /** One lineup's guide JSON, to the page that asked (S41). */
+  | { type: "libraryGuide"; id: string; lineupId: string; guide: Record<string, unknown> }
+  /** How a change to the libraries went, to the page that asked: `lineupId` is the lineup it made or changed. */
+  | { type: "libraryDone"; action: string; ok: boolean; error: string | null; lineupId: string | null }
   /** Answers to the review page's requests, sent to that page only. */
   | { type: "reviewList"; games: ReviewGameView[] }
   /**
@@ -305,8 +309,18 @@ export type ClientMessage =
   | { type: "library"; action: "add"; id: string; lineupId: string; mode: "ref" | "copy" }
   /** Take a lineup out; make a reference a copy; bring a copy up to date with its original. */
   | { type: "library"; action: "drop" | "copy" | "update"; id: string; lineupId: string }
-  /** An imported guide the user has checked (S36), in place of the one of the same id or as a new one. */
+  /** An imported guide the user has checked (S36), or one edited (S41), in place of the one of the same id or as a new one; without an id, a new one. */
   | { type: "library"; action: "put"; id: string; guide: Record<string, unknown> }
+  /** The guide JSON of one lineup, to edit (S41). */
+  | { type: "library"; action: "get"; id: string; lineupId: string }
+  /** A copy of a lineup in the same library, under a new id. */
+  | { type: "library"; action: "duplicate"; id: string; lineupId: string }
+  /** Copy or move a lineup to another of the user's libraries. */
+  | { type: "library"; action: "transfer"; id: string; lineupId: string; to: string; mode: "copy" | "move" }
+  /** Save the library to a file the user picks. */
+  | { type: "library"; action: "export"; id: string }
+  /** Read a library file the user picks into a new library. */
+  | { type: "library"; action: "importFile" }
   | {
       type: "setLlm";
       baseUrl: string;
@@ -378,10 +392,16 @@ const isName = (v: unknown): v is string => typeof v === "string" && v.trim().le
 
 function parseLibraryMessage(m: Record<string, unknown>): ClientMessage | null {
   if (m.action === "create") return isName(m.name) ? { type: "library", action: "create", name: m.name.trim() } : null;
+  if (m.action === "importFile") return { type: "library", action: "importFile" };
   if (!isLibraryId(m.id)) return null;
   switch (m.action) {
     case "rename": return isName(m.name) ? { type: "library", action: "rename", id: m.id, name: m.name.trim() } : null;
-    case "remove": case "activate": return { type: "library", action: m.action, id: m.id };
+    case "remove": case "activate": case "export": return { type: "library", action: m.action, id: m.id };
+    case "get": case "duplicate":
+      return isLineupId(m.lineupId) ? { type: "library", action: m.action, id: m.id, lineupId: m.lineupId } : null;
+    case "transfer":
+      return isLineupId(m.lineupId) && isLibraryId(m.to) && (m.mode === "copy" || m.mode === "move")
+        ? { type: "library", action: "transfer", id: m.id, lineupId: m.lineupId, to: m.to, mode: m.mode } : null;
     case "add":
       return isLineupId(m.lineupId) && (m.mode === "ref" || m.mode === "copy")
         ? { type: "library", action: "add", id: m.id, lineupId: m.lineupId, mode: m.mode } : null;
