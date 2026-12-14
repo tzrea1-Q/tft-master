@@ -80,6 +80,8 @@ export interface EngineLineup {
   units: EngineLineupUnit[];
   /** Units fielded on the way there. */
   boards?: { early: string[]; middle: string[] };
+  /** The board it opens with, if the guide places it. */
+  start?: EngineLineupUnit[];
   tempo?: Tempo;
   /** Where the guide departs from the tempo. */
   pace?: { levels: LevelGoal[]; rollAt?: number; stopStar?: number };

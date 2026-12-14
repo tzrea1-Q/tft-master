@@ -1,15 +1,19 @@
 // The plan for the game and how much each lineup is worth heading for (issues
 // 23, 24): the engine's, so it is there before the coach has thought.
 
-import type { Advice, CatalogItem, GuideView, ManualAction, RecommendedRoute, StateView } from "@tft-master/core";
+import type { Advice, CatalogItem, CatalogUnit, GuideView, ManualAction, RecommendedRoute, StateView } from "@tft-master/core";
 import { lineupName } from "./format.ts";
+import { Compare, Roadmap } from "./guidance.tsx";
 
 /** Until the big roll the recommendations are what to decide by; after it they fold away. */
 const DECIDING_UNTIL = 3;
 
 const DIRECTION = { ad: "物理", ap: "法系" } as const;
 
-export function PlanPanel({ view, advice, guide, items = [], planning, disabled, act }: {
+export function PlanPanel({ view, advice, guide, guides = [], byId = new Map(), items = [], planning, disabled, act }: {
+  /** All of the library's, for the lineups compared. */
+  guides?: readonly GuideView[];
+  byId?: ReadonlyMap<string, CatalogUnit>;
   view: StateView;
   advice: Advice;
   /** To name what the item bench holds. */
@@ -36,9 +40,11 @@ export function PlanPanel({ view, advice, guide, items = [], planning, disabled,
         <span class="muted">{[plan.tempo, locked ? "已锁定" : "目标"].filter(Boolean).join(" · ")}</span></p>
       {plan.changedFrom !== null && <p class="changed">从{lineupName(plan.changedFrom).short}改走这套</p>}
       {next !== null && <p>下一步：{next}</p>}
-      {say.length > 0 && <details class="say" open={!planning} key={String(planning)}><summary>攻略怎么说</summary>{say.map(({ title, text }) => <p key={title}><b>{title}</b> {text}</p>)}</details>}
+      {advice.roadmap ? <Roadmap advice={advice} guide={guide} byId={byId} />
+        : say.length > 0 && <details class="say" open={!planning} key={String(planning)}><summary>攻略怎么说</summary>{say.map(({ title, text }) => <p key={title}><b>{title}</b> {text}</p>)}</details>}
     </>}
-    {list && (stage <= DECIDING_UNTIL && !locked ? list : <details class="say"><summary>推荐度</summary>{list}</details>)}
+    {advice.compare.length > 0 && <Compare advice={advice} guides={guides} byId={byId} locked={view.lockedLineup} disabled={disabled} act={act} />}
+    {list && (stage <= DECIDING_UNTIL && !locked && !advice.compare.length ? list : <details class="say"><summary>推荐度</summary>{list}</details>)}
   </section>;
 }
 
